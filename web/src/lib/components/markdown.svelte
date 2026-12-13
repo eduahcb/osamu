@@ -24,6 +24,13 @@
 		overflow-wrap: anywhere;
 	}
 
+	/* o que você escreveu se lê em fonte comum; a pixelada é da interface */
+	.markdown :global(:is(h1, h2, h3, h4, h5, h6)) {
+		font-family: var(--font-body);
+		font-variant-ligatures: normal;
+		letter-spacing: normal;
+	}
+
 	.markdown :global(pre) {
 		overflow-x: auto;
 		padding: var(--space-2);

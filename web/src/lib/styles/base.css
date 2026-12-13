@@ -133,6 +133,10 @@ a.button.primary {
 	color: var(--color-on-accent);
 }
 
+a.button {
+	color: inherit;
+}
+
 button.danger {
 	color: var(--color-danger);
 }
