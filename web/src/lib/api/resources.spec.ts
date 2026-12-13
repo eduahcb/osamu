@@ -31,6 +31,7 @@ const writes: [string, () => Promise<unknown>, string, string, unknown?][] = [
 	['create agent', () => agents.saveAgent(agent), 'POST', '/agents', agent],
 	['update agent', () => agents.saveAgent(agent, 4), 'PUT', '/agents/4', agent],
 	['delete agent', () => agents.deleteAgent(4), 'DELETE', '/agents/4'],
+	['move column', () => columns.moveColumn(2, 0), 'POST', '/columns/2/move', { position: 0 }],
 	['create column', () => columns.createColumn(1, 'c'), 'POST', '/boards/1/columns', { name: 'c' }],
 	['rename column', () => columns.renameColumn(2, 'n'), 'PATCH', '/columns/2', { name: 'n' }],
 	['configure column', () => columns.configureColumn(2, config), 'PUT', '/columns/2/agent', config],

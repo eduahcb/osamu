@@ -22,4 +22,8 @@ export const renameColumn = (id: number, name: string) => http.patch(`/columns/$
 export const configureColumn = (id: number, config: ColumnConfig) =>
 	http.put(`/columns/${id}/agent`, config);
 
+/** 0 é a primeira coluna. */
+export const moveColumn = (id: number, position: number) =>
+	http.post(`/columns/${id}/move`, { position });
+
 export const deleteColumn = (id: number) => http.delete(`/columns/${id}`);

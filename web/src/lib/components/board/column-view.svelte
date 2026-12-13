@@ -19,6 +19,9 @@
 		onadd: (title: string, repositoryId: number) => Promise<void>;
 		onrename: (name: string) => void;
 		ondelete: () => void;
+		/** Troca de lugar com a vizinha; ausente se não houver. */
+		onleft: (() => void) | undefined;
+		onright: (() => void) | undefined;
 		onconfigure: () => void;
 		onopen: (card: Card) => void;
 	}
@@ -34,6 +37,8 @@
 		onadd,
 		onrename,
 		ondelete,
+		onleft,
+		onright,
 		onconfigure,
 		onopen
 	}: Props = $props();
@@ -81,6 +86,8 @@
 			aria-label="Column name"
 			onchange={(event) => onrename(event.currentTarget.value)}
 		/>
+		<button onclick={onleft} disabled={!onleft} aria-label="Move {column.name} left">←</button>
+		<button onclick={onright} disabled={!onright} aria-label="Move {column.name} right">→</button>
 		<button class="danger" onclick={ondelete} aria-label="Delete column {column.name}">×</button>
 	</div>
 

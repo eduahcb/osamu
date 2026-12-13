@@ -72,7 +72,7 @@
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 <div class="board">
-	{#each columns as column (column.id)}
+	{#each columns as column, index (column.id)}
 		<ColumnView
 			{column}
 			repositories={data.repositories}
@@ -85,6 +85,12 @@
 				change(() => cardsApi.createCard(column.id, title, repositoryId))}
 			onrename={(name: string) => change(() => columnsApi.renameColumn(column.id, name))}
 			ondelete={() => change(() => columnsApi.deleteColumn(column.id))}
+			onleft={index > 0
+				? () => change(() => columnsApi.moveColumn(column.id, index - 1))
+				: undefined}
+			onright={index < columns.length - 1
+				? () => change(() => columnsApi.moveColumn(column.id, index + 1))
+				: undefined}
 			agents={data.agents}
 			onconfigure={() => (configuring = column)}
 			onopen={(card: Card) => (selected = card)}

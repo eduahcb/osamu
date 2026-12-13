@@ -87,3 +87,20 @@ test('cancelar uma execução', async ({ page, repository, startRunner }) => {
 	await dialog.getByRole('button', { name: 'Cancel run' }).click();
 	await expect(dialog.getByText('Canceled')).toBeVisible();
 });
+
+test('reordenar colunas', async ({ page }) => {
+	const { id } = await board('ordem', ['Doing', 'Review', 'To Do']);
+	const names = () =>
+		page.getByLabel('Column name', { exact: true }).evaluateAll((inputs) => inputs.map((input) => input.value));
+
+	await page.goto(`/boards/${id}`);
+	await expect(page.getByRole('button', { name: 'Move Doing left' })).toBeDisabled();
+	await page.getByRole('button', { name: 'Move To Do left' }).click();
+	await expect.poll(names).toEqual(['Doing', 'To Do', 'Review']);
+	await page.getByRole('button', { name: 'Move Doing right' }).click();
+	await expect.poll(names).toEqual(['To Do', 'Doing', 'Review']);
+
+	// A ordem é do server: continua depois de recarregar.
+	await page.reload();
+	await expect.poll(names).toEqual(['To Do', 'Doing', 'Review']);
+});

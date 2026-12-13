@@ -143,7 +143,8 @@ Cada coluna é configurada à parte, em **Configure**. O Osamu não conhece nome
    novo com o seu comentário. Você também pode editar o documento antes de aprovar.
 5. Mover o card à mão continua valendo e encerra a espera.
 
-Avançar é sempre para a direita, e o card para na primeira coluna sem agente.
+Avançar é sempre para a direita, e o card para na primeira coluna sem agente. As setas no topo da
+coluna mudam a ordem.
 
 Um **artefato** (o documento) substitui a memória que o modelo não tem entre uma etapa e outra.
 A verificação com build e testes ainda não existe.
