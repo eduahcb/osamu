@@ -3,8 +3,10 @@
 	import { resolve } from '$app/paths';
 	import { createBoard } from '#lib/api/boards.ts';
 	import { boardQuery } from '#lib/board-query.ts';
+	import NewBoardDialog from '#lib/components/board/new-board-dialog.svelte';
 	import type { Board } from '#lib/types.ts';
 	import DataTable from '#lib/components/data-table.svelte';
+	import Icon from '#lib/components/icon.svelte';
 	import Pagination from '#lib/components/pagination.svelte';
 	import SetupSteps from '#lib/components/setup-steps.svelte';
 	import { setupDone, setupSteps } from '#lib/setup.ts';
@@ -12,8 +14,7 @@
 
 	let { data }: PageProps = $props();
 
-	let name = $state('');
-	let error = $state('');
+	let creating = $state(false);
 	let steps = $derived(
 		setupSteps({
 			repository: data.repositories.length,
@@ -45,23 +46,23 @@
 		}, delay);
 	}
 
-	async function create(event: SubmitEvent) {
-		event.preventDefault();
-		try {
-			const board = await createBoard(name);
-			await goto(resolve('/boards/[id]', { id: String(board.id) }));
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : String(cause);
-		}
+	async function create(name: string) {
+		const board = await createBoard(name);
+		await goto(resolve('/boards/[id]', { id: String(board.id) }));
 	}
 </script>
 
 <main class="page">
-	<h1>{ready ? 'Boards' : 'Set up your factory'}</h1>
+	<header>
+		<h1>{ready ? 'Boards' : 'Set up your factory'}</h1>
+		<button class="primary" onclick={() => (creating = true)}>
+			<Icon name="plus" />New board
+		</button>
+	</header>
 
 	{#if !ready}
 		<p>Four steps until an agent can work on your first card.</p>
-		<SetupSteps {steps} />
+		<SetupSteps {steps} oncreate={() => (creating = true)} />
 	{/if}
 
 	{#if data.hasBoards}
@@ -103,11 +104,18 @@
 
 		<Pagination page={data.boards.page} {pages} href={(n: number) => address(data.q, n)} />
 	{/if}
-
-	<form class="stack" onsubmit={create}>
-		<h2>New board</h2>
-		<label>Name <input bind:value={name} /></label>
-		{#if error}<p class="error" role="alert">{error}</p>{/if}
-		<button class="primary">Create board</button>
-	</form>
 </main>
+
+{#if creating}
+	<NewBoardDialog onclose={() => (creating = false)} oncreate={create} />
+{/if}
+
+<style>
+	header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-4);
+	}
+</style>
