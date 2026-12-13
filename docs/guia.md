@@ -302,6 +302,18 @@ Claude Code as skills vão inteiras no texto, porque não temos como lhe dar a f
 
 Para estudar: `server/library`, `server/orchestrator/job.go`, `agentruntime/skills.go`.
 
+## Testes
+
+| Comando | O que roda |
+|---|---|
+| `make cover` | testes em Go, com cobertura (precisa do `make db`) |
+| `pnpm test:coverage` | testes unitários do front, com cobertura |
+| `make e2e` | navegador de verdade, com server, runner, banco e git; só o modelo é falso |
+
+O e2e usa as portas 8081, 5198 e 5199 e o banco `osamu_e2e`, então não mexe no seu ambiente.
+O CI (`.github/workflows/ci.yml`) roda os três em cada PR. A cobertura mínima é 85% no Go e 90%
+nas linhas da lógica do front; as telas são cobertas pelo e2e.
+
 ## Onde ler mais
 
 | Documento | Conteúdo |

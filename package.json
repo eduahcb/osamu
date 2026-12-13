@@ -1,6 +1,7 @@
 {
 	"name": "osamu",
 	"private": true,
+	"packageManager": "pnpm@12.4.2",
 	"type": "module",
 	"scripts": {
 		"prepare": "git config core.hooksPath .githooks",
@@ -9,7 +10,9 @@
 		"check": "pnpm --filter web check",
 		"lint": "pnpm --filter web lint",
 		"format": "pnpm --filter web format",
-		"test": "pnpm --filter web test"
+		"test": "pnpm --filter web test",
+		"test:coverage": "pnpm --filter web test:coverage",
+		"test:e2e": "pnpm --filter e2e test"
 	},
 	"devDependencies": {
 		"@commitlint/cli": "^21.3.0",

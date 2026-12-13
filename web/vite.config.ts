@@ -18,6 +18,13 @@ export default defineConfig({
 	server: { port: 5173, strictPort: true },
 	test: {
 		expect: { requireAssertions: true },
+		// Cobertura da lógica em .ts. As telas (.svelte) são cobertas pelos testes de navegador.
+		coverage: {
+			include: ['src/lib/**/*.ts'],
+			exclude: ['src/**/*.spec.ts', 'src/lib/types.ts', 'src/lib/index.ts'],
+			reporter: ['text', 'html'],
+			thresholds: { lines: 90, statements: 90, functions: 90, branches: 85 }
+		},
 		projects: [
 			{
 				extends: './vite.config.ts',

@@ -1,0 +1,153 @@
+// Cada função de recurso: método, caminho e corpo que o server espera.
+import { API_URL } from '$app/env/public';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as agents from './agents.ts';
+import * as artifacts from './artifacts.ts';
+import * as boards from './boards.ts';
+import * as cards from './cards.ts';
+import * as columns from './columns.ts';
+import * as repositories from './repositories.ts';
+import * as runs from './runs.ts';
+import * as skills from './skills.ts';
+
+afterEach(() => vi.unstubAllGlobals());
+
+function server(body: unknown) {
+	const fetch = vi
+		.fn<typeof globalThis.fetch>()
+		.mockImplementation(() => Promise.resolve(new Response(JSON.stringify(body))));
+	vi.stubGlobal('fetch', fetch);
+	return fetch;
+}
+
+const skill = { name: 's', description: 'd', body: 'b', references: [] };
+const agent = { name: 'a', instructions: 'i', model: '', tools: ['read'], skill_ids: [] };
+const config = { agent_id: 1, produces: 'Plano', advance: 'auto' as const };
+
+const writes: [string, () => Promise<unknown>, string, string, unknown?][] = [
+	['create skill', () => skills.saveSkill(skill), 'POST', '/skills', skill],
+	['update skill', () => skills.saveSkill(skill, 3), 'PUT', '/skills/3', skill],
+	['delete skill', () => skills.deleteSkill(3), 'DELETE', '/skills/3'],
+	['create agent', () => agents.saveAgent(agent), 'POST', '/agents', agent],
+	['update agent', () => agents.saveAgent(agent, 4), 'PUT', '/agents/4', agent],
+	['delete agent', () => agents.deleteAgent(4), 'DELETE', '/agents/4'],
+	['create column', () => columns.createColumn(1, 'c'), 'POST', '/boards/1/columns', { name: 'c' }],
+	['rename column', () => columns.renameColumn(2, 'n'), 'PATCH', '/columns/2', { name: 'n' }],
+	['configure column', () => columns.configureColumn(2, config), 'PUT', '/columns/2/agent', config],
+	[
+		'create card',
+		() => cards.createCard(2, 't', 9),
+		'POST',
+		'/columns/2/cards',
+		{ title: 't', repository_id: 9 }
+	],
+	['update card', () => cards.updateCard(5, { title: 'x' }), 'PATCH', '/cards/5', { title: 'x' }],
+	['delete card', () => cards.deleteCard(5), 'DELETE', '/cards/5'],
+	['cancel run', () => runs.cancelRun(6), 'POST', '/runs/6/cancel', {}],
+	['approve run', () => runs.approveRun(6), 'POST', '/runs/6/approve', {}],
+	[
+		'request changes',
+		() => runs.requestChanges(6, 'mais'),
+		'POST',
+		'/runs/6/request-changes',
+		{ comment: 'mais' }
+	],
+	[
+		'save artifact',
+		() => artifacts.saveArtifact(5, 'Meu plano', 'c'),
+		'PUT',
+		'/cards/5/artifacts/Meu%20plano',
+		{ content: 'c' }
+	],
+	['delete repository', () => repositories.deleteRepository(9), 'DELETE', '/repositories/9'],
+	[
+		'create repository',
+		() => repositories.createRepository({ name: 'r', path: '/r' }),
+		'POST',
+		'/repositories',
+		{ name: 'r', path: '/r' }
+	]
+];
+
+describe('writes', () => {
+	it.each(writes)('%s', async (_name, call, method, path, body) => {
+		const fetch = server({});
+		await call();
+		const [url, init] = fetch.mock.calls[0];
+		expect(url).toBe(`${API_URL}/api${path}`);
+		expect(init?.method).toBe(method);
+		expect(init?.body).toBe(body === undefined ? undefined : JSON.stringify(body));
+	});
+
+	it('returns the board that was created', async () => {
+		server({ id: 1, name: 'b' });
+		await expect(boards.createBoard('b')).resolves.toEqual({ id: 1, name: 'b' });
+	});
+});
+
+const reads: [string, () => Promise<unknown>, string][] = [
+	['boards', () => boards.listBoards(), '/boards'],
+	['repositories', () => repositories.listRepositories(), '/repositories'],
+	['skills', () => skills.listSkills(), '/skills'],
+	['agents', () => agents.listAgents(), '/agents'],
+	['artifacts', () => artifacts.listArtifacts(5), '/cards/5/artifacts']
+];
+
+describe('reads', () => {
+	it.each(reads)('lists %s', async (_name, call, path) => {
+		const fetch = server([]);
+		await expect(call()).resolves.toEqual([]);
+		expect(fetch.mock.calls[0][0]).toBe(`${API_URL}/api${path}`);
+	});
+
+	it('loads a board view', async () => {
+		const view = { board: { id: 1, name: 'b' }, columns: [], runs: [] };
+		server(view);
+		await expect(boards.getBoard('1')).resolves.toEqual(view);
+	});
+});
+
+class FakeEventSource {
+	static last: FakeEventSource;
+	listeners = new Map<string, (message: { data: string }) => void>();
+	closed = false;
+
+	constructor(readonly url: string) {
+		FakeEventSource.last = this;
+	}
+	addEventListener(name: string, listener: (message: { data: string }) => void) {
+		this.listeners.set(name, listener);
+	}
+	close() {
+		this.closed = true;
+	}
+	emit(name: string, data: unknown) {
+		this.listeners.get(name)!({ data: JSON.stringify(data) });
+	}
+}
+
+describe('streams', () => {
+	it('delivers the runner state', () => {
+		vi.stubGlobal('EventSource', FakeEventSource);
+		const states: boolean[] = [];
+		const close = runs.streamState((state) => states.push(state.runner_connected));
+
+		FakeEventSource.last.emit('state', { runner_connected: true });
+		close();
+		expect(FakeEventSource.last.url).toBe(`${API_URL}/api/stream`);
+		expect(states).toEqual([true]);
+		expect(FakeEventSource.last.closed).toBe(true);
+	});
+
+	it('delivers the log and stops at the end', () => {
+		vi.stubGlobal('EventSource', FakeEventSource);
+		const ids: number[] = [];
+		const close = runs.streamRun(6, (event) => ids.push(event.id));
+
+		FakeEventSource.last.emit('log', { id: 1, data: { kind: 'message' } });
+		FakeEventSource.last.emit('end', {});
+		expect(ids).toEqual([1]);
+		expect(FakeEventSource.last.closed).toBe(true);
+		close();
+	});
+});

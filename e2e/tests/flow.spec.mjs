@@ -1,0 +1,89 @@
+import { api, expect, test } from './helpers.mjs';
+
+async function board(name, columns) {
+	const created = await api('POST', '/boards', { name });
+	const ids = {};
+	for (const column of columns) {
+		ids[column] = (await api('POST', `/boards/${created.id}/columns`, { name: column })).id;
+	}
+	return { id: created.id, ids };
+}
+
+const agent = (name, tools) =>
+	api('POST', '/agents', { name, instructions: name, model: '', tools, skill_ids: [] });
+
+test('plano com aprovação e avanço automático', async ({ page, repository, startRunner }) => {
+	await agent('planejador', ['read']);
+	await agent('dev', ['read', 'edit']);
+	const { id } = await board('fluxo', ['To Do', 'Doing', 'Review']);
+	const column = (name) => page.locator(`section[aria-label="${name}"]`);
+	const dialog = page.getByRole('dialog');
+
+	await page.goto(`/boards/${id}`);
+	await expect(page.getByText('No runner connected')).toBeVisible();
+
+	for (const [name, who, produces, advance] of [
+		['To Do', 'planejador', 'Plano', 'approval'],
+		['Doing', 'dev', '', 'auto']
+	]) {
+		await page.getByRole('button', { name: `Configure ${name}` }).click();
+		await expect(dialog.getByText('Choose an agent')).toBeVisible();
+		await dialog.getByRole('combobox', { name: /^Agent/ }).selectOption({ label: who });
+		if (produces) await dialog.getByLabel('Produces').fill(produces);
+		await dialog.getByLabel('When the agent finishes').selectOption(advance);
+		await dialog.getByRole('button', { name: 'Save' }).click();
+		await expect(dialog).toBeHidden();
+	}
+
+	startRunner();
+	await column('To Do').getByLabel('Repository').selectOption({ label: repository.name });
+	await column('To Do').getByLabel('New card title').fill('divisao');
+	await column('To Do').getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(column('To Do').getByText('Awaiting approval')).toBeVisible();
+
+	// O documento abre formatado, e o HTML injetado pelo modelo não executa.
+	await column('To Do').getByRole('button', { name: 'Open' }).click();
+	await expect(dialog.getByRole('heading', { name: 'Plano' })).toBeVisible();
+	await expect(dialog.locator('img')).toHaveCount(0);
+	expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+
+	await dialog.getByRole('button', { name: 'Request changes' }).click();
+	await dialog.getByLabel('What should change?').fill('mais detalhe');
+	await dialog.getByRole('button', { name: 'Send and run again' }).click();
+	await expect(dialog.getByText('Com mais DETALHE.')).toBeVisible();
+
+	await dialog.getByRole('button', { name: 'Edit' }).click();
+	await dialog.getByLabel('Plano', { exact: true }).fill('# Plano\n\nMeu texto.');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog.getByText('edited by you')).toBeVisible();
+
+	await dialog.getByRole('button', { name: 'Approve' }).click();
+	await expect(column('Review').getByText('divisao')).toBeVisible();
+	await expect(column('Review').getByText('Success')).toBeVisible();
+
+	await dialog.getByRole('tab', { name: 'Log' }).click();
+	await expect(dialog.getByText('tool call write_file feito.md')).toBeVisible();
+});
+
+test('cancelar uma execução', async ({ page, repository, startRunner }) => {
+	const dev = await agent('lentidao', ['read']);
+	const { id, ids } = await board('cancelar', ['Doing']);
+	await api('PUT', `/columns/${ids.Doing}/agent`, {
+		agent_id: dev.id,
+		produces: '',
+		advance: 'manual'
+	});
+	startRunner();
+	await api('POST', `/columns/${ids.Doing}/cards`, {
+		title: 'card lento',
+		repository_id: repository.id
+	});
+
+	await page.goto(`/boards/${id}`);
+	await expect(page.getByText('Running…')).toBeVisible();
+	await page.getByRole('button', { name: 'Open' }).click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+	await dialog.getByRole('button', { name: 'Cancel run' }).click();
+	await expect(dialog.getByText('Canceled')).toBeVisible();
+});

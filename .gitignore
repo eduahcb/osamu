@@ -2,4 +2,9 @@
 .DS_Store
 .env
 /tmp/
+coverage/
+/e2e/.bin/
+/e2e/.tmp/
+/e2e/test-results/
+/e2e/playwright-report/
 node_modules/

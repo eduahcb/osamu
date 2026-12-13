@@ -31,3 +31,14 @@ runner:
 	go run ./cmd/runner --connect
 
 .PHONY: runner
+
+# Cobertura do Go, sem o código gerado pelo sqlc e os ajudantes de teste.
+cover:
+	@mkdir -p tmp
+	go test -count=1 -coverpkg=$$(go list ./internal/... | grep -v -E 'store/db|storetest|e2e' | paste -sd, -) -coverprofile=tmp/cover.out ./...
+	@go tool cover -func=tmp/cover.out | tail -1
+
+e2e:
+	pnpm test:e2e
+
+.PHONY: cover e2e
