@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.2.0](https://github.com/eduahcb/osamu/compare/v0.1.0...v0.2.0) (2026-12-13)
+
+
+### Features
+
+* busca paginada de repositórios na API ([2eb96a4](https://github.com/eduahcb/osamu/commit/2eb96a4b6b08c78071b7511019cdba640f10a87f))
+* lista de quadros com busca, paginação e criação em modal ([#13](https://github.com/eduahcb/osamu/issues/13)) ([36356f6](https://github.com/eduahcb/osamu/commit/36356f62711058332f48309fa261164da72306df))
+* menu Workspace e tela de integrações ([2eb96a4](https://github.com/eduahcb/osamu/commit/2eb96a4b6b08c78071b7511019cdba640f10a87f))
+* página do agente com workflow de skills e drawer ([897097a](https://github.com/eduahcb/osamu/commit/897097a8edb57db9c004d2d4ed94fdda3cb09414))
+* página para criar e editar skills, com markdown em preview ([897097a](https://github.com/eduahcb/osamu/commit/897097a8edb57db9c004d2d4ed94fdda3cb09414))
+* tabela de agentes com descrição, busca e paginação ([e42a1ed](https://github.com/eduahcb/osamu/commit/e42a1eddd01b28592e089141a1b333d3952e9e95))
+* tabela de skills com busca e paginação ([e42a1ed](https://github.com/eduahcb/osamu/commit/e42a1eddd01b28592e089141a1b333d3952e9e95))
+* tela de repositórios em tabela, com convite à integração ([2eb96a4](https://github.com/eduahcb/osamu/commit/2eb96a4b6b08c78071b7511019cdba640f10a87f))
+* tema escuro por padrão, com opção de claro ([565d0cb](https://github.com/eduahcb/osamu/commit/565d0cb2a81e82fdbc5c0f798e98df9bfc23842a))
+* visual noturno em pixel art ([2995ce6](https://github.com/eduahcb/osamu/commit/2995ce619ba22fa36dae957bf64c084f6c1d8ca5))
+* visual noturno em pixel art ([f2ac351](https://github.com/eduahcb/osamu/commit/f2ac3517483ae151bb7d470b60019c362c90ee9e))
+
+
+### Fixes
+
+* nome no menu volta para o início ([6387fc7](https://github.com/eduahcb/osamu/commit/6387fc7cd0d70ff031be8767aa7ab0231ff234d3))
+
 ## 0.1.0 (2026-12-13)
 
 
