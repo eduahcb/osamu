@@ -5,6 +5,7 @@
 	import type { Agent, Card, Column, Repository, Run } from '#lib/types.ts';
 	import Icon from '#lib/components/icon.svelte';
 	import { shortTokens } from '#lib/token-usage.ts';
+	import RunAge from './run-age.svelte';
 	import RunBadge from './run-badge.svelte';
 
 	interface Props {
@@ -64,7 +65,6 @@
 	// Começa no primeiro repositório e depois mantém a sua escolha.
 	let chosen = $state<number>();
 	let repositoryId = $derived(chosen ?? repositories[0]?.id);
-	let names = $derived(new Map(repositories.map((repository) => [repository.id, repository.name])));
 
 	function consider(event: CustomEvent<DndEvent<Card>>) {
 		ondrag(true);
@@ -141,27 +141,41 @@
 				animate:flip={{ duration: flipDurationMs }}
 				onclick={() => onopen(card)}
 			>
-				<div class="meta">
-					<span class="code">#{card.id}</span>
-					<span>{names.get(card.repository_id)}</span>
-					{#if card.pr_url}<span class="pr"><Icon name="pr" />PR</span>{/if}
+				<div class="head">
+					<button
+						class="title"
+						aria-label="Open {card.title}"
+						onclick={(event) => {
+							event.stopPropagation();
+							onopen(card);
+						}}
+					>
+						{card.title}
+					</button>
 					{#if waiting}<span class="turn code">Your turn</span>{/if}
 				</div>
-				<button
-					class="title"
-					aria-label="Open {card.title}"
-					onclick={(event) => {
-						event.stopPropagation();
-						onopen(card);
-					}}
-				>
-					{card.title}
-				</button>
-				{#if run}<RunBadge {run} timed />{/if}
-				{#if usage.has(card.id)}
-					<span class="usage">{shortTokens(usage.get(card.id)!)}</span>
-				{/if}
+				{#if run}<RunBadge {run} />{/if}
 				{#if run?.status === 'failed' && run.error}<p class="reason">{run.error}</p>{/if}
+				<div class="footer">
+					<!-- O endereço vem do runner: só vira link se for https. -->
+					{#if card.pr_url.startsWith('https://')}
+						<a
+							class="pr"
+							href={card.pr_url}
+							target="_blank"
+							rel="external noreferrer"
+							aria-label="Open pull request"
+							title="Open pull request"
+							onclick={(event) => event.stopPropagation()}
+						>
+							<Icon name="pr" />
+						</a>
+					{/if}
+					{#if run}<RunAge {run} />{/if}
+					{#if usage.has(card.id)}
+						<span class="usage">{shortTokens(usage.get(card.id)!)}</span>
+					{/if}
+				</div>
 			</li>
 		{/each}
 	</ul>
@@ -253,8 +267,6 @@
 	}
 
 	.agent span,
-	.meta,
-	.meta .pr,
 	.row {
 		display: flex;
 		align-items: center;
@@ -292,17 +304,41 @@
 		--frame: var(--color-danger);
 	}
 
-	.meta {
-		color: var(--color-text-muted);
-		font-size: var(--font-size-1);
+	/* A área de clique é maior que o desenho, sem aumentar o rodapé. */
+	.pr {
+		display: flex;
+		margin: calc(-1 * var(--space-1));
+		padding: var(--space-1);
+		color: var(--color-accent);
+	}
+
+	.pr:hover {
+		background: var(--color-raised);
+	}
+
+	.head {
+		display: flex;
+		align-items: start;
+		justify-content: space-between;
+		gap: var(--space-2);
 	}
 
 	.turn {
-		margin-left: auto;
+		flex: none;
 		padding: 0 var(--space-2);
 		background: var(--color-accent);
 		color: var(--color-on-accent);
+		font-size: var(--font-size-1);
 		text-transform: uppercase;
+	}
+
+	/* Em coluna estreita quebra de linha, e os tokens continuam à direita. */
+	.footer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-1) var(--space-3);
+		margin-top: var(--space-2);
 	}
 
 	.title {
@@ -340,6 +376,7 @@
 	}
 
 	.usage {
+		margin-left: auto;
 		color: var(--color-text-muted);
 		font-size: var(--font-size-1);
 		font-variant-numeric: tabular-nums;

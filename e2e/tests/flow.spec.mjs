@@ -139,5 +139,10 @@ test('abrir o pull request do card', async ({ page, repository, startRunner }) =
 		'href',
 		'https://github.example/pull/1'
 	);
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(page.getByRole('link', { name: 'Open pull request' })).toHaveAttribute(
+		'href',
+		'https://github.example/pull/1'
+	);
 	expect(branches()).toBe(`osamu/card-${card.id}`);
 });
