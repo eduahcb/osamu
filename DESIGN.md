@@ -211,6 +211,11 @@ Dentro de uma moldura de superfície, cabeçalho em cinza com divisória de 3px,
 1px e hover em elevado. Tem `caption` para leitor de tela. A paginação são links, à direita: Previous,
 "Page x of y" e Next.
 
+### Empty state
+
+Quando a lista ainda não tem nada e há um próximo passo claro: uma caixa centrada com ícone, uma frase,
+a ação principal e a alternativa em botão sem moldura. Remover sempre pede confirmação em um diálogo.
+
 ### Snackbar
 
 No canto inferior direito, em elevado com moldura de borda forte: ícone, uma frase, o link que resolve

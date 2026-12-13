@@ -31,6 +31,18 @@ func (q *Queries) CountCardsInColumn(ctx context.Context, columnID int64) (int64
 	return count, err
 }
 
+const countRepositories = `-- name: CountRepositories :one
+SELECT count(*) FROM repositories
+WHERE name ILIKE '%' || $1::text || '%' OR path ILIKE '%' || $1::text || '%'
+`
+
+func (q *Queries) CountRepositories(ctx context.Context, search string) (int64, error) {
+	row := q.db.QueryRow(ctx, countRepositories, search)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createBoard = `-- name: CreateBoard :one
 INSERT INTO boards (name) VALUES ($1) RETURNING id, name, created_at
 `
@@ -413,6 +425,45 @@ func (q *Queries) RenameColumn(ctx context.Context, arg RenameColumnParams) (Boa
 		&i.Advance,
 	)
 	return i, err
+}
+
+const searchRepositories = `-- name: SearchRepositories :many
+SELECT id, name, path, created_at FROM repositories
+WHERE name ILIKE '%' || $1::text || '%' OR path ILIKE '%' || $1::text || '%'
+ORDER BY name, id
+LIMIT $3 OFFSET $2
+`
+
+type SearchRepositoriesParams struct {
+	Search   string `json:"search"`
+	Skip     int32  `json:"skip"`
+	PageSize int32  `json:"page_size"`
+}
+
+// Pelo nome ou pela pasta; "search" já chega com os curingas escapados.
+func (q *Queries) SearchRepositories(ctx context.Context, arg SearchRepositoriesParams) ([]Repository, error) {
+	rows, err := q.db.Query(ctx, searchRepositories, arg.Search, arg.Skip, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Repository{}
+	for rows.Next() {
+		var i Repository
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Path,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setCardColumn = `-- name: SetCardColumn :exec

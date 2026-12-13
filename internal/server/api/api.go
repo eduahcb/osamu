@@ -55,6 +55,7 @@ func New(app context.Context, b *board.Service, lib *library.Service, o *orchest
 	mux.HandleFunc("GET /api/boards/{id}", h.getBoard)
 
 	mux.HandleFunc("GET /api/repositories", h.listRepositories)
+	mux.HandleFunc("GET /api/repositories/search", h.searchRepositories)
 	mux.HandleFunc("POST /api/repositories", h.createRepository)
 	mux.HandleFunc("DELETE /api/repositories/{id}", h.deleteRepository)
 

@@ -1,5 +1,5 @@
 /** A busca e a página vivem na URL, para recarregar e voltar sem perdê-las. */
-export function boardQuery(q: string, page: number): string {
+export function listQuery(q: string, page: number): string {
 	const params = new URLSearchParams();
 	if (q) params.set('q', q);
 	if (page > 1) params.set('page', String(page));
