@@ -14,6 +14,7 @@
 	let { agent, skills, onclose, onsave }: Props = $props();
 
 	let name = $state(untrack(() => agent?.name ?? ''));
+	let description = $state(untrack(() => agent?.description ?? ''));
 	let instructions = $state(untrack(() => agent?.instructions ?? ''));
 	let model = $state(untrack(() => agent?.model ?? ''));
 	let tools = $state(untrack(() => [...(agent?.tools ?? ['read', 'edit'])]));
@@ -41,7 +42,7 @@
 		event.preventDefault();
 		error = '';
 		try {
-			await onsave({ name, instructions, model, tools, skill_ids: skillIds });
+			await onsave({ name, description, instructions, model, tools, skill_ids: skillIds });
 			onclose();
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : String(cause);
@@ -53,6 +54,11 @@
 	<form onsubmit={save}>
 		<h2>{agent ? `Edit agent (v${agent.version})` : 'New agent'}</h2>
 		<label>Name <input bind:value={name} required /></label>
+		<label>
+			Description
+			<input bind:value={description} placeholder="What this agent is for" />
+			<small>Only to help you find it. Not sent to the model.</small>
+		</label>
 		<label>
 			Instructions
 			<textarea bind:value={instructions} rows="6"></textarea>

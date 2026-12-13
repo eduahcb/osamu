@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { listQuery } from '../list-query.ts';
+import { pageSchema } from './page.ts';
 import { http, type RequestOptions } from './http.ts';
 
 export const RepositorySchema = v.object({
@@ -9,12 +10,7 @@ export const RepositorySchema = v.object({
 	created_at: v.string()
 });
 
-export const RepositoryPageSchema = v.object({
-	items: v.array(RepositorySchema),
-	total: v.number(),
-	page: v.number(),
-	page_size: v.number()
-});
+export const RepositoryPageSchema = pageSchema(RepositorySchema);
 
 export const RepositoryInputSchema = v.object({
 	name: v.pipe(v.string(), v.trim(), v.nonEmpty('Name is required')),

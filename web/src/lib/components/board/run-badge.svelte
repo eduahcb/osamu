@@ -1,5 +1,6 @@
 <script lang="ts">
-	import Icon, { type IconName } from '#lib/components/icon.svelte';
+	import Icon from '#lib/components/icon.svelte';
+	import type { IconName } from '#lib/icons.ts';
 	import { ago } from '#lib/time.ts';
 	import type { Run } from '#lib/types.ts';
 

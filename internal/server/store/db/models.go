@@ -24,6 +24,7 @@ type AgentVersion struct {
 	Tools        []string  `json:"tools"`
 	SkillIds     []int64   `json:"skill_ids"`
 	CreatedAt    time.Time `json:"created_at"`
+	Description  string    `json:"description"`
 }
 
 type Artifact struct {
