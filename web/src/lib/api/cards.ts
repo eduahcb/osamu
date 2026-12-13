@@ -15,6 +15,14 @@ export type Card = v.InferOutput<typeof CardSchema>;
 
 export type CardChanges = Partial<Pick<Card, 'title' | 'description' | 'repository_id'>>;
 
+/** O que a modal de card novo devolve. */
+export interface NewCard {
+	columnId: number;
+	title: string;
+	description: string;
+	repositoryId: number;
+}
+
 export const createCard = (
 	columnId: number,
 	title: string,

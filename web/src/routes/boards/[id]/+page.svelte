@@ -8,9 +8,8 @@
 	import ColumnDialog from '#lib/components/board/column-dialog.svelte';
 	import ColumnView from '#lib/components/board/column-view.svelte';
 	import NewCardDialog from '#lib/components/board/new-card-dialog.svelte';
-	import type { NewCard } from '#lib/components/board/new-card-dialog.svelte';
 	import Icon from '#lib/components/icon.svelte';
-	import type { Card, Column, ColumnConfig } from '#lib/types.ts';
+	import type { Card, Column, ColumnConfig, NewCard } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

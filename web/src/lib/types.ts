@@ -3,7 +3,7 @@
 export type { Agent, AgentInput } from './api/agents.ts';
 export type { Artifact } from './api/artifacts.ts';
 export type { Board, BoardView } from './api/boards.ts';
-export type { Card } from './api/cards.ts';
+export type { Card, NewCard } from './api/cards.ts';
 export type { Column, ColumnConfig } from './api/columns.ts';
 export type { Repository, RepositoryInput } from './api/repositories.ts';
 export type { Run, RunEvent } from './api/runs.ts';

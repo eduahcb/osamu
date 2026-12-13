@@ -5,14 +5,7 @@
 	import MarkdownField from '#lib/components/editor/markdown-field.svelte';
 	import UnsavedGuard from '#lib/components/editor/unsaved-guard.svelte';
 	import Icon from '#lib/components/icon.svelte';
-	import type { Agent, Column, Repository } from '#lib/types.ts';
-
-	export interface NewCard {
-		columnId: number;
-		title: string;
-		description: string;
-		repositoryId: number;
-	}
+	import type { Agent, Column, NewCard, Repository } from '#lib/types.ts';
 
 	interface Props {
 		columns: Column[];
@@ -86,6 +79,7 @@
 
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 
+		<!-- svelte-ignore a11y_autofocus -->
 		<label>Title <input bind:value={title} required autofocus /></label>
 
 		<div class="columns">
@@ -128,7 +122,7 @@
 		message="What you wrote here has not been saved."
 		action="Discard"
 		onclose={() => (discarding = false)}
-		onconfirm={async () => onclose()}
+		onconfirm={() => Promise.resolve(onclose())}
 	/>
 {/if}
 

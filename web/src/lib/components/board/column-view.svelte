@@ -233,7 +233,10 @@
 		--frame: transparent;
 		display: grid;
 		justify-content: stretch;
+		align-content: start;
 		gap: var(--space-1);
+		/* sempre duas linhas, com ou sem agente, para as colunas ficarem alinhadas */
+		min-height: calc(2lh + 3 * var(--space-1));
 		margin: 0;
 		padding: var(--space-1);
 		background: transparent;
