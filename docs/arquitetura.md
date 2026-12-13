@@ -9,7 +9,8 @@ flowchart LR
     DB[("PostgreSQL")]
     R["Runner (Go)"]
     W["git worktree do card"]
-    C["claude -p"]
+    C["Agent Runtime (ou Claude Code)"]
+    M["Modelo (API ou local)"]
     V["Comandos de verificação"]
 
     UI -- "HTTP (ações)" --> S
@@ -18,6 +19,7 @@ flowchart LR
     R -- "abre WebSocket" --> S
     R --> W
     R --> C
+    C --> M
     R --> V
     C --> W
 ```
@@ -72,7 +74,7 @@ Onde ficam: como texto numa tabela do PostgreSQL.
 
 | Campo | Exemplo |
 |---|---|
-| task_id | 12 |
+| card_id | 12 |
 | run_id | 34 (execução que gerou) |
 | name | `plan.md` |
 | version | 2 (após você devolver o card) |
@@ -87,7 +89,8 @@ A pasta pode ser apagada depois.
 | Camada | Escolha |
 |---|---|
 | Server e runner | Go, `net/http`, `coder/websocket` |
-| Banco | PostgreSQL (Docker Compose), `pgx`, `sqlc`, `goose` |
+| Banco | PostgreSQL 18 (Docker Compose), `pgx`, `sqlc`, `goose` |
+| Recarga em desenvolvimento | `air` |
 | Web | SvelteKit em modo SPA, Svelte 5 |
 
 ## Contrato de coluna
@@ -122,18 +125,18 @@ Futuro: transformar itens de `tasks.md` em cards filhos e integrar com o Spec Ki
 
 ## Independência de modelo
 
-O produto não deve depender de um modelo. São duas camadas:
+O Osamu tem o seu próprio mecanismo de execução e não depende de um fornecedor.
 
-| Camada | O que é | Exemplos |
+| Camada | O que é | Opções |
 |---|---|---|
-| Executor (harness) | Quem roda o loop do agente | Claude Code (MVP), loop próprio (wave 3), no futuro Codex ou OpenCode |
-| Provedor (modelo) | Quem responde dentro do loop | Claude, Ollama, OpenRouter |
+| Executor (harness) | Quem roda o loop do agente | **Agent Runtime** (base), Claude Code (opcional), no futuro Codex |
+| Provedor (modelo) | Quem responde dentro do loop | API compatível com a da OpenAI: Gemini, OpenRouter, Ollama e outros |
 
-No MVP há um só executor (Claude Code). Para a troca ser barata depois:
+Cuidados para a troca ser barata:
 
-1. O orquestrador só conhece a interface `executor`, nunca o Claude diretamente.
+1. O orquestrador só conhece a interface `executor`, nunca uma implementação.
 2. O agente guarda **executor e modelo** como dados.
-3. As ferramentas permitidas têm nomes nossos (`ler`, `editar`, `terminal`), e cada executor os traduz.
+3. As ferramentas permitidas têm nomes nossos (`read`, `edit`, `terminal`), e cada executor os traduz.
 4. Os eventos são convertidos para um formato próprio antes de chegar ao server.
 
 Skills e artefatos são markdown, então passam para outro modelo, embora o resultado

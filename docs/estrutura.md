@@ -19,7 +19,7 @@ factory/
 │   └── runner/
 │       ├── client/       # conexão com o server
 │       ├── worktree/     # cópia de trabalho de cada card
-│       ├── executor/     # interface + claudecode/
+│       ├── executor/     # interface + agentruntime/ e claudecode/
 │       └── verify/       # comandos de verificação
 ├── web/                  # SvelteKit
 ├── docs/
@@ -49,7 +49,7 @@ factory/
 |---|---|---|---|
 | `client/` | Conecta ao server, recebe trabalhos, envia eventos | Reconectar após uma queda | Comunicação resiliente |
 | `worktree/` | Cria e remove o git worktree e a pasta temporária | Branch do card 12 | Isolamento |
-| `executor/` | Roda o agente e converte os eventos para o nosso formato | Chamar `claude -p` e ler o stream | Harness: o loop do agente |
+| `executor/` | Roda o agente e emite os eventos no nosso formato | O loop em `agentruntime/` | Harness: o loop do agente |
 | `verify/` | Executa os comandos da coluna e devolve o resultado | `go test ./...` | Ciclo de feedback |
 
 ## Compartilhado

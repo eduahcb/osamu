@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"osamu/internal/runner/executor"
+	"osamu/internal/runner/executor/agentruntime"
 	"osamu/internal/runner/executor/claudecode"
 )
 
@@ -24,12 +25,47 @@ func main() {
 }
 
 func run() error {
+	if err := loadEnv(".env"); err != nil {
+		return err
+	}
+
+	engine := flag.String("executor", "runtime", "quem roda o loop: runtime (nosso) ou claude")
+	listModels := flag.Bool("list-models", false, "lista os modelos do provedor e sai")
+	maxTurns := flag.Int("max-turns", 20, "limite de voltas do Agent Runtime")
 	repo := flag.String("repo", "", "pasta onde o agente vai trabalhar (obrigatório)")
 	prompt := flag.String("prompt", "", "o que pedir ao agente (obrigatório)")
-	model := flag.String("model", "sonnet", "modelo: haiku, sonnet, opus...")
+	model := flag.String("model", "", "modelo (padrão: OSAMU_MODEL no runtime, sonnet no claude)")
 	tools := flag.String("tools", "read,edit", "permissões: read, edit, terminal")
 	timeout := flag.Duration("timeout", 5*time.Minute, "tempo máximo da execução")
 	flag.Parse()
+
+	client := agentruntime.Client{BaseURL: os.Getenv("OSAMU_BASE_URL"), APIKey: os.Getenv("OSAMU_API_KEY")}
+	if *listModels {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		names, err := client.ListModels(ctx)
+		if err != nil {
+			return err
+		}
+		fmt.Println(strings.Join(names, "\n"))
+		return nil
+	}
+
+	var ex executor.Executor
+	switch *engine {
+	case "runtime":
+		ex = agentruntime.Runtime{Client: client, MaxTurns: *maxTurns}
+		if *model == "" {
+			*model = os.Getenv("OSAMU_MODEL")
+		}
+	case "claude":
+		ex = claudecode.Executor{}
+		if *model == "" {
+			*model = "sonnet"
+		}
+	default:
+		return fmt.Errorf("executor desconhecido: %q", *engine)
+	}
 
 	if *repo == "" || *prompt == "" {
 		flag.Usage()
@@ -58,7 +94,6 @@ func run() error {
 	ctx, cancel := context.WithTimeout(ctx, *timeout)
 	defer cancel()
 
-	var ex executor.Executor = claudecode.Executor{}
 	return ex.Run(ctx, task, func(e executor.Event) { printEvent(dir, e) })
 }
 
@@ -79,14 +114,20 @@ func printEvent(dir string, e executor.Event) {
 	case executor.KindDenied:
 		fmt.Printf("[negado]     %s: %s\n", e.Tool, e.Text)
 	case executor.KindFinished:
-		fmt.Printf("[fim]        %d turnos · %s · US$ %.4f (estimado)\n",
-			e.Turns, e.Duration.Round(100*time.Millisecond), e.CostUSD)
+		fmt.Printf("[fim]        %d turnos · %s", e.Turns, e.Duration.Round(100*time.Millisecond))
+		if e.Tokens > 0 {
+			fmt.Printf(" · %d tokens", e.Tokens)
+		}
+		if e.CostUSD > 0 {
+			fmt.Printf(" · US$ %.4f (estimado)", e.CostUSD)
+		}
+		fmt.Println()
 	}
 }
 
 // describeInput mostra o argumento mais útil de uma chamada de ferramenta.
 func describeInput(dir string, input map[string]any) string {
-	for _, key := range []string{"file_path", "command", "pattern"} {
+	for _, key := range []string{"file_path", "path", "command", "pattern"} {
 		if v, ok := input[key].(string); ok {
 			return summarize(strings.TrimPrefix(v, dir+string(filepath.Separator)))
 		}
@@ -105,4 +146,27 @@ func summarize(s string) string {
 		first += fmt.Sprintf(" (+%d linhas)", strings.Count(rest, "\n")+1)
 	}
 	return first
+}
+
+// loadEnv lê linhas CHAVE=valor. Variáveis já definidas no terminal têm prioridade.
+func loadEnv(path string) error {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if !ok || strings.HasPrefix(key, "#") {
+			continue
+		}
+		if _, set := os.LookupEnv(key); !set {
+			if err := os.Setenv(key, strings.Trim(value, `"'`)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

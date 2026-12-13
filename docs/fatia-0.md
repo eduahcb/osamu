@@ -3,12 +3,14 @@
 ## Rodar
 
 ```bash
-go run ./cmd/runner --repo ../repo-teste --model haiku --prompt "Explique o main.go"
+go run ./cmd/runner --executor claude --repo ../repo-teste --model haiku --prompt "Explique o main.go"
 go test ./...          # não chama o modelo
 ```
 
 Opções: `--tools read,edit,terminal` (padrão `read,edit`) e `--timeout 5m`.
 Cada execução consome da sua cota do Claude. O valor em US$ é uma estimativa.
+
+Nos experimentos abaixo, use `--executor claude`; sem isso, roda o Agent Runtime da fatia 1.
 
 ## O caminho do código
 

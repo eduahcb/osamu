@@ -25,7 +25,9 @@ o harness verifica o resultado, você revisa e avança o card, e no fim pede o P
 | Tema | Decisão |
 |---|---|
 | Usuários | Só você, local, sem login |
-| Modelos | Claude, via Claude Code em modo headless (`claude -p`) |
+| Execução | **Agent Runtime próprio** é a base; Claude Code é um executor opcional |
+| Modelos | Qualquer provedor compatível com a API da OpenAI (chave de API) ou modelo local |
+| Autonomia | Híbrida: o agente trabalha sozinho dentro dos limites do harness e das skills |
 | Colunas | Um agente por coluna (o modelo de dados aceita vários no futuro) |
 | Fluxo | Entrar na coluna dispara o agente; avançar o card é manual |
 | Isolamento | Um git worktree por card e ferramentas permitidas por coluna. **Não é sandbox**: usar só em repositórios próprios |
@@ -40,25 +42,26 @@ o harness verifica o resultado, você revisa e avança o card, e no fim pede o P
 
 | Fatia | Entrega | Aprendizado |
 |---|---|---|
-| 0 | Runner chama o `claude -p` e mostra os eventos | O loop do agente visto por fora |
-| 1 | Kanban: projetos, colunas, cards | Go: HTTP, PostgreSQL, estrutura |
-| 2 | Server e runner conectados; card dispara o agente; log ao vivo | Orquestração: fila, estados, falhas |
-| 3 | Skills, references e agentes versionados | Engenharia de contexto |
-| 4 | Artefatos entre etapas e comandos de verificação | Handoff e ciclos de correção |
-| 5 | Push e PR no GitHub | Fluxo completo |
+| 0 ✅ | Runner chama o `claude -p` e mostra os eventos | O loop do agente visto por fora |
+| 1 | Agent Runtime mínimo, no terminal | O loop do agente por dentro |
+| 2 | Kanban: projetos, colunas, cards | Go: HTTP, PostgreSQL, estrutura |
+| 3 | Server e runner conectados; card dispara o agente; log ao vivo | Orquestração: fila, estados, falhas |
+| 4 | Skills, references e agentes versionados | Engenharia de contexto |
+| 5 | Artefatos entre etapas e comandos de verificação | Handoff e ciclos de correção |
+| 6 | Push e PR no GitHub | Fluxo completo |
 
 ## Próximas waves
 
 | Wave | Conteúdo |
 |---|---|
 | 2 | Sandbox em Docker, CLI `osamu`, servidor MCP, avanço automático |
-| 3 | Loop de agente próprio, com modelos grátis (Ollama, OpenRouter) |
+| 3 | Agent Runtime avançado: controle de contexto, mais ferramentas, outros executores (ex.: Codex) |
 | 4 | Vários agentes por coluna, times com login, runners remotos |
 | 5 | Jira, GitLab, visualização no estilo do Orca |
 
 ## Fora do MVP
 
-Login, times, outros provedores de modelo, sandbox, CLI, MCP, avanço automático e importação de issues.
+Login, times, sandbox, CLI, MCP, avanço automático e importação de issues.
 
 ## Jeito de trabalhar
 

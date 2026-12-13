@@ -49,7 +49,8 @@ type Event struct {
 	IsError  bool           // tool_result, finished
 	Turns    int            // finished
 	Duration time.Duration  // finished
-	CostUSD  float64        // finished (estimativa)
+	CostUSD  float64        // finished (estimativa, se o executor informar)
+	Tokens   int            // finished (total, se o executor informar)
 }
 
 // Executor roda um agente até o fim, chamando emit a cada evento.
