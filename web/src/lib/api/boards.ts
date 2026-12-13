@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { boardQuery } from '../board-query.ts';
+import { listQuery } from '../list-query.ts';
 import { ColumnSchema } from './columns.ts';
 import { http, type RequestOptions } from './http.ts';
 import { RunSchema } from './runs.ts';
@@ -28,7 +28,7 @@ export type BoardView = v.InferOutput<typeof BoardViewSchema>;
 
 /** Os mais novos primeiro, uma página por vez. */
 export const listBoards = ({ q = '', page = 1 } = {}, options?: RequestOptions) =>
-	http.get(`/boards${boardQuery(q, page)}`, BoardPageSchema, options);
+	http.get(`/boards${listQuery(q, page)}`, BoardPageSchema, options);
 
 export const getBoard = (boardId: string, options?: RequestOptions) =>
 	http.get(`/boards/${encodeURIComponent(boardId)}`, BoardViewSchema, options);

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { boardQuery, pageFrom } from './board-query.ts';
+import { listQuery, pageFrom } from './list-query.ts';
 
-describe('boardQuery', () => {
+describe('listQuery', () => {
 	it('omite o que é padrão', () => {
-		expect(boardQuery('', 1)).toBe('');
-		expect(boardQuery('a b&c', 1)).toBe('?q=a+b%26c');
-		expect(boardQuery('', 3)).toBe('?page=3');
+		expect(listQuery('', 1)).toBe('');
+		expect(listQuery('a b&c', 1)).toBe('?q=a+b%26c');
+		expect(listQuery('', 3)).toBe('?page=3');
 	});
 
 	it.each([

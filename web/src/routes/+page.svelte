@@ -1,14 +1,14 @@
 <script lang="ts">
-	import { afterNavigate, goto } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { untrack } from 'svelte';
 	import { createBoard } from '#lib/api/boards.ts';
-	import { boardQuery } from '#lib/board-query.ts';
+	import { listQuery } from '#lib/list-query.ts';
 	import NewBoardDialog from '#lib/components/board/new-board-dialog.svelte';
 	import type { Board } from '#lib/types.ts';
 	import DataTable from '#lib/components/data-table.svelte';
 	import Icon from '#lib/components/icon.svelte';
 	import Pagination from '#lib/components/pagination.svelte';
+	import SearchFilter from '#lib/components/search-filter.svelte';
 	import Snackbar from '#lib/components/snackbar.svelte';
 	import { dismissed } from '#lib/dismissed.ts';
 	import SetupSteps from '#lib/components/setup-steps.svelte';
@@ -42,28 +42,8 @@
 	);
 
 	const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
-	const address = (q: string, page: number) => resolve('/') + boardQuery(q, page);
+	const address = (q: string, page: number) => resolve('/') + listQuery(q, page);
 	let pages = $derived(Math.ceil(data.boards.total / data.boards.page_size));
-
-	// O campo segue o que você digita; só a navegação de fora (voltar, menu) o troca.
-	let term = $state(untrack(() => data.q));
-	afterNavigate(({ type }) => {
-		if (type === 'goto') return;
-		// Você foi para outro lugar: uma busca ainda pendente não pode desfazer isso.
-		clearTimeout(waiting);
-		term = data.q;
-	});
-
-	let waiting: ReturnType<typeof setTimeout> | undefined;
-	$effect(() => () => clearTimeout(waiting));
-
-	function search(delay: number) {
-		clearTimeout(waiting);
-		waiting = setTimeout(() => {
-			// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() usa resolve
-			void goto(address(term.trim(), 1), { replace: true, reset: false });
-		}, delay);
-	}
 
 	async function create(name: string) {
 		const board = await createBoard(name);
@@ -87,21 +67,7 @@
 	{#if data.hasBoards}
 		<!-- A linha de filtros: os próximos entram ao lado da busca. -->
 		<div class="filters">
-			<form
-				role="search"
-				onsubmit={(event) => {
-					event.preventDefault();
-					search(0);
-				}}
-			>
-				<input
-					type="search"
-					placeholder="Search boards"
-					aria-label="Search boards"
-					bind:value={term}
-					oninput={() => search(250)}
-				/>
-			</form>
+			<SearchFilter label="Search boards" q={data.q} address={(q: string) => address(q, 1)} />
 		</div>
 
 		{#if data.boards.items.length > 0}
@@ -157,10 +123,6 @@
 		flex-wrap: wrap;
 		gap: var(--space-3);
 		margin-bottom: var(--space-8);
-	}
-
-	.filters form {
-		flex: 0 1 22rem;
 	}
 
 	.steps {
