@@ -28,6 +28,15 @@ type Job struct {
 	Model        string   `json:"model"`
 	Tools        []string `json:"tools"`
 	Skills       []Skill  `json:"skills"` // na ordem em que o agente deve seguir
+
+	Artifacts []Artifact `json:"artifacts"` // documentos que o card já tem
+	Produces  string     `json:"produces"`  // documento que esta etapa deve entregar
+	Feedback  string     `json:"feedback"`  // o que você pediu para mudar
+}
+
+type Artifact struct {
+	Name    string `json:"name"`
+	Content string `json:"content"`
 }
 
 type Skill struct {
@@ -57,4 +66,6 @@ type Done struct {
 	Commit string `json:"commit,omitempty"` // vazio se nada mudou
 	Turns  int    `json:"turns"`
 	Tokens int    `json:"tokens"`
+
+	Artifact *Artifact `json:"artifact,omitempty"`
 }

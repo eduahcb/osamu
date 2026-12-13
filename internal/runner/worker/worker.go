@@ -31,7 +31,7 @@ func (w Worker) Run(ctx context.Context, job protocol.Job, emit func(protocol.Ev
 
 	task := executor.Task{
 		Dir: tree.Path, System: job.Instructions, Skills: skills(job.Skills),
-		Prompt: prompt(job), Model: job.Model,
+		Prompt: prompt(job), Model: job.Model, Produces: job.Produces,
 	}
 	if task.Model == "" {
 		task.Model = w.DefaultModel
@@ -40,8 +40,22 @@ func (w Worker) Run(ctx context.Context, job protocol.Job, emit func(protocol.Ev
 		task.Tools = append(task.Tools, executor.Tool(t))
 	}
 
+	// O que já mudou neste card, para uma etapa de revisão saber o que olhar.
+	diff, err := tree.Diff(ctx, job.RepoPath)
+	if err != nil {
+		return protocol.Done{Error: err.Error()}
+	}
+	if diff != "" {
+		task.Prompt += "\nMudanças já feitas neste card (git diff):\n```diff\n" + diff + "\n```\n"
+	}
+
 	var done protocol.Done
+	document := ""
 	err = w.Executor.Run(ctx, task, func(e executor.Event) {
+		if e.Kind == executor.KindArtifact {
+			document = e.Text // vai no Done; no log já aparece a chamada da ferramenta
+			return
+		}
 		if e.Kind == executor.KindFinished {
 			done.Result, done.Turns, done.Tokens = e.Text, e.Turns, e.Tokens
 		}
@@ -50,6 +64,14 @@ func (w Worker) Run(ctx context.Context, job protocol.Job, emit func(protocol.Ev
 	if err != nil {
 		done.Error = err.Error()
 		return done
+	}
+
+	if job.Produces != "" {
+		// Um executor sem write_artifact entrega o documento na resposta final.
+		if document == "" {
+			document = done.Result
+		}
+		done.Artifact = &protocol.Artifact{Name: job.Produces, Content: document}
 	}
 
 	// Só há commit quando o agente termina bem.
@@ -66,6 +88,13 @@ func prompt(job protocol.Job) string {
 	fmt.Fprintf(&b, "Card: %s\n", job.Title)
 	if job.Description != "" {
 		fmt.Fprintf(&b, "\nDescrição:\n%s\n", job.Description)
+	}
+	// Os documentos vão inteiros: são a entrada do trabalho desta etapa.
+	for _, a := range job.Artifacts {
+		fmt.Fprintf(&b, "\n## Documento %s\n%s\n", a.Name, a.Content)
+	}
+	if job.Feedback != "" {
+		fmt.Fprintf(&b, "\nA versão anterior foi recusada. Refaça atendendo a este pedido:\n%s\n", job.Feedback)
 	}
 	return b.String()
 }

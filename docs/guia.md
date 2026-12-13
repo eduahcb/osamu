@@ -125,17 +125,30 @@ flowchart LR
 O código e os agentes ficam na máquina de quem desenvolve. O server só coordena: ele não precisa do
 seu repositório nem de chave de modelo. No futuro, um server poderá atender vários runners.
 
-## Como um card vai andar (desenho, ainda não implementado)
+## Como um card anda
 
-1. Você move o card para "Planejar".
-2. O server coloca o trabalho na fila e envia ao runner.
-3. O runner separa uma cópia do repositório (**git worktree**) e entrega ao agente as instruções e os artefatos anteriores.
-4. O agente trabalha, e você acompanha ao vivo.
-5. O runner roda as verificações, como os testes. Se falharem, o erro volta ao agente.
-6. O card fica aguardando sua revisão. Você aprova ou devolve com um comentário.
+Cada coluna é configurada à parte, em **Configure**. O Osamu não conhece nomes de coluna.
 
-Um **artefato** é o documento que uma etapa deixa para a próxima, como uma especificação ou um plano.
-Ele é o que substitui a memória que o modelo não tem.
+| Opção | O que faz |
+|---|---|
+| Agent | quem roda quando o card entra. Sem agente, o card só fica ali |
+| Produces | título do documento que o agente preenche (opcional) |
+| When the agent finishes | ficar, esperar sua aprovação ou avançar sozinho (modo autônomo) |
+
+1. Você move o card para uma coluna com agente.
+2. O agente recebe o card, os documentos já escritos e o diff da branch.
+3. Ao terminar, o documento aparece em uma aba do card. Se o agente não o gravar, o harness cobra
+   duas vezes e depois falha.
+4. Com aprovação: **Approve** leva o card à coluna da direita; **Request changes** roda a etapa de
+   novo com o seu comentário. Você também pode editar o documento antes de aprovar.
+5. Mover o card à mão continua valendo e encerra a espera.
+
+Avançar é sempre para a direita, e o card para na primeira coluna sem agente.
+
+Um **artefato** (o documento) substitui a memória que o modelo não tem entre uma etapa e outra.
+A verificação com build e testes ainda não existe.
+
+Para estudar: `server/board/review.go` e `agentruntime/skills.go` (`write_artifact`).
 
 ## Autonomia com limites
 

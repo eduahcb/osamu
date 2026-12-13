@@ -36,10 +36,19 @@ func buildJob(ctx context.Context, q *db.Queries, row db.GetJobRow) (*protocol.J
 		byID[s.ID] = s
 	}
 
+	docs, err := q.ListLatestArtifacts(ctx, row.CardID)
+	if err != nil {
+		return nil, fmt.Errorf("load artifacts: %w", err)
+	}
+
 	job := &protocol.Job{
+		Produces: row.Produces, Feedback: row.Feedback,
 		RunID: row.RunID, CardID: row.CardID, RepoPath: row.RepoPath,
 		Title: row.Title, Description: row.Description,
 		Instructions: agent.Instructions, Model: agent.Model, Tools: agent.Tools,
+	}
+	for _, d := range docs {
+		job.Artifacts = append(job.Artifacts, protocol.Artifact{Name: d.Name, Content: d.Content})
 	}
 	record := used{Agent: item{agent.Name, agent.Version}, Skills: []item{}}
 	for _, id := range agent.SkillIds { // a ordem é a do agente, não a do banco

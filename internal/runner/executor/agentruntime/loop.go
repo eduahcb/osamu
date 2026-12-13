@@ -40,6 +40,15 @@ func (r Runtime) Run(ctx context.Context, task executor.Task, emit func(executor
 
 	var specs []toolSpec
 	var names []string
+	written := false
+	if task.Produces != "" {
+		t := artifactTool(task.Produces, func(content string) {
+			written = true
+			emit(executor.Event{Kind: executor.KindArtifact, Text: content})
+		})
+		tools[t.spec.Function.Name] = t
+		specs, names = append(specs, t.spec), append(names, t.spec.Function.Name)
+	}
 	skills := skillTools(task.Skills)
 	for _, t := range skills {
 		tools[t.spec.Function.Name] = t
@@ -63,7 +72,7 @@ func (r Runtime) Run(ctx context.Context, task executor.Task, emit func(executor
 	}
 
 	start := time.Now()
-	tokens := 0
+	tokens, reminders := 0, 0
 	emit(executor.Event{Kind: executor.KindStarted, Model: task.Model, Tools: names})
 
 	for turn := 1; turn <= maxTurns; turn++ {
@@ -81,6 +90,17 @@ func (r Runtime) Run(ctx context.Context, task executor.Task, emit func(executor
 
 		// 2. sem pedido de ferramenta, o agente terminou
 		if len(res.ToolCalls) == 0 {
+			// Terminar sem o documento não vale: o harness cobra antes de desistir.
+			if task.Produces != "" && !written {
+				if reminders == maxReminders {
+					return fmt.Errorf("the agent finished without writing %s", task.Produces)
+				}
+				reminders++
+				reminder := fmt.Sprintf("Você ainda não gravou o documento %s. Grave-o agora com write_artifact.", task.Produces)
+				emit(executor.Event{Kind: executor.KindWaiting, Text: "asking the agent to write " + task.Produces})
+				messages = append(messages, map[string]any{"role": "user", "content": reminder})
+				continue
+			}
 			emit(executor.Event{
 				Kind: executor.KindFinished, Text: res.Text,
 				Turns: turn, Duration: time.Since(start), Tokens: tokens,

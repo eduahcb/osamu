@@ -32,7 +32,8 @@ type Orchestrator struct {
 	Changes notify.Broker
 	Logs    notify.Broker
 
-	store *store.Store
+	store  *store.Store
+	boards *board.Service // aplica as regras da coluna quando uma execução termina
 	// wake tem capacidade 1: vários avisos seguidos viram um só.
 	wake chan struct{}
 
@@ -43,7 +44,7 @@ type Orchestrator struct {
 }
 
 func New(s *store.Store) *Orchestrator {
-	return &Orchestrator{store: s, wake: make(chan struct{}, 1)}
+	return &Orchestrator{store: s, boards: board.NewService(s), wake: make(chan struct{}, 1)}
 }
 
 // Wake avisa que há trabalho novo, sem nunca bloquear quem chama.
@@ -164,7 +165,7 @@ func (o *Orchestrator) claim(ctx context.Context) (*protocol.Job, error) {
 			}
 			row, err := q.GetJob(ctx, id)
 			if errors.Is(err, pgx.ErrNoRows) { // a coluna perdeu o agente: falha e segue a fila
-				err = q.FinishRun(ctx, db.FinishRunParams{ID: id, Status: "failed", Error: "the column has no agent anymore"})
+				_, err = q.FinishRun(ctx, db.FinishRunParams{ID: id, Status: "failed", Error: "the column has no agent anymore"})
 				if err != nil {
 					return err
 				}
@@ -231,9 +232,13 @@ func (o *Orchestrator) finish(ctx context.Context, runID int64, done protocol.Do
 	case done.Error != "":
 		status = "failed"
 	}
-	err := o.store.Queries().FinishRun(ctx, db.FinishRunParams{
-		ID: runID, Status: status, Error: done.Error, Result: done.Result,
-		CommitHash: done.Commit, Turns: int32(done.Turns), Tokens: int32(done.Tokens),
+	artifact := ""
+	if done.Artifact != nil {
+		artifact = done.Artifact.Content
+	}
+	err := o.boards.FinishRun(ctx, runID, board.Outcome{
+		Status: status, Error: done.Error, Result: done.Result, Commit: done.Commit,
+		Turns: done.Turns, Tokens: done.Tokens, Artifact: artifact,
 	})
 	if err != nil {
 		slog.Error("finish run", "run", runID, "error", err)

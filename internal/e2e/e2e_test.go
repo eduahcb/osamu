@@ -57,6 +57,19 @@ func fakeModel(t *testing.T, release chan struct{}, requests *[]string) *httptes
 			}
 		}
 		var msg string
+		// Etapa com documento: esquece na primeira vez, para o harness cobrar.
+		if strings.Contains(string(body), `"name":"write_artifact"`) {
+			switch {
+			case strings.Contains(string(body), `saved plan.md`):
+				msg = `{"role":"assistant","content":"Plano gravado."}`
+			case strings.Contains(string(body), "ainda não gravou"), strings.Contains(string(body), "DETALHE-MAIS"):
+				msg = call("write_artifact", `{"content":"PLANO-1"}`)
+			default:
+				msg = `{"role":"assistant","content":"Pensei no plano."}`
+			}
+			fmt.Fprintf(w, `{"choices":[{"message":%s}],"usage":{"total_tokens":5}}`, msg)
+			return
+		}
 		switch strings.Count(string(body), `"tool_call_id"`) {
 		case 0:
 			msg = call("read_skill", `{"name":"planejar"}`)
@@ -143,6 +156,21 @@ type run struct {
 	Status     string `json:"status"`
 	Error      string `json:"error"`
 	CommitHash string `json:"commit_hash"`
+	Review     string `json:"review"`
+}
+
+// waitNewRun espera uma execução posterior à informada chegar ao estado.
+func (s *system) waitNewRun(card, after int64, status string) run {
+	s.t.Helper()
+	var runs []run
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		s.call("GET", fmt.Sprintf("/api/cards/%d/runs", card), "", 200, &runs)
+		if len(runs) > 0 && runs[0].ID > after && runs[0].Status == status {
+			return runs[0]
+		}
+	}
+	s.t.Fatalf("card %d sem nova execução %q: %+v", card, status, runs)
+	return run{}
 }
 
 type sse struct {

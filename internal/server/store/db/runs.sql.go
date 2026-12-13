@@ -39,16 +39,17 @@ func (q *Queries) ClaimRun(ctx context.Context) (int64, error) {
 }
 
 const createRun = `-- name: CreateRun :one
-INSERT INTO runs (card_id, column_id) VALUES ($1, $2::bigint) RETURNING id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context
+INSERT INTO runs (card_id, column_id, feedback) VALUES ($1, $2::bigint, $3) RETURNING id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback
 `
 
 type CreateRunParams struct {
-	CardID   int64 `json:"card_id"`
-	ColumnID int64 `json:"column_id"`
+	CardID   int64  `json:"card_id"`
+	ColumnID int64  `json:"column_id"`
+	Feedback string `json:"feedback"`
 }
 
 func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (Run, error) {
-	row := q.db.QueryRow(ctx, createRun, arg.CardID, arg.ColumnID)
+	row := q.db.QueryRow(ctx, createRun, arg.CardID, arg.ColumnID, arg.Feedback)
 	var i Run
 	err := row.Scan(
 		&i.ID,
@@ -64,6 +65,8 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (Run, erro
 		&i.StartedAt,
 		&i.FinishedAt,
 		&i.Context,
+		&i.Review,
+		&i.Feedback,
 	)
 	return i, err
 }
@@ -95,7 +98,7 @@ func (q *Queries) FailRunningRuns(ctx context.Context, error string) (int64, err
 	return result.RowsAffected(), nil
 }
 
-const finishRun = `-- name: FinishRun :exec
+const finishRun = `-- name: FinishRun :execrows
 UPDATE runs
 SET status = $2, error = $3, result = $4, commit_hash = $5, turns = $6, tokens = $7, finished_at = now()
 WHERE id = $1 AND status = 'running'
@@ -111,8 +114,8 @@ type FinishRunParams struct {
 	Tokens     int32  `json:"tokens"`
 }
 
-func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) error {
-	_, err := q.db.Exec(ctx, finishRun,
+func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishRun,
 		arg.ID,
 		arg.Status,
 		arg.Error,
@@ -121,12 +124,15 @@ func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) error {
 		arg.Turns,
 		arg.Tokens,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getJob = `-- name: GetJob :one
 SELECT r.id AS run_id, c.id AS card_id, c.title, c.description,
-       p.path AS repo_path, col.agent_id::bigint AS agent_id
+       p.path AS repo_path, col.agent_id::bigint AS agent_id, col.produces, r.feedback
 FROM runs r
 JOIN cards c ON c.id = r.card_id
 JOIN repositories p ON p.id = c.repository_id
@@ -141,6 +147,8 @@ type GetJobRow struct {
 	Description string `json:"description"`
 	RepoPath    string `json:"repo_path"`
 	AgentID     int64  `json:"agent_id"`
+	Produces    string `json:"produces"`
+	Feedback    string `json:"feedback"`
 }
 
 // Não devolve linha se a coluna deixou de ter agente depois de o card entrar na fila.
@@ -154,6 +162,8 @@ func (q *Queries) GetJob(ctx context.Context, id int64) (GetJobRow, error) {
 		&i.Description,
 		&i.RepoPath,
 		&i.AgentID,
+		&i.Produces,
+		&i.Feedback,
 	)
 	return i, err
 }
@@ -181,7 +191,7 @@ func (q *Queries) HasActiveRun(ctx context.Context, cardID int64) (bool, error) 
 }
 
 const listCardRuns = `-- name: ListCardRuns :many
-SELECT id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context FROM runs WHERE card_id = $1 ORDER BY id DESC
+SELECT id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback FROM runs WHERE card_id = $1 ORDER BY id DESC
 `
 
 func (q *Queries) ListCardRuns(ctx context.Context, cardID int64) ([]Run, error) {
@@ -207,6 +217,8 @@ func (q *Queries) ListCardRuns(ctx context.Context, cardID int64) ([]Run, error)
 			&i.StartedAt,
 			&i.FinishedAt,
 			&i.Context,
+			&i.Review,
+			&i.Feedback,
 		); err != nil {
 			return nil, err
 		}
@@ -219,7 +231,7 @@ func (q *Queries) ListCardRuns(ctx context.Context, cardID int64) ([]Run, error)
 }
 
 const listLatestRuns = `-- name: ListLatestRuns :many
-SELECT DISTINCT ON (r.card_id) r.id, r.card_id, r.column_id, r.status, r.error, r.result, r.commit_hash, r.turns, r.tokens, r.created_at, r.started_at, r.finished_at, r.context
+SELECT DISTINCT ON (r.card_id) r.id, r.card_id, r.column_id, r.status, r.error, r.result, r.commit_hash, r.turns, r.tokens, r.created_at, r.started_at, r.finished_at, r.context, r.review, r.feedback
 FROM runs r
 JOIN cards c ON c.id = r.card_id
 WHERE c.board_id = $1
@@ -250,6 +262,8 @@ func (q *Queries) ListLatestRuns(ctx context.Context, boardID int64) ([]Run, err
 			&i.StartedAt,
 			&i.FinishedAt,
 			&i.Context,
+			&i.Review,
+			&i.Feedback,
 		); err != nil {
 			return nil, err
 		}
@@ -325,16 +339,23 @@ func (q *Queries) ListRunEventsAfter(ctx context.Context, arg ListRunEventsAfter
 }
 
 const setColumnAgent = `-- name: SetColumnAgent :one
-UPDATE board_columns SET agent_id = $2 WHERE id = $1 RETURNING id, board_id, name, position, created_at, agent_id
+UPDATE board_columns SET agent_id = $2, produces = $3, advance = $4 WHERE id = $1 RETURNING id, board_id, name, position, created_at, agent_id, produces, advance
 `
 
 type SetColumnAgentParams struct {
-	ID      int64  `json:"id"`
-	AgentID *int64 `json:"agent_id"`
+	ID       int64  `json:"id"`
+	AgentID  *int64 `json:"agent_id"`
+	Produces string `json:"produces"`
+	Advance  string `json:"advance"`
 }
 
 func (q *Queries) SetColumnAgent(ctx context.Context, arg SetColumnAgentParams) (BoardColumn, error) {
-	row := q.db.QueryRow(ctx, setColumnAgent, arg.ID, arg.AgentID)
+	row := q.db.QueryRow(ctx, setColumnAgent,
+		arg.ID,
+		arg.AgentID,
+		arg.Produces,
+		arg.Advance,
+	)
 	var i BoardColumn
 	err := row.Scan(
 		&i.ID,
@@ -343,6 +364,8 @@ func (q *Queries) SetColumnAgent(ctx context.Context, arg SetColumnAgentParams) 
 		&i.Position,
 		&i.CreatedAt,
 		&i.AgentID,
+		&i.Produces,
+		&i.Advance,
 	)
 	return i, err
 }

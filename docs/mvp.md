@@ -47,7 +47,7 @@ o harness verifica o resultado, você revisa e avança o card, e no fim pede o P
 | 2 ✅ | Kanban: quadros, repositórios, colunas, cards (API e tela) | Go: HTTP, PostgreSQL, estrutura |
 | 3 ✅ | Server e runner conectados; card dispara o agente; log ao vivo na tela | Orquestração: fila, estados, falhas |
 | 4 ✅ | Skills, references e agentes versionados | Engenharia de contexto |
-| 5 | Artefatos entre etapas e comandos de verificação | Handoff e ciclos de correção |
+| 5 (artefatos e aprovação ✅) | Artefatos entre etapas e comandos de verificação | Handoff e ciclos de correção |
 | 6 | Push e PR no GitHub | Fluxo completo |
 
 ## Iniciativas (depois da fatia 5)
@@ -60,7 +60,7 @@ Dependência entre cards e leitura de outro repositório ficam para depois.
 
 | Wave | Conteúdo |
 |---|---|
-| 2 | Sandbox em Docker, CLI `osamu`, servidor MCP, avanço automático |
+| 2 | Sandbox em Docker, CLI `osamu`, servidor MCP |
 | 3 | Agent Runtime avançado: controle de contexto, mais ferramentas, outros executores (ex.: Codex) |
 | 4 | Vários agentes por coluna, times com login, runners remotos |
 | 5 | Jira, GitLab, visualização no estilo do Orca |

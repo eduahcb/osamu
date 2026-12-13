@@ -1,8 +1,8 @@
 -- name: SetColumnAgent :one
-UPDATE board_columns SET agent_id = $2 WHERE id = $1 RETURNING *;
+UPDATE board_columns SET agent_id = $2, produces = $3, advance = $4 WHERE id = $1 RETURNING *;
 
 -- name: CreateRun :one
-INSERT INTO runs (card_id, column_id) VALUES (@card_id, @column_id::bigint) RETURNING *;
+INSERT INTO runs (card_id, column_id, feedback) VALUES (@card_id, @column_id::bigint, @feedback) RETURNING *;
 
 -- name: HasActiveRun :one
 SELECT EXISTS (SELECT 1 FROM runs WHERE card_id = $1 AND status IN ('queued', 'running'));
@@ -18,7 +18,7 @@ RETURNING id;
 -- name: GetJob :one
 -- Não devolve linha se a coluna deixou de ter agente depois de o card entrar na fila.
 SELECT r.id AS run_id, c.id AS card_id, c.title, c.description,
-       p.path AS repo_path, col.agent_id::bigint AS agent_id
+       p.path AS repo_path, col.agent_id::bigint AS agent_id, col.produces, r.feedback
 FROM runs r
 JOIN cards c ON c.id = r.card_id
 JOIN repositories p ON p.id = c.repository_id
@@ -28,7 +28,7 @@ WHERE r.id = $1 AND col.agent_id IS NOT NULL;
 -- name: SetRunContext :exec
 UPDATE runs SET context = $2 WHERE id = $1;
 
--- name: FinishRun :exec
+-- name: FinishRun :execrows
 UPDATE runs
 SET status = $2, error = $3, result = $4, commit_hash = $5, turns = $6, tokens = $7, finished_at = now()
 WHERE id = $1 AND status = 'running';

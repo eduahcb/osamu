@@ -1,18 +1,28 @@
 <script lang="ts">
 	import type { Run } from '#lib/types.ts';
 
-	let { status }: { status: Run['status'] } = $props();
+	let { run }: { run: Run } = $props();
 
 	const labels: Record<Run['status'], string> = {
 		queued: 'Queued',
 		running: 'Running…',
-		succeeded: 'Ready for review',
+		succeeded: 'Success',
 		failed: 'Failed',
 		canceled: 'Canceled'
 	};
+
+	// Depois de terminar, o que importa é a sua resposta.
+	let look = $derived(run.review || run.status);
+	let label = $derived(
+		run.review === 'pending'
+			? 'Awaiting approval'
+			: run.review === 'approved'
+				? 'Approved'
+				: labels[run.status]
+	);
 </script>
 
-<span class={status}>{labels[status]}</span>
+<span class={look}>{label}</span>
 
 <style>
 	span {
@@ -25,8 +35,13 @@
 		color: var(--color-accent);
 	}
 
-	.succeeded {
+	.succeeded,
+	.approved {
 		color: var(--color-success);
+	}
+
+	.pending {
+		color: var(--color-warning);
 	}
 
 	.failed {

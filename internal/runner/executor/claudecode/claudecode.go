@@ -148,5 +148,8 @@ func fullPrompt(task executor.Task) string {
 		}
 	}
 	b.WriteString(task.Prompt)
+	if task.Produces != "" {
+		fmt.Fprintf(&b, "\n\nSua resposta final deve ser o conteúdo completo do documento %s, sem mais nada.", task.Produces)
+	}
 	return b.String()
 }

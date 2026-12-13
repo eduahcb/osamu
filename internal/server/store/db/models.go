@@ -26,6 +26,16 @@ type AgentVersion struct {
 	CreatedAt    time.Time `json:"created_at"`
 }
 
+type Artifact struct {
+	ID        int64     `json:"id"`
+	CardID    int64     `json:"card_id"`
+	RunID     *int64    `json:"run_id"`
+	Name      string    `json:"name"`
+	Version   int32     `json:"version"`
+	Content   string    `json:"content"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type Board struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
@@ -39,6 +49,8 @@ type BoardColumn struct {
 	Position  int32     `json:"position"`
 	CreatedAt time.Time `json:"created_at"`
 	AgentID   *int64    `json:"agent_id"`
+	Produces  string    `json:"produces"`
+	Advance   string    `json:"advance"`
 }
 
 type Card struct {
@@ -74,6 +86,8 @@ type Run struct {
 	StartedAt  *time.Time      `json:"started_at"`
 	FinishedAt *time.Time      `json:"finished_at"`
 	Context    json.RawMessage `json:"context"`
+	Review     string          `json:"review"`
+	Feedback   string          `json:"feedback"`
 }
 
 type RunEvent struct {

@@ -19,7 +19,7 @@
 		onadd: (title: string, repositoryId: number) => Promise<void>;
 		onrename: (name: string) => void;
 		ondelete: () => void;
-		onagent: (agentId: number | null) => void;
+		onconfigure: () => void;
 		onopen: (card: Card) => void;
 	}
 
@@ -34,11 +34,18 @@
 		onadd,
 		onrename,
 		ondelete,
-		onagent,
+		onconfigure,
 		onopen
 	}: Props = $props();
 
 	const flipDurationMs = 150;
+	const rules = { manual: '', approval: 'approval', auto: 'auto' };
+	// Resumo da coluna: agente · documento · como avança.
+	let summary = $derived.by(() => {
+		const agent = agents.find((a) => a.id === column.agent_id);
+		if (!agent) return 'Add agent';
+		return [`● ${agent.name}`, column.produces, rules[column.advance]].filter(Boolean).join(' · ');
+	});
 	let title = $state('');
 	// Começa no primeiro repositório e depois mantém a sua escolha.
 	let chosen = $state<number>();
@@ -77,17 +84,9 @@
 		<button class="danger" onclick={ondelete} aria-label="Delete column {column.name}">×</button>
 	</div>
 
-	<select
-		class="agent"
-		aria-label="Agent of {column.name}"
-		value={column.agent_id ?? ''}
-		onchange={(event) => onagent(Number(event.currentTarget.value) || null)}
-	>
-		<option value="">No agent</option>
-		{#each agents as agent (agent.id)}
-			<option value={agent.id}>Agent: {agent.name}</option>
-		{/each}
-	</select>
+	<button class="agent" onclick={onconfigure} aria-label="Configure {column.name}">
+		{summary}
+	</button>
 
 	<ul
 		use:dndzone={{ items: column.cards, flipDurationMs, type: 'card' }}
@@ -100,7 +99,7 @@
 				<div class="summary">
 					<span class="title">{card.title}</span>
 					<small>#{card.id} · {names.get(card.repository_id)}</small>
-					{#if run}<RunBadge status={run.status} />{/if}
+					{#if run}<RunBadge {run} />{/if}
 				</div>
 				<button onclick={() => onopen(card)}>Open</button>
 			</li>
@@ -161,6 +160,7 @@
 	}
 
 	.agent {
+		text-align: left;
 		font-size: var(--font-size-1);
 	}
 

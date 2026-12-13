@@ -22,7 +22,7 @@ func (s *Service) CreateCard(ctx context.Context, columnID, repositoryID int64, 
 		if err != nil {
 			return unknownRepository(err)
 		}
-		queued, err = enqueue(ctx, q, out.ID, col)
+		queued, err = enqueue(ctx, q, out.ID, col, "")
 		return err
 	})
 	s.wakeIf(queued && err == nil)
@@ -86,29 +86,13 @@ func (s *Service) MoveCard(ctx context.Context, id, columnID int64, position int
 			return fmt.Errorf("%w: the column belongs to another board", ErrInvalid)
 		}
 
-		entering := columnID != card.ColumnID
-		if entering {
+		if columnID != card.ColumnID {
 			if err := ensureIdle(ctx, q, id); err != nil {
 				return err
 			}
 		}
-
-		ids, err := q.ListCardIDs(ctx, columnID)
-		if err != nil {
+		if queued, err = move(ctx, q, card, col, position); err != nil {
 			return err
-		}
-		if err := q.SetCardColumn(ctx, db.SetCardColumnParams{ID: id, ColumnID: columnID}); err != nil {
-			return err
-		}
-		for i, cardID := range placeAt(ids, id, position) {
-			if err := q.SetCardPosition(ctx, db.SetCardPositionParams{ID: cardID, Position: int32(i)}); err != nil {
-				return err
-			}
-		}
-		if entering {
-			if queued, err = enqueue(ctx, q, id, col); err != nil {
-				return err
-			}
 		}
 		out, err = q.GetCard(ctx, id)
 		return err
@@ -125,6 +109,29 @@ func (s *Service) DeleteCard(ctx context.Context, id int64) error {
 		_, err := q.DeleteCard(ctx, id)
 		return err
 	})
+}
+
+// move põe o card na coluna. Entrar em uma coluna com agente coloca uma execução na fila.
+func move(ctx context.Context, q *db.Queries, card db.Card, col db.BoardColumn, position int) (bool, error) {
+	ids, err := q.ListCardIDs(ctx, col.ID)
+	if err != nil {
+		return false, err
+	}
+	if err := q.SetCardColumn(ctx, db.SetCardColumnParams{ID: card.ID, ColumnID: col.ID}); err != nil {
+		return false, err
+	}
+	for i, cardID := range placeAt(ids, card.ID, position) {
+		if err := q.SetCardPosition(ctx, db.SetCardPositionParams{ID: cardID, Position: int32(i)}); err != nil {
+			return false, err
+		}
+	}
+	if col.ID == card.ColumnID {
+		return false, nil // só mudou de posição
+	}
+	if err := q.ClearPendingReview(ctx, card.ID); err != nil {
+		return false, err
+	}
+	return enqueue(ctx, q, card.ID, col, "")
 }
 
 // withCard roda fn com o quadro do card travado.

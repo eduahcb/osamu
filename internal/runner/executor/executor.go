@@ -24,8 +24,10 @@ type Task struct {
 	System string // o papel do agente, vale para a execução toda
 	Skills []Skill
 	Prompt string
-	Model  string
-	Tools  []Tool
+	// Produces é o documento que o agente deve entregar; vazio se nenhum.
+	Produces string
+	Model    string
+	Tools    []Tool
 }
 
 // Skill é o passo a passo de uma tarefa, com o material de apoio.
@@ -51,7 +53,8 @@ const (
 	KindToolResult Kind = "tool_result" // o harness devolveu o resultado
 	KindDenied     Kind = "denied"      // o harness negou uma ferramenta
 	KindFinished   Kind = "finished"
-	KindWaiting    Kind = "waiting" // o harness está esperando para tentar de novo
+	KindWaiting    Kind = "waiting"  // o harness está esperando para tentar de novo
+	KindArtifact   Kind = "artifact" // o conteúdo do documento da etapa, em Text
 )
 
 // Event é o nosso formato de evento. Cada Kind preenche só os campos que usa.

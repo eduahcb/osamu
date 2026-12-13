@@ -87,24 +87,23 @@ Regras do projeto e comandos de verificação, quando existirem, acompanham o re
 
 ## Artefatos
 
-**Artefato** é o documento que uma etapa produz para a próxima (ou para você ler):
-especificação, plano, relatório de QA. **Código não é artefato**: código fica na branch do git.
+**Artefato** é o texto que uma etapa produz para a próxima (ou para você ler): um plano, uma
+especificação, um relatório. **Código não é artefato**: código fica na branch do git.
 
-Cada etapa gera o seu; um card acumula vários, cada um com suas versões. As colunas e os nomes estão em "Templates de board".
-
-Onde ficam: como texto numa tabela do PostgreSQL.
+Ele é um campo em markdown guardado no PostgreSQL, **sem arquivo em disco**. A coluna diz o título
+(ex.: "Plano"), e o agente preenche com a ferramenta `write_artifact`. Cada gravação, do agente ou
+sua, é uma versão nova.
 
 | Campo | Exemplo |
 |---|---|
 | card_id | 12 |
-| run_id | 34 (execução que gerou) |
-| name | `plan.md` |
-| version | 2 (após você devolver o card) |
+| run_id | 34 (vazio quando foi você que editou) |
+| name | `Plano` |
+| version | 2 |
 | content | o markdown inteiro |
 
-Na execução, o runner escreve os artefatos anteriores numa pasta temporária **fora do repositório**,
-o agente lê e grava ali, e o runner envia o que foi produzido de volta ao server.
-A pasta pode ser apagada depois.
+A execução seguinte recebe a última versão de todos, inteiros no contexto, junto com o diff da
+branch do card.
 
 ## Stack
 

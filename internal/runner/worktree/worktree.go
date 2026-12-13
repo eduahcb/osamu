@@ -61,6 +61,22 @@ func Prepare(ctx context.Context, home, repo string, cardID int64) (Worktree, er
 	return w, nil
 }
 
+const maxDiffBytes = 30_000 // um diff enorme estouraria o contexto
+
+// Diff mostra o que a branch do card mudou em relação ao repositório.
+func (w Worktree) Diff(ctx context.Context, repo string) (string, error) {
+	head, err := git(ctx, repo, "rev-parse", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	// Três pontos: só o que a branch fez desde que se separou.
+	diff, err := git(ctx, w.Path, "diff", "--no-ext-diff", "--no-textconv", head+"...HEAD")
+	if len(diff) > maxDiffBytes {
+		diff = diff[:maxDiffBytes] + "\n[diff truncated]"
+	}
+	return diff, err
+}
+
 // Commit grava tudo o que mudou. Devolve "" se não havia mudança.
 func (w Worktree) Commit(ctx context.Context, message string) (string, error) {
 	if _, err := git(ctx, w.Path, "add", "-A"); err != nil {

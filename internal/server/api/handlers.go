@@ -162,14 +162,12 @@ func (h *handler) deleteCard(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) setColumnAgent(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		AgentID *int64 `json:"agent_id"`
-	}
+	var in board.ColumnConfig
 	id, ok := idAndBody(w, r, &in)
 	if !ok {
 		return
 	}
-	out, err := h.board.SetColumnAgent(r.Context(), id, in.AgentID)
+	out, err := h.board.SetColumnConfig(r.Context(), id, in)
 	reply(w, http.StatusOK, out, err)
 }
 
@@ -201,6 +199,57 @@ func (h *handler) cancelRun(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		err = h.runs.Cancel(r.Context(), id)
+	}
+	reply(w, http.StatusNoContent, nil, err)
+}
+
+func (h *handler) listArtifacts(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		reply(w, 0, nil, err)
+		return
+	}
+	out, err := h.board.Artifacts(r.Context(), id)
+	reply(w, http.StatusOK, out, err)
+}
+
+func (h *handler) editArtifact(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Content string `json:"content"`
+	}
+	id, ok := idAndBody(w, r, &in)
+	if !ok {
+		return
+	}
+	out, err := h.board.EditArtifact(r.Context(), id, r.PathValue("name"), in.Content)
+	reply(w, http.StatusOK, out, err)
+}
+
+func (h *handler) approveRun(w http.ResponseWriter, r *http.Request) {
+	id, ok := idAndBody(w, r, &struct{}{})
+	if !ok {
+		return
+	}
+	err := h.board.Approve(r.Context(), id)
+	h.reviewed(w, err)
+}
+
+func (h *handler) requestChanges(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Comment string `json:"comment"`
+	}
+	id, ok := idAndBody(w, r, &in)
+	if !ok {
+		return
+	}
+	err := h.board.RequestChanges(r.Context(), id, in.Comment)
+	h.reviewed(w, err)
+}
+
+// reviewed avisa as outras abas e responde.
+func (h *handler) reviewed(w http.ResponseWriter, err error) {
+	if err == nil {
+		h.runs.Changes.Publish()
 	}
 	reply(w, http.StatusNoContent, nil, err)
 }

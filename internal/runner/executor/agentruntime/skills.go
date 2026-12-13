@@ -16,6 +16,9 @@ func buildSystem(task executor.Task) string {
 	if task.System != "" {
 		fmt.Fprintf(&b, "\n\nSeu papel:\n%s", task.System)
 	}
+	if task.Produces != "" {
+		fmt.Fprintf(&b, "\n\nEsta etapa entrega o documento %s. Antes de terminar, grave-o com write_artifact.", task.Produces)
+	}
 	if len(task.Skills) > 0 {
 		b.WriteString("\n\nSiga estas skills em ordem. Antes de começar cada passo, abra a skill com read_skill.\n")
 		for i, s := range task.Skills {
@@ -23,6 +26,23 @@ func buildSystem(task executor.Task) string {
 		}
 	}
 	return b.String()
+}
+
+const maxReminders = 2
+
+// artifactTool grava o documento da etapa. Ele vai para o banco do server, e não
+// para o repositório, por isso não precisa da permissão de editar arquivos.
+func artifactTool(name string, save func(content string)) tool {
+	return newTool("", "write_artifact",
+		fmt.Sprintf("Grava o documento %s desta etapa, com o conteúdo completo em markdown.", name),
+		[]string{"content"},
+		func(_ *os.Root, a toolArgs) (string, error) {
+			if strings.TrimSpace(a.Content) == "" {
+				return "", fmt.Errorf("content is empty")
+			}
+			save(a.Content)
+			return "saved " + name, nil
+		})
 }
 
 // skillTools cria as ferramentas que entregam o conteúdo das skills desta execução.

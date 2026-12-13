@@ -5,8 +5,9 @@
 	import * as columnsApi from '#lib/api/columns.ts';
 	import * as runsApi from '#lib/api/runs.ts';
 	import CardDialog from '#lib/components/board/card-dialog.svelte';
+	import ColumnDialog from '#lib/components/board/column-dialog.svelte';
 	import ColumnView from '#lib/components/board/column-view.svelte';
-	import type { Card } from '#lib/types.ts';
+	import type { Card, Column, ColumnConfig } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -15,6 +16,7 @@
 	// carregamento do server volta a mandar.
 	let columns = $derived(data.view.columns);
 	let selected = $state<Card | null>(null);
+	let configuring = $state<Column | null>(null);
 	let newColumn = $state('');
 	let error = $state('');
 	// undefined até o server responder, para o aviso não piscar na abertura.
@@ -84,8 +86,7 @@
 			onrename={(name: string) => change(() => columnsApi.renameColumn(column.id, name))}
 			ondelete={() => change(() => columnsApi.deleteColumn(column.id))}
 			agents={data.agents}
-			onagent={(agentId: number | null) =>
-				change(() => columnsApi.setColumnAgent(column.id, agentId))}
+			onconfigure={() => (configuring = column)}
 			onopen={(card: Card) => (selected = card)}
 		/>
 	{/each}
@@ -96,12 +97,25 @@
 	</form>
 </div>
 
+{#if configuring}
+	{@const column = configuring}
+	<ColumnDialog
+		{column}
+		agents={data.agents}
+		onclose={() => (configuring = null)}
+		onsave={async (config: ColumnConfig) => {
+			await columnsApi.configureColumn(column.id, config);
+			await invalidate('app:board');
+		}}
+	/>
+{/if}
+
 {#if selected}
 	{@const card = selected}
 	<CardDialog
 		{card}
 		run={runs.get(card.id)}
-		oncancel={(runId: number) => change(() => runsApi.cancelRun(runId))}
+		onchanged={() => invalidate('app:board')}
 		repositories={data.repositories}
 		onclose={() => (selected = null)}
 		onsave={(changes: cardsApi.CardChanges) => change(() => cardsApi.updateCard(card.id, changes))}

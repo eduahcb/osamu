@@ -9,6 +9,7 @@ export const RunSchema = v.object({
 	status: v.picklist(['queued', 'running', 'succeeded', 'failed', 'canceled']),
 	error: v.string(),
 	commit_hash: v.string(),
+	review: v.picklist(['', 'pending', 'approved', 'rejected']),
 	// Vazio até o runner pegar a execução.
 	context: v.object({ agent: v.optional(Used), skills: v.optional(v.array(Used)) })
 });
@@ -30,6 +31,9 @@ export type Run = v.InferOutput<typeof RunSchema>;
 export type RunEvent = v.InferOutput<typeof RunEventSchema>;
 
 export const cancelRun = (id: number) => http.post(`/runs/${id}/cancel`, {});
+export const approveRun = (id: number) => http.post(`/runs/${id}/approve`, {});
+export const requestChanges = (id: number, comment: string) =>
+	http.post(`/runs/${id}/request-changes`, { comment });
 
 /** Chama `onstate` a cada mudança de execução ou de runner. Devolve quem fecha. */
 export function streamState(onstate: (state: v.InferOutput<typeof StateSchema>) => void) {
