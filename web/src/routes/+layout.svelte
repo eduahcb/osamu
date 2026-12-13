@@ -8,6 +8,7 @@
 	import '@fontsource/silkscreen/400.css';
 	import { streamState } from '#lib/api/runs.ts';
 	import Icon from '#lib/components/icon.svelte';
+	import WorkspaceMenu from '#lib/components/workspace-menu.svelte';
 	import '#lib/styles/tokens.css';
 	import '#lib/styles/base.css';
 	import type { LayoutProps } from './$types';
@@ -18,23 +19,10 @@
 	let runner = $state<boolean>();
 	$effect(() => streamState((state) => (runner = state.runner_connected)));
 
-	// Escuro por padrão; o claro é uma escolha sua, guardada no navegador.
-	let light = $state(document.documentElement.dataset.theme === 'light');
-	function toggleTheme() {
-		light = !light;
-		document.documentElement.dataset.theme = light ? 'light' : 'dark';
-		try {
-			localStorage.setItem('theme', light ? 'light' : 'dark');
-		} catch {
-			// sem armazenamento, a escolha vale só até recarregar
-		}
-	}
-
 	const links = [
 		['/', 'Boards', 'board'],
-		['/repositories', 'Repositories', 'repository'],
-		['/skills', 'Skills', 'skill'],
-		['/agents', 'Agents', 'agent']
+		['/agents', 'Agents', 'agent'],
+		['/skills', 'Skills', 'skill']
 	] as const;
 	const current = (path: string) =>
 		path === '/'
@@ -57,9 +45,7 @@
 			{/each}
 		</nav>
 		<div class="footer">
-			<button type="button" class="icon theme" onclick={toggleTheme}>
-				<Icon name={light ? 'moon' : 'sun'} />{light ? 'Dark theme' : 'Light theme'}
-			</button>
+			<WorkspaceMenu />
 			{#if runner !== undefined}
 				<span class="runner" class:off={!runner}>
 					<Icon name={runner ? 'zap' : 'warning'} />{runner ? 'Runner connected' : 'Runner offline'}
@@ -132,11 +118,6 @@
 		justify-items: start;
 		gap: var(--space-3);
 		margin-top: auto;
-	}
-
-	.theme {
-		color: var(--color-text-muted);
-		font-weight: 500;
 	}
 
 	.runner {

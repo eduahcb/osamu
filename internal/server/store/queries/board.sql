@@ -24,6 +24,17 @@ INSERT INTO repositories (name, path) VALUES ($1, $2) RETURNING *;
 -- name: ListRepositories :many
 SELECT * FROM repositories ORDER BY name, id;
 
+-- name: SearchRepositories :many
+-- Pelo nome ou pela pasta; "search" já chega com os curingas escapados.
+SELECT * FROM repositories
+WHERE name ILIKE '%' || sqlc.arg(search)::text || '%' OR path ILIKE '%' || sqlc.arg(search)::text || '%'
+ORDER BY name, id
+LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(skip);
+
+-- name: CountRepositories :one
+SELECT count(*) FROM repositories
+WHERE name ILIKE '%' || sqlc.arg(search)::text || '%' OR path ILIKE '%' || sqlc.arg(search)::text || '%';
+
 -- name: DeleteRepository :execrows
 DELETE FROM repositories WHERE id = $1;
 

@@ -39,9 +39,30 @@ test('tema escuro por padrão, e o claro fica salvo', async ({ page }) => {
 	await page.goto('/');
 	expect(await theme()).toBe('dark');
 
+	const menu = page.getByRole('button', { name: 'Workspace' });
+	await menu.click();
 	await page.getByRole('button', { name: 'Light theme' }).click();
 	expect(await theme()).toBe('light');
 	await page.reload();
+	await menu.click();
 	await expect(page.getByRole('button', { name: 'Dark theme' })).toBeVisible();
 	expect(await theme()).toBe('light');
+});
+
+test('repositórios e integrações ficam no menu Workspace', async ({ page }) => {
+	await page.goto('/');
+	const menu = page.getByRole('button', { name: 'Workspace' });
+	const link = page.getByRole('link', { name: 'Integrations', exact: true });
+	await expect(link).toBeHidden();
+
+	await menu.click();
+	await page.keyboard.press('Escape');
+	await expect(link).toBeHidden();
+	await expect(menu).toBeFocused();
+
+	await menu.click();
+	await link.click();
+	await expect(page.getByRole('heading', { name: 'Integrations' })).toBeVisible();
+	await expect(link).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Connect GitHub' })).toBeDisabled();
 });

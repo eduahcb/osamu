@@ -8,17 +8,36 @@ import (
 	"github.com/eduahcb/osamu/internal/server/board"
 )
 
+// pageParam lê "?page="; sem ele, a primeira.
+func pageParam(r *http.Request) (int, error) {
+	raw := r.URL.Query().Get("page")
+	if raw == "" {
+		return 1, nil
+	}
+	page, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0, fmt.Errorf("%w: invalid page", board.ErrInvalid)
+	}
+	return page, nil
+}
+
 func (h *handler) listBoards(w http.ResponseWriter, r *http.Request) {
-	page := 1
-	if raw := r.URL.Query().Get("page"); raw != "" {
-		n, err := strconv.Atoi(raw)
-		if err != nil {
-			reply(w, 0, nil, fmt.Errorf("%w: invalid page", board.ErrInvalid))
-			return
-		}
-		page = n
+	page, err := pageParam(r)
+	if err != nil {
+		reply(w, 0, nil, err)
+		return
 	}
 	out, err := h.board.ListBoards(r.Context(), r.URL.Query().Get("q"), page)
+	reply(w, http.StatusOK, out, err)
+}
+
+func (h *handler) searchRepositories(w http.ResponseWriter, r *http.Request) {
+	page, err := pageParam(r)
+	if err != nil {
+		reply(w, 0, nil, err)
+		return
+	}
+	out, err := h.board.SearchRepositories(r.Context(), r.URL.Query().Get("q"), page)
 	reply(w, http.StatusOK, out, err)
 }
 

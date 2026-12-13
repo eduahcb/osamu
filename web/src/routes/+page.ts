@@ -2,7 +2,7 @@ import { listAgents } from '#lib/api/agents.ts';
 import { listBoards } from '#lib/api/boards.ts';
 import { listRepositories } from '#lib/api/repositories.ts';
 import { listSkills } from '#lib/api/skills.ts';
-import { pageFrom } from '#lib/board-query.ts';
+import { pageFrom } from '#lib/list-query.ts';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = async ({ fetch, url }) => {
