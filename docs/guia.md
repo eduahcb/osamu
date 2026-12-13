@@ -318,6 +318,14 @@ Ele recusa publicar quando:
 - há mudanças em `.github/`, porque um workflow escrito pelo agente rodaria com os segredos do
   repositório.
 
+## Lista de quadros
+
+A página inicial lista os quadros em uma tabela, os mais novos primeiro, 10 por página. A busca é por
+parte do nome, e ela e a página ficam na URL. A API é `GET /api/boards?q=&page=`.
+
+Enquanto não há quadro, aparecem os primeiros passos. Depois disso, o que ainda falta para um agente
+rodar (repositório, agente ou skill) vira um aviso no canto da tela.
+
 ## Testes
 
 | Comando | O que roda |

@@ -201,6 +201,17 @@ menu.
 Cabeçalho com título e contexto, abas, corpo com rolagem e, quando há aprovação pendente, uma barra
 fixa embaixo que diz para onde o card vai.
 
+### Table
+
+Dentro de uma moldura de superfície, cabeçalho em cinza com divisória de 3px, linhas separadas por
+1px e hover em elevado. Tem `caption` para leitor de tela. A paginação são links, à direita: Previous,
+"Page x of y" e Next.
+
+### Snackbar
+
+No canto inferior direito, em elevado com moldura de borda forte: ícone, uma frase, o link que resolve
+e o botão de fechar. Não some sozinha, não tira o foco e mostra um aviso por vez.
+
 ### Icons
 
 `pixelarticons` (MIT), por meio de `icon.svelte`. 16px no texto, 20px no menu, 32px nos passos.

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { untrack } from 'svelte';
 	import { createBoard } from '#lib/api/boards.ts';
 	import { boardQuery } from '#lib/board-query.ts';
 	import NewBoardDialog from '#lib/components/board/new-board-dialog.svelte';
@@ -45,9 +46,12 @@
 	let pages = $derived(Math.ceil(data.boards.total / data.boards.page_size));
 
 	// O campo segue o que você digita; só a navegação de fora (voltar, menu) o troca.
-	let term = $state('');
+	let term = $state(untrack(() => data.q));
 	afterNavigate(({ type }) => {
-		if (type !== 'goto') term = data.q;
+		if (type === 'goto') return;
+		// Você foi para outro lugar: uma busca ainda pendente não pode desfazer isso.
+		clearTimeout(waiting);
+		term = data.q;
 	});
 
 	let waiting: ReturnType<typeof setTimeout> | undefined;
@@ -142,5 +146,6 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-4);
+		margin-bottom: var(--space-4);
 	}
 </style>
