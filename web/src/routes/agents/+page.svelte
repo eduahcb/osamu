@@ -36,7 +36,7 @@
 
 	<ul class="list">
 		{#each data.agents as agent (agent.id)}
-			<li>
+			<li class="frame">
 				<div>
 					<strong>{agent.name}</strong> <small>v{agent.version}</small>
 					<p>{agent.skill_ids.map((id) => names.get(id)).join(' → ') || 'No skills'}</p>

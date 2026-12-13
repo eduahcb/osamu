@@ -43,8 +43,12 @@
 		"vitest": "^5.1.0"
 	},
 	"dependencies": {
+		"@fontsource/chivo": "^5.3.1",
+		"@fontsource/pixelify-sans": "^5.3.1",
+		"@fontsource/silkscreen": "^5.3.1",
 		"dompurify": "^3.5.1",
 		"marked": "^18.4.1",
+		"pixelarticons": "^2.4.2",
 		"valibot": "^1.6.0"
 	}
 }

@@ -2,60 +2,77 @@
  * Design tokens em duas camadas.
  * 1. Base: os valores disponíveis. Componentes não usam estes diretamente.
  * 2. Semântica: o significado de cada valor. É o que os componentes usam.
+ * O visual está descrito em DESIGN.md, na raiz do projeto.
  */
 :root {
 	/* base */
-	--gray-0: #ffffff;
-	--gray-50: #f7f7f8;
-	--gray-200: #e3e3e8;
-	--gray-500: #6b6b76;
-	--gray-800: #26262d;
-	--gray-900: #17171c;
-	--blue-600: #2f5fd0;
-	--blue-300: #8fb0f5;
-	--red-600: #b3261e;
-	--red-300: #f2a19c;
-	--green-600: #1e7a45;
-	--green-300: #86d6a4;
-	--amber-600: #8a5a00;
-	--amber-300: #f0c36b;
+	--white: #ffffff;
+	--paper-50: #eceee7;
+	--paper-100: #e1e4da;
+	--paper-300: #c9cec0;
+	--slate-400: #9aa1ae;
+	--slate-500: #6d7482;
+	--slate-600: #565e6b;
+	--slate-700: #333845;
+	--slate-800: #262a33;
+	--slate-850: #1f2229;
+	--slate-900: #16181d;
+	--mist-100: #e6e8ec;
+	--green-300: #a6f06c;
+	--green-700: #2f6b12;
+	--green-wash-dark: #262d24;
+	--green-wash-light: #e2f4d6;
+	--red-300: #ff8a80;
+	--red-700: #a8241c;
+	--blue-300: #8cc8ff;
+	--blue-700: #1c5b9e;
 
 	--space-1: 0.25rem;
 	--space-2: 0.5rem;
 	--space-3: 0.75rem;
 	--space-4: 1rem;
 	--space-6: 1.5rem;
-	--radius-1: 0.25rem;
-	--radius-2: 0.5rem;
+	--space-8: 2rem;
+	/* o degrau dos cantos em pixel */
+	--px: 3px;
+
+	--font-size-0: 0.75rem;
 	--font-size-1: 0.875rem;
 	--font-size-2: 1rem;
 	--font-size-3: 1.25rem;
-	--font-family: system-ui, sans-serif;
+	--font-size-4: 1.875rem;
+	--font-display: 'Pixelify Sans', system-ui, sans-serif;
+	--font-label: 'Silkscreen', ui-monospace, monospace;
+	--font-body: 'Chivo', system-ui, sans-serif;
 
-	/* semântica */
-	--color-bg: var(--gray-50);
-	--color-surface: var(--gray-0);
-	--color-border: var(--gray-200);
-	--color-text: var(--gray-900);
-	--color-text-muted: var(--gray-500);
-	--color-accent: var(--blue-600);
-	--color-on-accent: var(--gray-0);
-	--color-danger: var(--red-600);
-	--color-success: var(--green-600);
-	--color-warning: var(--amber-600);
+	/* semântica: escuro, o padrão */
+	color-scheme: dark;
+	--color-bg: var(--slate-900);
+	--color-surface: var(--slate-850);
+	--color-raised: var(--slate-800);
+	--color-border: var(--slate-700);
+	--color-border-strong: var(--slate-500);
+	--color-text: var(--mist-100);
+	--color-text-muted: var(--slate-400);
+	--color-accent: var(--green-300);
+	--color-on-accent: var(--slate-900);
+	--color-accent-wash: var(--green-wash-dark);
+	--color-danger: var(--red-300);
+	--color-info: var(--blue-300);
 }
 
-@media (prefers-color-scheme: dark) {
-	:root {
-		--color-bg: var(--gray-900);
-		--color-surface: var(--gray-800);
-		--color-border: #3a3a44;
-		--color-text: var(--gray-50);
-		--color-text-muted: #a4a4b0;
-		--color-accent: var(--blue-300);
-		--color-on-accent: var(--gray-900);
-		--color-danger: var(--red-300);
-		--color-success: var(--green-300);
-		--color-warning: var(--amber-300);
-	}
+:root[data-theme='light'] {
+	color-scheme: light;
+	--color-bg: var(--paper-50);
+	--color-surface: var(--white);
+	--color-raised: var(--paper-100);
+	--color-border: var(--paper-300);
+	--color-border-strong: var(--slate-500);
+	--color-text: var(--slate-900);
+	--color-text-muted: var(--slate-600);
+	--color-accent: var(--green-700);
+	--color-on-accent: var(--white);
+	--color-accent-wash: var(--green-wash-light);
+	--color-danger: var(--red-700);
+	--color-info: var(--blue-700);
 }

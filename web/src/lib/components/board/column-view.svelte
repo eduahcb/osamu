@@ -3,10 +3,13 @@
 	import { flip } from 'svelte/animate';
 	import { dndzone, type DndEvent } from 'svelte-dnd-action';
 	import type { Agent, Card, Column, Repository, Run } from '#lib/types.ts';
+	import Icon from '#lib/components/icon.svelte';
 	import RunBadge from './run-badge.svelte';
 
 	interface Props {
 		column: Column;
+		/** Posição no quadro, a partir de 1: é a ordem do avanço. */
+		number: number;
 		repositories: Repository[];
 		agents: Agent[];
 		/** Última execução de cada card. */
@@ -28,6 +31,7 @@
 
 	let {
 		column,
+		number,
 		repositories,
 		agents,
 		runs,
@@ -44,13 +48,14 @@
 	}: Props = $props();
 
 	const flipDurationMs = 150;
-	const rules = { manual: '', approval: 'approval', auto: 'auto' };
-	// Resumo da coluna: agente · documento · como avança.
-	let summary = $derived.by(() => {
-		const agent = agents.find((a) => a.id === column.agent_id);
-		if (!agent) return 'Add agent';
-		return [`● ${agent.name}`, column.produces, rules[column.advance]].filter(Boolean).join(' · ');
-	});
+	const dropTargetStyle = { outline: '2px dashed var(--color-accent)' };
+	const rules = {
+		manual: { label: 'Manual', icon: 'user' },
+		approval: { label: 'Needs approval', icon: 'hand' },
+		auto: { label: 'Auto advance', icon: 'zap' }
+	} as const;
+	let agent = $derived(agents.find((a) => a.id === column.agent_id));
+	let rule = $derived(rules[column.advance]);
 	let title = $state('');
 	// Começa no primeiro repositório e depois mantém a sua escolha.
 	let chosen = $state<number>();
@@ -81,34 +86,75 @@
 
 <section aria-label={column.name}>
 	<div class="heading">
+		<span class="number display">{String(number).padStart(2, '0')}</span>
 		<input
+			class="display"
 			value={column.name}
 			aria-label="Column name"
 			onchange={(event) => onrename(event.currentTarget.value)}
 		/>
-		<button onclick={onleft} disabled={!onleft} aria-label="Move {column.name} left">←</button>
-		<button onclick={onright} disabled={!onright} aria-label="Move {column.name} right">→</button>
-		<button class="danger" onclick={ondelete} aria-label="Delete column {column.name}">×</button>
+		<div class="tools">
+			<button class="icon" onclick={onleft} disabled={!onleft} aria-label="Move {column.name} left">
+				<Icon name="arrow-left" />
+			</button>
+			<button
+				class="icon"
+				onclick={onright}
+				disabled={!onright}
+				aria-label="Move {column.name} right"
+			>
+				<Icon name="arrow-right" />
+			</button>
+			<button class="icon danger" onclick={ondelete} aria-label="Delete column {column.name}">
+				<Icon name="trash" />
+			</button>
+		</div>
 	</div>
 
 	<button class="agent" onclick={onconfigure} aria-label="Configure {column.name}">
-		{summary}
+		<span><Icon name="agent" />{agent ? agent.name : 'Add agent'}</span>
+		{#if agent}
+			<span>
+				<Icon name={rule.icon} />{rule.label}{column.produces ? ` · ${column.produces}` : ''}
+			</span>
+		{/if}
 	</button>
 
 	<ul
-		use:dndzone={{ items: column.cards, flipDurationMs, type: 'card' }}
+		use:dndzone={{ items: column.cards, flipDurationMs, type: 'card', dropTargetStyle }}
 		onconsider={consider}
 		onfinalize={finalize}
 	>
 		{#each column.cards as card (card.id)}
 			{@const run = runs.get(card.id)}
-			<li animate:flip={{ duration: flipDurationMs }}>
-				<div class="summary">
-					<span class="title">{card.title}</span>
-					<small>#{card.id} · {names.get(card.repository_id)}{card.pr_url ? ' · PR' : ''}</small>
-					{#if run}<RunBadge {run} />{/if}
+			{@const waiting = run?.review === 'pending'}
+			<!-- O clique no card é um atalho: pelo teclado, o título é o botão que abre. -->
+			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+			<li
+				class="frame"
+				class:waiting
+				class:failed={run?.status === 'failed'}
+				animate:flip={{ duration: flipDurationMs }}
+				onclick={() => onopen(card)}
+			>
+				<div class="meta">
+					<span class="code">#{card.id}</span>
+					<span>{names.get(card.repository_id)}</span>
+					{#if card.pr_url}<span class="pr"><Icon name="pr" />PR</span>{/if}
+					{#if waiting}<span class="turn code">Your turn</span>{/if}
 				</div>
-				<button onclick={() => onopen(card)}>Open</button>
+				<button
+					class="title"
+					aria-label="Open {card.title}"
+					onclick={(event) => {
+						event.stopPropagation();
+						onopen(card);
+					}}
+				>
+					{card.title}
+				</button>
+				{#if run}<RunBadge {run} timed />{/if}
+				{#if run?.status === 'failed' && run.error}<p class="reason">{run.error}</p>{/if}
 			</li>
 		{/each}
 	</ul>
@@ -125,7 +171,7 @@
 					<option value={repository.id}>{repository.name}</option>
 				{/each}
 			</select>
-			<button disabled={repositoryId === undefined}>Add</button>
+			<button disabled={repositoryId === undefined}><Icon name="plus" />Add</button>
 		</div>
 	</form>
 </section>
@@ -133,64 +179,156 @@
 <style>
 	section {
 		display: flex;
-		flex: 0 0 18rem;
+		flex: 1 0 14rem;
+		max-width: 24rem;
 		flex-direction: column;
-		gap: var(--space-2);
-		padding: var(--space-3);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-2);
+		gap: var(--space-3);
 	}
 
-	form,
-	.summary {
+	.heading {
 		display: flex;
-		flex-direction: column;
+		align-items: center;
 		gap: var(--space-2);
+		padding-bottom: var(--space-2);
+		border-bottom: var(--px) solid var(--color-border);
 	}
 
-	.summary small {
+	.number {
+		color: var(--color-text-muted);
+		font-size: var(--font-size-3);
+	}
+
+	.heading input {
+		flex: 1;
+		min-width: 0;
+		padding: var(--space-1);
+		border-color: transparent;
+		background: transparent;
+		font-size: var(--font-size-3);
+		font-weight: 700;
+	}
+
+	.heading input:hover {
+		border-color: var(--color-border);
+	}
+
+	.tools {
+		display: flex;
+	}
+
+	.tools .icon {
+		padding: var(--space-1);
 		color: var(--color-text-muted);
 	}
 
-	.heading,
-	.row,
-	li {
+	.tools .danger:hover {
+		color: var(--color-danger);
+	}
+
+	.agent {
+		--frame: transparent;
+		display: grid;
+		justify-content: stretch;
+		gap: var(--space-1);
+		margin: 0;
+		padding: var(--space-1);
+		background: transparent;
+		color: var(--color-text-muted);
+		font-family: var(--font-body);
+		font-size: var(--font-size-1);
+		font-weight: 400;
+		letter-spacing: 0;
+		text-align: left;
+	}
+
+	.agent:hover {
+		background: var(--color-raised);
+	}
+
+	.agent span,
+	.meta,
+	.meta .pr,
+	.row {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
 	}
 
-	.heading input {
-		border-color: transparent;
-		background: transparent;
-		font-weight: 600;
-	}
-
-	.agent {
-		text-align: left;
-		font-size: var(--font-size-1);
-	}
-
 	ul {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
+		gap: var(--space-4);
 		/* altura mínima para conseguir soltar numa coluna vazia */
-		min-height: 4rem;
+		min-height: 6rem;
 		margin: 0;
-		padding: 0;
+		padding: var(--px);
 		list-style: none;
 	}
 
 	li {
-		justify-content: space-between;
-		padding: var(--space-3);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-1);
-		background: var(--color-surface);
+		display: grid;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4);
+		cursor: pointer;
 	}
 
-	li button {
+	li:hover {
+		--frame: var(--color-border-strong);
+	}
+
+	li.waiting {
+		--frame: var(--color-accent);
+		background: var(--color-accent-wash);
+	}
+
+	li.failed {
+		--frame: var(--color-danger);
+	}
+
+	.meta {
+		color: var(--color-text-muted);
 		font-size: var(--font-size-1);
+	}
+
+	.turn {
+		margin-left: auto;
+		padding: 0 var(--space-2);
+		background: var(--color-accent);
+		color: var(--color-on-accent);
+		text-transform: uppercase;
+	}
+
+	.title {
+		--frame: transparent;
+		justify-content: start;
+		margin: 0;
+		padding: 0;
+		background: transparent;
+		font-size: 1.125rem;
+		font-weight: 500;
+		text-align: left;
+		overflow-wrap: anywhere;
+	}
+
+	.reason {
+		display: -webkit-box;
+		margin: 0;
+		overflow: hidden;
+		color: var(--color-danger);
+		font-size: var(--font-size-1);
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow-wrap: anywhere;
+	}
+
+	form {
+		display: grid;
+		gap: var(--space-2);
+		padding: 0 var(--px);
+	}
+
+	.row select {
+		min-width: 0;
 	}
 </style>

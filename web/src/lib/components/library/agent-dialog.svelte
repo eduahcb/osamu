@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import Icon from '#lib/components/icon.svelte';
 	import type { Agent, AgentInput, Skill } from '#lib/types.ts';
 
 	interface Props {
@@ -71,7 +72,7 @@
 								aria-label="Move {names.get(id)} up"
 								onclick={() => moveUp(index)}
 							>
-								↑
+								<Icon name="arrow-up" />
 							</button>
 							<button
 								type="button"
@@ -79,7 +80,7 @@
 								aria-label="Remove {names.get(id)}"
 								onclick={() => skillIds.splice(index, 1)}
 							>
-								×
+								<Icon name="trash" />
 							</button>
 						</li>
 					{/each}
@@ -110,8 +111,7 @@
 
 <style>
 	fieldset {
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-1);
+		border: 2px solid var(--color-border);
 	}
 
 	.skills {
@@ -124,8 +124,9 @@
 		gap: var(--space-4);
 	}
 
-	.tools input {
-		width: auto;
+	.tools label {
+		display: flex;
+		align-items: center;
 	}
 
 	ol {
@@ -134,9 +135,5 @@
 
 	li span {
 		margin-right: var(--space-2);
-	}
-
-	small {
-		color: var(--color-text-muted);
 	}
 </style>

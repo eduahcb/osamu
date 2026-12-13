@@ -68,9 +68,3 @@
 		</div>
 	</form>
 </dialog>
-
-<style>
-	small {
-		color: var(--color-text-muted);
-	}
-</style>

@@ -8,36 +8,123 @@ body {
 	margin: 0;
 	background: var(--color-bg);
 	color: var(--color-text);
-	font-family: var(--font-family);
+	font-family: var(--font-body);
 	font-size: var(--font-size-2);
+	line-height: 1.5;
+	scrollbar-color: var(--color-border) transparent;
+}
+
+::selection {
+	background: var(--color-accent);
+	color: var(--color-on-accent);
+}
+
+:focus-visible {
+	outline: 2px solid var(--color-accent);
+	/* além da moldura em pixel */
+	outline-offset: 5px;
+}
+
+h1,
+h2,
+h3,
+button,
+legend,
+.display {
+	font-family: var(--font-display);
+	/* sem isto, "fi" vira um desenho que parece outra letra */
+	font-variant-ligatures: none;
+	letter-spacing: 0.04em;
+	text-wrap: balance;
+}
+
+h1 {
+	margin: 0;
+	font-size: var(--font-size-4);
+}
+
+h2 {
+	font-size: var(--font-size-3);
+}
+
+.code {
+	font-family: var(--font-label);
+	font-size: var(--font-size-0);
+}
+
+/* Moldura com os cantos em degrau, como caixa de jogo. */
+.frame,
+button {
+	box-shadow:
+		0 calc(-1 * var(--px)) var(--frame),
+		0 var(--px) var(--frame),
+		calc(-1 * var(--px)) 0 var(--frame),
+		var(--px) 0 var(--frame);
+}
+
+.frame {
+	--frame: var(--color-surface);
+	background: var(--color-surface);
 }
 
 input,
 textarea,
+select,
 button {
 	font: inherit;
 	color: inherit;
+	caret-color: var(--color-accent);
 }
 
 input,
-textarea {
+textarea,
+select {
 	width: 100%;
-	padding: var(--space-2);
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-1);
-	background: var(--color-surface);
+	padding: var(--space-2) var(--space-3);
+	border: 2px solid var(--color-border-strong);
+	border-radius: 0;
+	background: var(--color-bg);
+}
+
+input[type='checkbox'] {
+	width: auto;
+	accent-color: var(--color-accent);
+}
+
+::placeholder {
+	color: var(--color-text-muted);
 }
 
 button {
-	padding: var(--space-2) var(--space-3);
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-1);
-	background: var(--color-surface);
+	--frame: var(--color-raised);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	margin: var(--px);
+	padding: var(--space-2) var(--space-4);
+	border: 0;
+	background: var(--color-raised);
+	font-family: var(--font-display);
+	font-weight: 700;
 	cursor: pointer;
 }
 
+button:hover:not(:disabled) {
+	filter: brightness(1.12);
+}
+
+button:active:not(:disabled) {
+	transform: translateY(2px);
+}
+
+button:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
 button.primary {
-	border-color: var(--color-accent);
+	--frame: var(--color-accent);
 	background: var(--color-accent);
 	color: var(--color-on-accent);
 }
@@ -46,8 +133,34 @@ button.danger {
 	color: var(--color-danger);
 }
 
+button.icon {
+	margin: 0;
+	padding: var(--space-2);
+	background: transparent;
+	box-shadow: none;
+}
+
+button.icon:hover:not(:disabled) {
+	background: var(--color-raised);
+}
+
 a {
 	color: var(--color-accent);
+	text-underline-offset: 0.2em;
+}
+
+code {
+	overflow-wrap: anywhere;
+}
+
+small {
+	color: var(--color-text-muted);
+	font-size: var(--font-size-1);
+}
+
+label {
+	display: grid;
+	gap: var(--space-1);
 }
 
 .error {
@@ -55,27 +168,39 @@ a {
 }
 
 .page {
-	max-width: 40rem;
+	max-width: 46rem;
 	margin: 0 auto;
-	padding: var(--space-6);
+	padding: var(--space-8) var(--space-6);
 }
 
 .list {
+	display: grid;
+	gap: var(--space-4);
+	margin: var(--space-6) var(--px);
 	padding: 0;
 	list-style: none;
 }
 
 .list li {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-3);
-	padding: var(--space-2) 0;
-	border-bottom: 1px solid var(--color-border);
+	padding: var(--space-3) var(--space-4);
+	background: var(--color-surface);
+}
+
+.list li p {
+	margin: 0;
+	color: var(--color-text-muted);
+	font-size: var(--font-size-1);
 }
 
 .list span {
 	flex: 1;
+	min-width: 12rem;
+	overflow-wrap: anywhere;
 	color: var(--color-text-muted);
 	font-size: var(--font-size-1);
 }
@@ -83,35 +208,43 @@ a {
 .stack {
 	display: grid;
 	gap: var(--space-3);
-	margin-top: var(--space-6);
+	margin-top: var(--space-8);
 }
 
-select {
-	width: 100%;
-	padding: var(--space-2);
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-1);
-	background: var(--color-surface);
-	color: var(--color-text);
-	font: inherit;
+.stack button {
+	justify-self: start;
 }
 
 .modal {
-	width: min(32rem, 90vw);
-	padding: var(--space-4);
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-2);
+	width: min(34rem, 92vw);
+	max-height: 90vh;
+	padding: var(--space-6);
+	border: var(--px) solid var(--color-border);
 	background: var(--color-surface);
 	color: var(--color-text);
+}
+
+.modal::backdrop {
+	background: rgb(0 0 0 / 65%);
+}
+
+.modal h2 {
+	margin: 0;
 }
 
 .modal form {
 	display: grid;
-	gap: var(--space-3);
+	gap: var(--space-4);
+}
+
+.modal fieldset {
+	border: 2px solid var(--color-border);
 }
 
 .actions {
 	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
 	justify-content: flex-end;
 	gap: var(--space-2);
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/components/icon.svelte';
 	import type { Run } from '#lib/types.ts';
 
 	interface Props {
@@ -32,7 +33,7 @@
 
 <div class="actions">
 	<button class="primary" disabled={busy || run?.review === 'pending'} onclick={onpublish}>
-		{publishing ? 'Publishing…' : link ? 'Push new commits' : 'Open pull request'}
+		<Icon name="pr" />{publishing ? 'Publishing…' : link ? 'Push new commits' : 'Open pull request'}
 	</button>
 </div>
 

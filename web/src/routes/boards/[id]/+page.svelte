@@ -7,6 +7,7 @@
 	import CardDialog from '#lib/components/board/card-dialog.svelte';
 	import ColumnDialog from '#lib/components/board/column-dialog.svelte';
 	import ColumnView from '#lib/components/board/column-view.svelte';
+	import Icon from '#lib/components/icon.svelte';
 	import type { Card, Column, ColumnConfig } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
@@ -75,6 +76,7 @@
 	{#each columns as column, index (column.id)}
 		<ColumnView
 			{column}
+			number={index + 1}
 			repositories={data.repositories}
 			{runs}
 			ondrag={(active: boolean) => (dragging = active)}
@@ -99,7 +101,7 @@
 
 	<form class="new-column" onsubmit={addColumn}>
 		<input bind:value={newColumn} placeholder="New column" aria-label="New column name" />
-		<button>Add column</button>
+		<button><Icon name="plus" />Add column</button>
 	</form>
 </div>
 
@@ -118,8 +120,11 @@
 
 {#if selected}
 	{@const card = selected}
+	{@const at = columns.findIndex((c) => c.cards.some((other) => other.id === card.id))}
 	<CardDialog
 		{card}
+		column={columns[at]?.name ?? ''}
+		next={columns[at + 1]?.name}
 		run={runs.get(card.id)}
 		prUrl={columns.flatMap((c) => c.cards).find((c) => c.id === card.id)?.pr_url ?? ''}
 		onchanged={() => invalidate('app:board')}
@@ -133,35 +138,34 @@
 <style>
 	header {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: baseline;
 		gap: var(--space-4);
-		padding: 0 var(--space-4);
-	}
-
-	h1 {
-		font-size: var(--font-size-3);
+		padding: var(--space-6) var(--space-6) var(--space-2);
 	}
 
 	.error,
 	.warning {
-		padding: 0 var(--space-4);
+		margin: 0;
+		padding: 0 var(--space-6);
 	}
 
+	/* o que impede o agente de rodar usa a mesma cor das falhas */
 	.warning {
-		color: var(--color-warning);
+		color: var(--color-danger);
 	}
 
 	.board {
 		display: flex;
 		align-items: flex-start;
-		gap: var(--space-4);
+		gap: var(--space-6);
 		overflow-x: auto;
-		padding: var(--space-4);
+		padding: var(--space-4) var(--space-6) var(--space-8);
 	}
 
 	.new-column {
 		display: grid;
-		flex: 0 0 14rem;
+		flex: 0 0 12rem;
 		gap: var(--space-2);
 	}
 </style>

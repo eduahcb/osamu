@@ -11,6 +11,6 @@
 
 <style>
 	main {
-		padding: var(--space-6);
+		padding: var(--space-8) var(--space-6);
 	}
 </style>
