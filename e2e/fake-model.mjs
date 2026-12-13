@@ -31,7 +31,7 @@ createServer((request, response) => {
 		setTimeout(() => {
 			response.setHeader('Content-Type', 'application/json');
 			response.end(
-				JSON.stringify({ choices: [{ message: reply(body) }], usage: { total_tokens: 5 } })
+				JSON.stringify({ choices: [{ message: reply(body) }], usage: { prompt_tokens: 1000, completion_tokens: 200, total_tokens: 1200 } })
 			);
 		}, delay);
 	});

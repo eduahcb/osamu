@@ -60,6 +60,10 @@ type Event struct {
 	Tool    string         `json:"tool,omitempty"`
 	Input   map[string]any `json:"input,omitempty"`
 	IsError bool           `json:"is_error,omitempty"`
+
+	// kind "usage": tokens gastos desde o último evento deste tipo.
+	InputTokens  int `json:"input_tokens,omitempty"`
+	OutputTokens int `json:"output_tokens,omitempty"`
 }
 
 // Done com Error vazio significa sucesso.
@@ -69,7 +73,6 @@ type Done struct {
 	Commit string `json:"commit,omitempty"` // vazio se nada mudou
 	PRURL  string `json:"pr_url,omitempty"`
 	Turns  int    `json:"turns"`
-	Tokens int    `json:"tokens"`
 
 	Artifact *Artifact `json:"artifact,omitempty"`
 }

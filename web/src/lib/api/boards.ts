@@ -16,7 +16,9 @@ export const BoardPageSchema = pageSchema(BoardSchema);
 export const BoardViewSchema = v.object({
 	board: BoardSchema,
 	columns: v.array(ColumnSchema),
-	runs: v.array(RunSchema)
+	runs: v.array(RunSchema),
+	/** Tokens gastos por card, somando todas as execuções. */
+	usage: v.array(v.object({ card_id: v.number(), tokens: v.number() }))
 });
 
 export type Board = v.InferOutput<typeof BoardSchema>;

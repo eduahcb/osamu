@@ -61,8 +61,12 @@ test('plano com aprovação e avanço automático', async ({ page, repository, s
 	await dialog.getByRole('button', { name: 'Approve' }).click();
 	await expect(column('Review').getByText('divisao')).toBeVisible();
 	await expect(column('Review').getByText('Success')).toBeVisible();
+	// Três execuções de duas respostas cada: 7200 tokens, 6000 de entrada.
+	await expect(column('Review').getByText('7.2K tokens')).toBeVisible();
+	await expect(dialog.getByText('7,200 tokens (6,000 in · 1,200 out)')).toBeVisible();
 
 	await dialog.getByRole('tab', { name: 'Log' }).click();
+	await expect(dialog.getByRole('list', { name: 'Tokens by run' }).getByRole('listitem')).toHaveCount(3);
 	await expect(dialog.getByText('tool call write_file feito.md')).toBeVisible();
 });
 

@@ -81,7 +81,11 @@ func (r Runtime) Run(ctx context.Context, task executor.Task, emit func(executor
 		if err != nil {
 			return err
 		}
-		tokens += res.Tokens
+		tokens += res.InputTokens + res.OutputTokens
+		// Na hora, e não só no fim: uma execução que falha ou é cancelada também gastou.
+		if res.InputTokens+res.OutputTokens > 0 {
+			emit(executor.Event{Kind: executor.KindUsage, InputTokens: res.InputTokens, OutputTokens: res.OutputTokens})
+		}
 		messages = append(messages, res.Raw)
 
 		if text := strings.TrimSpace(res.Text); text != "" {

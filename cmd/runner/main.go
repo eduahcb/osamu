@@ -167,6 +167,8 @@ func printEvent(dir string, e executor.Event) {
 		fmt.Printf("[waiting]     %s\n", e.Text)
 	case executor.KindDenied:
 		fmt.Printf("[denied]      %s: %s\n", e.Tool, e.Text)
+	case executor.KindUsage:
+		// o total sai na linha "done"
 	case executor.KindFinished:
 		if e.Turns == 0 {
 			return

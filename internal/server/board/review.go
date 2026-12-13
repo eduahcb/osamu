@@ -15,7 +15,7 @@ import (
 // Outcome é como uma execução terminou.
 type Outcome struct {
 	Status, Error, Result, Commit string
-	Turns, Tokens                 int
+	Turns                         int
 	Artifact                      string // conteúdo do documento da etapa, se houver
 	PRURL                         string // endereço do PR, quando a execução publicou
 }
@@ -35,7 +35,7 @@ func (s *Service) FinishRun(ctx context.Context, runID int64, out Outcome) error
 	err = s.withCard(ctx, run.CardID, func(q *db.Queries, card db.Card) error {
 		n, err := q.FinishRun(ctx, db.FinishRunParams{
 			ID: runID, Status: out.Status, Error: out.Error, Result: out.Result,
-			CommitHash: out.Commit, Turns: int32(out.Turns), Tokens: int32(out.Tokens),
+			CommitHash: out.Commit, Turns: int32(out.Turns),
 		})
 		if err != nil || n == 0 || out.Status != "succeeded" {
 			return err

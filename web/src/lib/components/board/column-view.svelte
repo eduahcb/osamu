@@ -4,6 +4,7 @@
 	import { dndzone, type DndEvent } from 'svelte-dnd-action';
 	import type { Agent, Card, Column, Repository, Run } from '#lib/types.ts';
 	import Icon from '#lib/components/icon.svelte';
+	import { shortTokens } from '#lib/token-usage.ts';
 	import RunBadge from './run-badge.svelte';
 
 	interface Props {
@@ -14,6 +15,8 @@
 		agents: Agent[];
 		/** Última execução de cada card. */
 		runs: Map<number, Run>;
+		/** Tokens já gastos em cada card. */
+		usage: Map<number, number>;
 		ondrag: (active: boolean) => void;
 		/** A ordem mudou na tela. */
 		onreorder: (cards: Card[]) => void;
@@ -35,6 +38,7 @@
 		repositories,
 		agents,
 		runs,
+		usage,
 		ondrag,
 		onreorder,
 		onmove,
@@ -154,6 +158,9 @@
 					{card.title}
 				</button>
 				{#if run}<RunBadge {run} timed />{/if}
+				{#if usage.has(card.id)}
+					<span class="usage">{shortTokens(usage.get(card.id)!)}</span>
+				{/if}
 				{#if run?.status === 'failed' && run.error}<p class="reason">{run.error}</p>{/if}
 			</li>
 		{/each}
@@ -330,5 +337,11 @@
 
 	.row select {
 		min-width: 0;
+	}
+
+	.usage {
+		color: var(--color-text-muted);
+		font-size: var(--font-size-1);
+		font-variant-numeric: tabular-nums;
 	}
 </style>

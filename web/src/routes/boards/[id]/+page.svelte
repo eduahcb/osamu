@@ -24,6 +24,7 @@
 	let runnerConnected = $state<boolean>();
 	let dragging = false;
 	let runs = $derived(new Map(data.view.runs.map((run) => [run.card_id, run])));
+	let usage = $derived(new Map(data.view.usage.map((item) => [item.card_id, item.tokens])));
 
 	// O efeito abre o stream ao entrar na página e o fecha ao sair.
 	$effect(() =>
@@ -79,6 +80,7 @@
 			number={index + 1}
 			repositories={data.repositories}
 			{runs}
+			{usage}
 			ondrag={(active: boolean) => (dragging = active)}
 			onreorder={(cards: Card[]) => setCards(column.id, cards)}
 			onmove={(cardId: number, position: number) =>

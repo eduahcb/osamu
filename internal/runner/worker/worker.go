@@ -62,9 +62,12 @@ func (w Worker) Run(ctx context.Context, job protocol.Job, emit func(protocol.Ev
 			return
 		}
 		if e.Kind == executor.KindFinished {
-			done.Result, done.Turns, done.Tokens = e.Text, e.Turns, e.Tokens
+			done.Result, done.Turns = e.Text, e.Turns
 		}
-		emit(protocol.Event{Kind: string(e.Kind), Text: e.Text, Tool: e.Tool, Input: e.Input, IsError: e.IsError})
+		emit(protocol.Event{
+			Kind: string(e.Kind), Text: e.Text, Tool: e.Tool, Input: e.Input, IsError: e.IsError,
+			InputTokens: e.InputTokens, OutputTokens: e.OutputTokens,
+		})
 	})
 	if err != nil {
 		done.Error = err.Error()
