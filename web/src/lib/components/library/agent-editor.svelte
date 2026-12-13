@@ -77,7 +77,7 @@
 		<label><input type="checkbox" value="edit" bind:group={tools} /> Edit files</label>
 	</fieldset>
 
-	<div class="columns">
+	<div class="blocks">
 		<div>
 			<MarkdownField label="Instructions" bind:value={instructions} />
 			<small>The agent's role and rules. Always sent to the model.</small>
@@ -141,16 +141,10 @@
 		gap: var(--space-2);
 	}
 
-	.columns {
+	/* uma coluna: primeiro as instruções, depois as skills */
+	.blocks {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		align-items: start;
 		gap: var(--space-8);
-	}
-
-	@media (width >= 70rem) {
-		.columns {
-			grid-template-columns: minmax(0, 1fr) 22rem;
-		}
 	}
 </style>

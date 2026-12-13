@@ -69,6 +69,8 @@ test('montar o workflow de skills e reordenar', async ({ page }) => {
 	await page.keyboard.press('Escape');
 
 	// Arrastar o segundo para cima do primeiro.
+	// O mouse só alcança o que está na tela.
+	await steps.nth(1).scrollIntoViewIfNeeded();
 	const from = await steps.nth(1).boundingBox();
 	const to = await steps.nth(0).boundingBox();
 	await page.mouse.move(from.x + from.width / 3, from.y + from.height / 2);
