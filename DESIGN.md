@@ -223,6 +223,8 @@ paginação. Quando há descrição, ela vem abaixo do nome, em uma linha, corta
 
 ### Página de edição
 
+Dentro do markdown, títulos usam a fonte de texto (Chivo): a pixelada é só da interface.
+
 Skill (e agente) se editam em página própria: voltar, título, **Cancel** e **Save** no topo. O markdown
 aparece como página; duplo clique ou **Edit** mostra o texto, com **Done** e **Cancel**. Só o **Save**
 grava. Sair com mudanças pede confirmação.

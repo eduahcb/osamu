@@ -91,39 +91,28 @@
 		<label>Import SKILL.md <input type="file" accept=".md" onchange={importSkill} /></label>
 	</div>
 
-	<div class="columns">
+	<div class="blocks">
 		<!-- importar troca o texto inteiro: o bloco volta a mostrar o preview -->
 		{#key imported}
-			<MarkdownField label="Content" bind:value={body} />
+			<MarkdownField label="SKILL.md" bind:value={body} />
 		{/key}
 
-		<section class="references" aria-label="References">
-			<h2>References</h2>
+		<section class="references" aria-label="Files">
+			<h2>Files</h2>
 			{#each references as item, index (item.key)}
-				<details class="frame" open={item.content === ''}>
-					<summary>{item.name || 'New reference'}</summary>
-					<div class="reference">
-						<input bind:value={item.name} aria-label="Reference name" placeholder="template.md" />
-						<button
-							type="button"
-							class="danger"
-							aria-label="Remove reference {item.name}"
-							onclick={() => references.splice(index, 1)}
-						>
-							<Icon name="trash" />
-						</button>
-					</div>
-					{#key imported}
-						<MarkdownField
-							label="Reference content"
-							bind:value={item.content}
-							plain={item.name !== '' && !item.name.endsWith('.md')}
-						/>
-					{/key}
-				</details>
+				{#key imported}
+					<MarkdownField
+						label={item.name || 'New file'}
+						collapsible
+						bind:name={item.name}
+						bind:value={item.content}
+						plain={item.name !== '' && !item.name.endsWith('.md')}
+						onremove={() => references.splice(index, 1)}
+					/>
+				{/key}
 			{/each}
 			<button type="button" onclick={() => references.push(reference('', ''))}>
-				<Icon name="plus" />Add reference
+				<Icon name="plus" />Add file
 			</button>
 			<label>Import files <input type="file" multiple onchange={importReferences} /></label>
 		</section>
@@ -149,17 +138,11 @@
 		margin-bottom: var(--space-6);
 	}
 
-	.columns {
+	/* uma coluna: primeiro o conteúdo, depois os arquivos que o acompanham */
+	.blocks {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		align-items: start;
-		gap: var(--space-6);
-	}
-
-	@media (width >= 75rem) {
-		.columns {
-			grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-		}
+		gap: var(--space-8);
 	}
 
 	.references {
@@ -167,23 +150,13 @@
 		gap: var(--space-3);
 	}
 
+	/* os botões não precisam atravessar a tela */
+	.references > button,
+	.references > label {
+		justify-self: start;
+	}
+
 	.references h2 {
 		margin: 0;
-	}
-
-	details {
-		margin: var(--px);
-		padding: var(--space-2) var(--space-3);
-	}
-
-	summary {
-		overflow-wrap: anywhere;
-		cursor: pointer;
-	}
-
-	.reference {
-		display: flex;
-		gap: var(--space-2);
-		margin: var(--space-2) 0;
 	}
 </style>

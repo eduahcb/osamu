@@ -29,23 +29,38 @@ test('buscar e remover uma skill', async ({ page }) => {
 });
 
 test('editar uma skill na própria página', async ({ page }) => {
-	await api('POST', '/skills', { name: 'editável', description: 'd', body: '# Antes' });
+	await api('POST', '/skills', {
+		name: 'editável',
+		description: 'd',
+		body: '# Antes',
+		references: [{ name: 'modelo.md', content: '# Modelo' }]
+	});
 	await page.goto('/skills?q=edit%C3%A1vel');
 	await page.getByRole('link', { name: 'Edit editável' }).click();
-	const content = page.getByRole('region', { name: 'Content', exact: true });
+	const content = page.getByRole('region', { name: 'SKILL.md', exact: true });
 	const source = content.getByRole('textbox');
 	await expect(content.getByRole('heading', { name: 'Antes' })).toBeVisible();
 
 	// Duplo clique mostra o texto cru; Cancel desfaz.
 	await content.getByRole('heading', { name: 'Antes' }).dblclick();
 	await source.fill('# Descartado');
-	await content.getByRole('button', { name: 'Cancel editing Content' }).click();
+	await content.getByRole('button', { name: 'Cancel editing SKILL.md' }).click();
 	await expect(content.getByRole('heading', { name: 'Antes' })).toBeVisible();
 
-	await content.getByRole('button', { name: 'Edit Content' }).click();
+	await content.getByRole('button', { name: 'Edit SKILL.md' }).click();
 	await source.fill('# Depois');
-	await content.getByRole('button', { name: 'Done editing Content' }).click();
+	await content.getByRole('button', { name: 'Done editing SKILL.md' }).click();
 	await expect(content.getByRole('heading', { name: 'Depois' })).toBeVisible();
+
+	// Cada arquivo é um bloco igual, que começa fechado; Cancel devolve também o nome.
+	const reference = page.getByRole('region', { name: 'modelo.md' });
+	await expect(reference.getByRole('heading', { name: 'Modelo' })).toBeHidden();
+	await reference.getByRole('button', { name: 'modelo.md', exact: true }).click();
+	await expect(reference.getByRole('heading', { name: 'Modelo' })).toBeVisible();
+	await reference.getByRole('button', { name: 'Edit modelo.md' }).click();
+	await page.getByLabel('File name').fill('outro.md');
+	await page.getByRole('button', { name: 'Cancel editing outro.md' }).click();
+	await expect(reference.getByRole('button', { name: 'modelo.md', exact: true })).toBeVisible();
 
 	// Sair sem salvar pede confirmação.
 	await page.getByRole('link', { name: 'Skills', exact: true }).first().click();

@@ -350,7 +350,7 @@ achar o agente: o modelo não a recebe. A tela de skills é igual, sem o modelo.
 
 ## Editar uma skill
 
-A skill tem página própria (`/skills/new` e `/skills/:id`). O conteúdo aparece formatado; duplo clique
+A skill tem página própria (`/skills/new` e `/skills/:id`). O `SKILL.md` e os demais arquivos (**Files**) aparecem formatados; duplo clique
 ou **Edit** mostra o markdown. Só o **Save** grava, criando uma versão nova.
 
 ## Testes
