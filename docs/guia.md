@@ -331,6 +331,11 @@ rodar (repositório, agente ou skill) vira um aviso no canto da tela.
 Repositories, Integrations e a troca de tema ficam no menu **Workspace**, no rodapé. A tela de
 integrações mostra o GitHub, ainda sem conexão de verdade.
 
+## Repositórios na API
+
+`GET /api/repositories` devolve todos, para o campo de escolha dos cards.
+`GET /api/repositories/search?q=&page=` procura no nome e na pasta, 10 por página.
+
 ## Testes
 
 | Comando | O que roda |
