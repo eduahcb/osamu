@@ -1,0 +1,231 @@
+// Package library guarda as skills e os agentes. Cada gravação cria uma versão nova.
+package library
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"osamu/internal/server/board"
+	"osamu/internal/server/store"
+	"osamu/internal/server/store/db"
+)
+
+// Permissões que um agente pode ter. O terminal só entra quando houver sandbox.
+var allowedTools = []string{"read", "edit"}
+
+type Service struct{ store *store.Store }
+
+func NewService(s *store.Store) *Service { return &Service{store: s} }
+
+type Reference struct {
+	Name    string `json:"name"`
+	Content string `json:"content"`
+}
+
+// SkillInput é o que se grava.
+type SkillInput struct {
+	Name        string      `json:"name"`
+	Description string      `json:"description"` // é por ela que o modelo sabe quando usar
+	Body        string      `json:"body"`
+	References  []Reference `json:"references"`
+}
+
+type Skill struct {
+	ID      int64 `json:"id"`
+	Version int32 `json:"version"`
+	SkillInput
+}
+
+type AgentInput struct {
+	Name         string   `json:"name"`
+	Instructions string   `json:"instructions"`
+	Model        string   `json:"model"` // vazio usa o padrão do runner
+	Tools        []string `json:"tools"`
+	SkillIDs     []int64  `json:"skill_ids"` // na ordem de execução
+}
+
+type Agent struct {
+	ID      int64 `json:"id"`
+	Version int32 `json:"version"`
+	AgentInput
+}
+
+func (s *Service) Skills(ctx context.Context) ([]Skill, error) {
+	rows, err := s.store.Queries().ListSkills(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Skill, 0, len(rows))
+	for _, r := range rows {
+		skill := Skill{ID: r.ID, Version: r.Version, SkillInput: SkillInput{Name: r.Name, Description: r.Description, Body: r.Body}}
+		if err := json.Unmarshal(r.Refs, &skill.References); err != nil {
+			return nil, fmt.Errorf("skill %q references: %w", r.Name, err)
+		}
+		out = append(out, skill)
+	}
+	return out, nil
+}
+
+// SaveSkill cria a skill (id 0) ou grava uma versão nova dela.
+func (s *Service) SaveSkill(ctx context.Context, id int64, in SkillInput) (Skill, error) {
+	if err := in.validate(); err != nil {
+		return Skill{}, err
+	}
+	refs, err := json.Marshal(in.References)
+	if err != nil {
+		return Skill{}, err
+	}
+	out := Skill{SkillInput: in}
+	err = s.store.InTx(ctx, func(q *db.Queries) error {
+		var item db.Skill
+		if id == 0 {
+			item, err = q.CreateSkill(ctx, in.Name)
+		} else {
+			item, err = q.RenameSkill(ctx, db.RenameSkillParams{ID: id, Name: in.Name})
+		}
+		if err != nil {
+			return translate(err, "skill")
+		}
+		v, err := q.CreateSkillVersion(ctx, db.CreateSkillVersionParams{
+			SkillID: item.ID, Description: in.Description, Body: in.Body, Refs: refs,
+		})
+		out.ID, out.Version = item.ID, v.Version
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) DeleteSkill(ctx context.Context, id int64) error {
+	return s.store.InTx(ctx, func(q *db.Queries) error {
+		if _, err := q.LockSkill(ctx, id); err != nil {
+			return translate(err, "skill")
+		}
+		agents, err := q.ListAgentsUsingSkill(ctx, id)
+		if err != nil {
+			return err
+		}
+		if len(agents) > 0 {
+			return fmt.Errorf("%w: the skill is used by %s", board.ErrConflict, strings.Join(agents, ", "))
+		}
+		_, err = q.DeleteSkill(ctx, id)
+		return err
+	})
+}
+
+func (s *Service) Agents(ctx context.Context) ([]Agent, error) {
+	rows, err := s.store.Queries().ListAgents(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Agent, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Agent{ID: r.ID, Version: r.Version, AgentInput: AgentInput{
+			Name: r.Name, Instructions: r.Instructions, Model: r.Model, Tools: r.Tools, SkillIDs: r.SkillIds,
+		}})
+	}
+	return out, nil
+}
+
+// SaveAgent cria o agente (id 0) ou grava uma versão nova dele.
+func (s *Service) SaveAgent(ctx context.Context, id int64, in AgentInput) (Agent, error) {
+	if err := in.validate(); err != nil {
+		return Agent{}, err
+	}
+	out := Agent{AgentInput: in}
+	err := s.store.InTx(ctx, func(q *db.Queries) error {
+		found, err := q.LockSkills(ctx, in.SkillIDs)
+		if err != nil {
+			return err
+		}
+		if len(found) != len(in.SkillIDs) {
+			return fmt.Errorf("%w: unknown or repeated skill", board.ErrInvalid)
+		}
+		var item db.Agent
+		if id == 0 {
+			item, err = q.CreateAgent(ctx, in.Name)
+		} else {
+			item, err = q.RenameAgent(ctx, db.RenameAgentParams{ID: id, Name: in.Name})
+		}
+		if err != nil {
+			return translate(err, "agent")
+		}
+		v, err := q.CreateAgentVersion(ctx, db.CreateAgentVersionParams{
+			AgentID: item.ID, Instructions: in.Instructions, Model: in.Model, Tools: in.Tools, SkillIds: in.SkillIDs,
+		})
+		out.ID, out.Version = item.ID, v.Version
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) DeleteAgent(ctx context.Context, id int64) error {
+	n, err := s.store.Queries().DeleteAgent(ctx, id)
+	if err != nil {
+		return translate(err, "agent")
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: agent", board.ErrNotFound)
+	}
+	return nil
+}
+
+func (in *SkillInput) validate() error {
+	in.Name, in.Description, in.Body = strings.TrimSpace(in.Name), strings.TrimSpace(in.Description), strings.TrimSpace(in.Body)
+	if in.Name == "" || in.Description == "" || in.Body == "" {
+		return fmt.Errorf("%w: name, description and content are required", board.ErrInvalid)
+	}
+	if in.References == nil {
+		in.References = []Reference{}
+	}
+	seen := map[string]bool{}
+	for i := range in.References {
+		name := strings.TrimSpace(in.References[i].Name)
+		if name == "" || seen[name] {
+			return fmt.Errorf("%w: each reference needs a unique name", board.ErrInvalid)
+		}
+		seen[name], in.References[i].Name = true, name
+	}
+	return nil
+}
+
+func (in *AgentInput) validate() error {
+	in.Name, in.Instructions, in.Model = strings.TrimSpace(in.Name), strings.TrimSpace(in.Instructions), strings.TrimSpace(in.Model)
+	if in.SkillIDs == nil {
+		in.SkillIDs = []int64{}
+	}
+	switch {
+	case in.Name == "":
+		return fmt.Errorf("%w: name is required", board.ErrInvalid)
+	case in.Instructions == "" && len(in.SkillIDs) == 0:
+		return fmt.Errorf("%w: give the agent instructions or at least one skill", board.ErrInvalid)
+	case len(in.Tools) == 0:
+		return fmt.Errorf("%w: choose at least one tool", board.ErrInvalid)
+	}
+	for _, t := range in.Tools {
+		if !slices.Contains(allowedTools, t) {
+			return fmt.Errorf("%w: unknown tool %q", board.ErrInvalid, t)
+		}
+	}
+	return nil
+}
+
+// translate troca erros do banco por erros do domínio.
+func translate(err error, what string) error {
+	var pgErr *pgconn.PgError
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return fmt.Errorf("%w: %s", board.ErrNotFound, what)
+	case errors.As(err, &pgErr) && pgErr.Code == "23505":
+		return fmt.Errorf("%w: there is already a %s with this name", board.ErrConflict, what)
+	case errors.As(err, &pgErr) && (pgErr.Code == "23503" || pgErr.Code == "23001"):
+		return fmt.Errorf("%w: a column still uses this %s", board.ErrConflict, what)
+	}
+	return err
+}

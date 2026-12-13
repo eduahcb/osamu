@@ -162,12 +162,14 @@ func (h *handler) deleteCard(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) setColumnAgent(w http.ResponseWriter, r *http.Request) {
-	var in board.Agent
+	var in struct {
+		AgentID *int64 `json:"agent_id"`
+	}
 	id, ok := idAndBody(w, r, &in)
 	if !ok {
 		return
 	}
-	out, err := h.board.SetColumnAgent(r.Context(), id, in)
+	out, err := h.board.SetColumnAgent(r.Context(), id, in.AgentID)
 	reply(w, http.StatusOK, out, err)
 }
 

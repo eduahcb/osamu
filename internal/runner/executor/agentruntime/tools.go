@@ -34,6 +34,8 @@ type tool struct {
 type toolArgs struct {
 	Path    string `json:"path"`
 	Content string `json:"content"`
+	Name    string `json:"name"`
+	Skill   string `json:"skill"`
 }
 
 func newTool(permission executor.Tool, name, description string, params []string, run func(*os.Root, toolArgs) (string, error)) tool {

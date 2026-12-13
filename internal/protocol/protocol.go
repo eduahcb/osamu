@@ -24,9 +24,22 @@ type Job struct {
 	RepoPath     string   `json:"repo_path"`
 	Title        string   `json:"title"`
 	Description  string   `json:"description"`
-	Instructions string   `json:"instructions"`
+	Instructions string   `json:"instructions"` // o papel do agente
 	Model        string   `json:"model"`
 	Tools        []string `json:"tools"`
+	Skills       []Skill  `json:"skills"` // na ordem em que o agente deve seguir
+}
+
+type Skill struct {
+	Name        string      `json:"name"`
+	Description string      `json:"description"`
+	Body        string      `json:"body"`
+	References  []Reference `json:"references"`
+}
+
+type Reference struct {
+	Name    string `json:"name"`
+	Content string `json:"content"`
 }
 
 type Event struct {

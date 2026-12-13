@@ -16,6 +16,8 @@
 <nav>
 	<a href={resolve('/')}>Boards</a>
 	<a href={resolve('/repositories')}>Repositories</a>
+	<a href={resolve('/skills')}>Skills</a>
+	<a href={resolve('/agents')}>Agents</a>
 </nav>
 
 {@render children()}

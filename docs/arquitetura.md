@@ -74,6 +74,12 @@ erDiagram
     BOARD ||--o{ CARD : reune
     COLUMN ||--o{ CARD : contem
     REPOSITORY ||--o{ CARD : recebe
+    AGENT |o--o{ COLUMN : atende
+    AGENT ||--o{ AGENT_VERSION : versiona
+    AGENT_VERSION }o--o{ SKILL : "usa, em ordem"
+    SKILL ||--o{ SKILL_VERSION : "versiona, com as references"
+    CARD ||--o{ RUN : executa
+    RUN ||--o{ RUN_EVENT : registra
 ```
 
 O repositório é do **card**, não do quadro: um time acompanha no mesmo quadro o trabalho de vários.

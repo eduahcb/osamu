@@ -21,9 +21,24 @@ const (
 // Task é o que se pede ao agente.
 type Task struct {
 	Dir    string // pasta onde o agente trabalha
+	System string // o papel do agente, vale para a execução toda
+	Skills []Skill
 	Prompt string
 	Model  string
 	Tools  []Tool
+}
+
+// Skill é o passo a passo de uma tarefa, com o material de apoio.
+type Skill struct {
+	Name        string
+	Description string
+	Body        string
+	References  []Reference
+}
+
+type Reference struct {
+	Name    string
+	Content string
 }
 
 // Kind diz o que um evento representa.

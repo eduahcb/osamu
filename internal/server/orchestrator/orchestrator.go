@@ -154,29 +154,37 @@ func (o *Orchestrator) claim(ctx context.Context) (*protocol.Job, error) {
 
 	var job *protocol.Job
 	err := o.store.InTx(ctx, func(q *db.Queries) error {
-		id, err := q.ClaimRun(ctx)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
+		for {
+			id, err := q.ClaimRun(ctx)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			row, err := q.GetJob(ctx, id)
+			if errors.Is(err, pgx.ErrNoRows) { // a coluna perdeu o agente: falha e segue a fila
+				err = q.FinishRun(ctx, db.FinishRunParams{ID: id, Status: "failed", Error: "the column has no agent anymore"})
+				if err != nil {
+					return err
+				}
+				continue
+			}
+			if err != nil {
+				return fmt.Errorf("load job %d: %w", id, err)
+			}
+			job, err = buildJob(ctx, q, row)
 			return err
 		}
-		row, err := q.GetJob(ctx, id)
-		if err != nil {
-			return fmt.Errorf("load job %d: %w", id, err)
-		}
-		job = &protocol.Job{
-			RunID: row.RunID, CardID: row.CardID, RepoPath: row.RepoPath,
-			Title: row.Title, Description: row.Description,
-			Instructions: row.Instructions, Model: row.Model, Tools: row.Tools,
-		}
-		return nil
 	})
-	if job != nil && err == nil {
+	if err != nil {
+		return nil, err
+	}
+	if job != nil {
 		o.current, o.canceled = job.RunID, false
 		o.Changes.Publish()
 	}
-	return job, err
+	return job, nil
 }
 
 // Cancel cancela uma execução na fila ou em andamento.

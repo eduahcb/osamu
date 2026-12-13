@@ -16,6 +16,7 @@ import (
 	"osamu/internal/server/api"
 	"osamu/internal/server/board"
 	"osamu/internal/server/hub"
+	"osamu/internal/server/library"
 	"osamu/internal/server/orchestrator"
 	"osamu/internal/server/store"
 )
@@ -66,7 +67,7 @@ func run() error {
 	}
 	runner := hub.Handler(ctx, runs, os.Getenv("OSAMU_RUNNER_TOKEN"))
 
-	handler, err := api.WithCORS(api.New(ctx, boards, runs, runner), origins)
+	handler, err := api.WithCORS(api.New(ctx, boards, library.NewService(st), runs, runner), origins)
 	if err != nil {
 		return err
 	}

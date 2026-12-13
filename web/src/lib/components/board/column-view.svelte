@@ -2,12 +2,13 @@
 <script lang="ts">
 	import { flip } from 'svelte/animate';
 	import { dndzone, type DndEvent } from 'svelte-dnd-action';
-	import type { Card, Column, Repository, Run } from '#lib/types.ts';
+	import type { Agent, Card, Column, Repository, Run } from '#lib/types.ts';
 	import RunBadge from './run-badge.svelte';
 
 	interface Props {
 		column: Column;
 		repositories: Repository[];
+		agents: Agent[];
 		/** Última execução de cada card. */
 		runs: Map<number, Run>;
 		ondrag: (active: boolean) => void;
@@ -18,13 +19,14 @@
 		onadd: (title: string, repositoryId: number) => Promise<void>;
 		onrename: (name: string) => void;
 		ondelete: () => void;
-		onagent: () => void;
+		onagent: (agentId: number | null) => void;
 		onopen: (card: Card) => void;
 	}
 
 	let {
 		column,
 		repositories,
+		agents,
 		runs,
 		ondrag,
 		onreorder,
@@ -75,9 +77,17 @@
 		<button class="danger" onclick={ondelete} aria-label="Delete column {column.name}">×</button>
 	</div>
 
-	<button class="agent" onclick={onagent}>
-		{column.instructions ? '● Agent' : 'Add agent'}
-	</button>
+	<select
+		class="agent"
+		aria-label="Agent of {column.name}"
+		value={column.agent_id ?? ''}
+		onchange={(event) => onagent(Number(event.currentTarget.value) || null)}
+	>
+		<option value="">No agent</option>
+		{#each agents as agent (agent.id)}
+			<option value={agent.id}>Agent: {agent.name}</option>
+		{/each}
+	</select>
 
 	<ul
 		use:dndzone={{ items: column.cards, flipDurationMs, type: 'card' }}
@@ -151,7 +161,6 @@
 	}
 
 	.agent {
-		align-self: flex-start;
 		font-size: var(--font-size-1);
 	}
 

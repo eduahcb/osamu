@@ -12,18 +12,20 @@ import (
 	"strconv"
 
 	"osamu/internal/server/board"
+	"osamu/internal/server/library"
 	"osamu/internal/server/orchestrator"
 )
 
 type handler struct {
-	app   context.Context // cancelado quando o server desliga
-	board *board.Service
-	runs  *orchestrator.Orchestrator
+	app     context.Context // cancelado quando o server desliga
+	board   *board.Service
+	library *library.Service
+	runs    *orchestrator.Orchestrator
 }
 
 // New monta as rotas. Os padrões "MÉTODO /caminho/{id}" são do próprio net/http.
-func New(app context.Context, b *board.Service, o *orchestrator.Orchestrator, runner http.Handler) http.Handler {
-	h := &handler{app: app, board: b, runs: o}
+func New(app context.Context, b *board.Service, lib *library.Service, o *orchestrator.Orchestrator, runner http.Handler) http.Handler {
+	h := &handler{app: app, board: b, library: lib, runs: o}
 	mux := http.NewServeMux()
 
 	mux.Handle("GET /api/runner/ws", runner)
@@ -33,6 +35,15 @@ func New(app context.Context, b *board.Service, o *orchestrator.Orchestrator, ru
 	mux.HandleFunc("POST /api/runs/{id}/cancel", h.cancelRun)
 	mux.HandleFunc("GET /api/runs/{id}/stream", h.streamRun)
 	mux.HandleFunc("GET /api/stream", h.streamState)
+
+	mux.HandleFunc("GET /api/skills", h.listSkills)
+	mux.HandleFunc("POST /api/skills", h.createSkill)
+	mux.HandleFunc("PUT /api/skills/{id}", h.updateSkill)
+	mux.HandleFunc("DELETE /api/skills/{id}", deleteByID(lib.DeleteSkill))
+	mux.HandleFunc("GET /api/agents", h.listAgents)
+	mux.HandleFunc("POST /api/agents", h.createAgent)
+	mux.HandleFunc("PUT /api/agents/{id}", h.updateAgent)
+	mux.HandleFunc("DELETE /api/agents/{id}", deleteByID(lib.DeleteAgent))
 
 	mux.HandleFunc("GET /api/boards", h.listBoards)
 	mux.HandleFunc("POST /api/boards", h.createBoard)

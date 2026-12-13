@@ -11,6 +11,7 @@ import (
 
 	"osamu/internal/server/api"
 	"osamu/internal/server/board"
+	"osamu/internal/server/library"
 	"osamu/internal/server/orchestrator"
 	"osamu/internal/server/store/storetest"
 )
@@ -18,7 +19,7 @@ import (
 func newServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	st := storetest.Open(t)
-	srv := httptest.NewServer(api.New(context.Background(), board.NewService(st), orchestrator.New(st), http.NotFoundHandler()))
+	srv := httptest.NewServer(api.New(context.Background(), board.NewService(st), library.NewService(st), orchestrator.New(st), http.NotFoundHandler()))
 	t.Cleanup(srv.Close)
 	return srv
 }

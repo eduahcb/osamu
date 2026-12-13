@@ -13,7 +13,8 @@ O agente faz o trabalho da etapa, e você revisa antes de o card avançar.
 
 > **Estado atual:** existem o runner no terminal (com o Agent Runtime próprio e o executor do Claude Code)
 > o kanban (API e tela) e a ligação entre os dois: mover um card dispara o agente. O estado e o log
-> aparecem ao vivo na tela. Ainda faltam a biblioteca de agentes, os artefatos e o PR. Este guia descreve o desenho completo e marca o que já existe.
+> aparecem ao vivo na tela. A biblioteca de skills e agentes já existe.
+> Ainda faltam de agentes, os artefatos e o PR. Este guia descreve o desenho completo e marca o que já existe.
 
 ## Conceitos
 
@@ -235,7 +236,8 @@ Com o server (`make dev`) e a tela (`pnpm dev`) no ar, ligue o runner em um terc
 make runner     # usa o .env: chave e modelo
 ```
 
-1. Em uma coluna, clique em **Add agent** e escreva as instruções da etapa.
+1. Em **Skills**, cadastre o passo a passo de uma tarefa (ou importe um `SKILL.md`) e as references.
+   Em **Agents**, crie o agente: instruções, skills em ordem, modelo e permissões. Na coluna, escolha-o.
 2. Arraste um card para essa coluna (ou crie um card nela).
 3. O card mostra o estado; clique em **Open** para ver o log ao vivo, o commit ou o erro, e para
    cancelar. A tela avisa quando não há runner conectado.
@@ -267,6 +269,25 @@ limite de conexões do navegador por endereço.
 
 Ordem de leitura do código: `internal/protocol`, `server/orchestrator`, `server/hub`, `server/api/stream.go`, `runner/client`,
 `runner/worker`, `runner/worktree`.
+
+## O que o modelo recebe (engenharia de contexto)
+
+| Parte | Quando entra |
+|---|---|
+| Instruções do harness e do agente | sempre, no início |
+| Nome e descrição de cada skill, numerados | sempre, no início |
+| Texto de uma skill | quando o modelo chama `read_skill` |
+| Uma reference | quando o modelo chama `read_reference` |
+| Título e descrição do card | sempre, como pedido |
+
+Carregar sob demanda chama-se *progressive disclosure*: economiza contexto, mas custa uma chamada
+a mais por leitura, e a ordem das skills é um **pedido** ao modelo, não uma garantia. Para garantir
+uma etapa, use uma coluna. O log da execução mostra o que foi aberto.
+
+Cada gravação cria uma versão; a execução usa a última e registra quais foram. No executor do
+Claude Code as skills vão inteiras no texto, porque não temos como lhe dar a ferramenta `read_skill`.
+
+Para estudar: `server/library`, `server/orchestrator/job.go`, `agentruntime/skills.go`.
 
 ## Onde ler mais
 

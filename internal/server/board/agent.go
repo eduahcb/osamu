@@ -3,37 +3,16 @@ package board
 import (
 	"context"
 	"fmt"
-	"slices"
-	"strings"
 
 	"osamu/internal/server/store/db"
 )
 
-// Permissões que uma coluna pode dar. O terminal só entra quando houver sandbox.
-var allowedTools = []string{"read", "edit"}
-
-// Agent é a configuração do agente de uma coluna.
-type Agent struct {
-	Instructions string   `json:"instructions"`
-	Model        string   `json:"model"` // vazio usa o padrão do runner
-	Tools        []string `json:"tools"`
-}
-
-func (s *Service) SetColumnAgent(ctx context.Context, id int64, agent Agent) (db.BoardColumn, error) {
-	if len(agent.Tools) == 0 {
-		return db.BoardColumn{}, fmt.Errorf("%w: choose at least one tool", ErrInvalid)
+// SetColumnAgent escolhe o agente da coluna; nil deixa a coluna sem agente.
+func (s *Service) SetColumnAgent(ctx context.Context, id int64, agentID *int64) (db.BoardColumn, error) {
+	out, err := s.store.Queries().SetColumnAgent(ctx, db.SetColumnAgentParams{ID: id, AgentID: agentID})
+	if hasCode(err, "23503") { // chave estrangeira: o agente não existe
+		return db.BoardColumn{}, fmt.Errorf("%w: unknown agent", ErrInvalid)
 	}
-	for _, t := range agent.Tools {
-		if !slices.Contains(allowedTools, t) {
-			return db.BoardColumn{}, fmt.Errorf("%w: unknown tool %q", ErrInvalid, t)
-		}
-	}
-	out, err := s.store.Queries().SetColumnAgent(ctx, db.SetColumnAgentParams{
-		ID:           id,
-		Instructions: strings.TrimSpace(agent.Instructions),
-		Model:        strings.TrimSpace(agent.Model),
-		Tools:        agent.Tools,
-	})
 	if err != nil {
 		return db.BoardColumn{}, notFound(err, "column")
 	}
@@ -42,7 +21,7 @@ func (s *Service) SetColumnAgent(ctx context.Context, id int64, agent Agent) (db
 
 // enqueue cria uma execução se a coluna tiver agente.
 func enqueue(ctx context.Context, q *db.Queries, cardID int64, col db.BoardColumn) (bool, error) {
-	if col.Instructions == "" {
+	if col.AgentID == nil {
 		return false, nil
 	}
 	_, err := q.CreateRun(ctx, db.CreateRunParams{CardID: cardID, ColumnID: col.ID})

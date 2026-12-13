@@ -71,7 +71,7 @@ func (e Executor) Run(ctx context.Context, task executor.Task, emit func(executo
 	// CommandContext mata o processo se o ctx for cancelado (Ctrl+C ou tempo esgotado).
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = task.Dir
-	cmd.Stdin = strings.NewReader(task.Prompt)
+	cmd.Stdin = strings.NewReader(fullPrompt(task))
 	cmd.WaitDelay = 5 * time.Second
 
 	var stderr bytes.Buffer
@@ -132,4 +132,21 @@ func readStream(r io.Reader, emit func(executor.Event)) (*executor.Event, error)
 			return finished, fmt.Errorf("read claude output: %w", err)
 		}
 	}
+}
+
+// fullPrompt coloca papel e skills direto no texto: aqui não temos como oferecer
+// ao Claude Code a ferramenta que abre skills sob demanda.
+func fullPrompt(task executor.Task) string {
+	var b strings.Builder
+	if task.System != "" {
+		fmt.Fprintf(&b, "%s\n\n", task.System)
+	}
+	for i, s := range task.Skills {
+		fmt.Fprintf(&b, "## Passo %d: %s\n%s\n\n", i+1, s.Name, s.Body)
+		for _, r := range s.References {
+			fmt.Fprintf(&b, "### Reference %s\n%s\n\n", r.Name, r.Content)
+		}
+	}
+	b.WriteString(task.Prompt)
+	return b.String()
 }

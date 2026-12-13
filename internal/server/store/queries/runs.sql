@@ -1,5 +1,5 @@
 -- name: SetColumnAgent :one
-UPDATE board_columns SET instructions = $2, model = $3, tools = $4 WHERE id = $1 RETURNING *;
+UPDATE board_columns SET agent_id = $2 WHERE id = $1 RETURNING *;
 
 -- name: CreateRun :one
 INSERT INTO runs (card_id, column_id) VALUES (@card_id, @column_id::bigint) RETURNING *;
@@ -16,13 +16,17 @@ WHERE id = (
 RETURNING id;
 
 -- name: GetJob :one
+-- Não devolve linha se a coluna deixou de ter agente depois de o card entrar na fila.
 SELECT r.id AS run_id, c.id AS card_id, c.title, c.description,
-       p.path AS repo_path, col.instructions, col.model, col.tools
+       p.path AS repo_path, col.agent_id::bigint AS agent_id
 FROM runs r
 JOIN cards c ON c.id = r.card_id
 JOIN repositories p ON p.id = c.repository_id
 JOIN board_columns col ON col.id = r.column_id
-WHERE r.id = $1;
+WHERE r.id = $1 AND col.agent_id IS NOT NULL;
+
+-- name: SetRunContext :exec
+UPDATE runs SET context = $2 WHERE id = $1;
 
 -- name: FinishRun :exec
 UPDATE runs

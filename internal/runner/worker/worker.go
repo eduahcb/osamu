@@ -29,7 +29,10 @@ func (w Worker) Run(ctx context.Context, job protocol.Job, emit func(protocol.Ev
 		return protocol.Done{Error: err.Error()}
 	}
 
-	task := executor.Task{Dir: tree.Path, Prompt: prompt(job), Model: job.Model}
+	task := executor.Task{
+		Dir: tree.Path, System: job.Instructions, Skills: skills(job.Skills),
+		Prompt: prompt(job), Model: job.Model,
+	}
 	if task.Model == "" {
 		task.Model = w.DefaultModel
 	}
@@ -57,14 +60,26 @@ func (w Worker) Run(ctx context.Context, job protocol.Job, emit func(protocol.Ev
 	return done
 }
 
-// prompt monta o contexto do agente. Na fatia 4, isto vira o Context Builder.
+// prompt é o pedido: o card. O papel e as skills vão separados.
 func prompt(job protocol.Job) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Instruções desta etapa:\n%s\n\nCard: %s\n", job.Instructions, job.Title)
+	fmt.Fprintf(&b, "Card: %s\n", job.Title)
 	if job.Description != "" {
 		fmt.Fprintf(&b, "\nDescrição:\n%s\n", job.Description)
 	}
 	return b.String()
+}
+
+func skills(in []protocol.Skill) []executor.Skill {
+	var out []executor.Skill
+	for _, s := range in {
+		skill := executor.Skill{Name: s.Name, Description: s.Description, Body: s.Body}
+		for _, r := range s.References {
+			skill.References = append(skill.References, executor.Reference(r))
+		}
+		out = append(out, skill)
+	}
+	return out
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

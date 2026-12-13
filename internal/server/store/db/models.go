@@ -7,9 +7,24 @@ package db
 import (
 	"encoding/json"
 	"time"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type Agent struct {
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type AgentVersion struct {
+	ID           int64     `json:"id"`
+	AgentID      int64     `json:"agent_id"`
+	Version      int32     `json:"version"`
+	Instructions string    `json:"instructions"`
+	Model        string    `json:"model"`
+	Tools        []string  `json:"tools"`
+	SkillIds     []int64   `json:"skill_ids"`
+	CreatedAt    time.Time `json:"created_at"`
+}
 
 type Board struct {
 	ID        int64     `json:"id"`
@@ -18,14 +33,12 @@ type Board struct {
 }
 
 type BoardColumn struct {
-	ID           int64     `json:"id"`
-	BoardID      int64     `json:"board_id"`
-	Name         string    `json:"name"`
-	Position     int32     `json:"position"`
-	CreatedAt    time.Time `json:"created_at"`
-	Instructions string    `json:"instructions"`
-	Model        string    `json:"model"`
-	Tools        []string  `json:"tools"`
+	ID        int64     `json:"id"`
+	BoardID   int64     `json:"board_id"`
+	Name      string    `json:"name"`
+	Position  int32     `json:"position"`
+	CreatedAt time.Time `json:"created_at"`
+	AgentID   *int64    `json:"agent_id"`
 }
 
 type Card struct {
@@ -48,18 +61,19 @@ type Repository struct {
 }
 
 type Run struct {
-	ID         int64       `json:"id"`
-	CardID     int64       `json:"card_id"`
-	ColumnID   pgtype.Int8 `json:"column_id"`
-	Status     string      `json:"status"`
-	Error      string      `json:"error"`
-	Result     string      `json:"result"`
-	CommitHash string      `json:"commit_hash"`
-	Turns      int32       `json:"turns"`
-	Tokens     int32       `json:"tokens"`
-	CreatedAt  time.Time   `json:"created_at"`
-	StartedAt  *time.Time  `json:"started_at"`
-	FinishedAt *time.Time  `json:"finished_at"`
+	ID         int64           `json:"id"`
+	CardID     int64           `json:"card_id"`
+	ColumnID   *int64          `json:"column_id"`
+	Status     string          `json:"status"`
+	Error      string          `json:"error"`
+	Result     string          `json:"result"`
+	CommitHash string          `json:"commit_hash"`
+	Turns      int32           `json:"turns"`
+	Tokens     int32           `json:"tokens"`
+	CreatedAt  time.Time       `json:"created_at"`
+	StartedAt  *time.Time      `json:"started_at"`
+	FinishedAt *time.Time      `json:"finished_at"`
+	Context    json.RawMessage `json:"context"`
 }
 
 type RunEvent struct {
@@ -67,4 +81,20 @@ type RunEvent struct {
 	RunID     int64           `json:"run_id"`
 	Data      json.RawMessage `json:"data"`
 	CreatedAt time.Time       `json:"created_at"`
+}
+
+type Skill struct {
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type SkillVersion struct {
+	ID          int64           `json:"id"`
+	SkillID     int64           `json:"skill_id"`
+	Version     int32           `json:"version"`
+	Description string          `json:"description"`
+	Body        string          `json:"body"`
+	Refs        json.RawMessage `json:"refs"`
+	CreatedAt   time.Time       `json:"created_at"`
 }

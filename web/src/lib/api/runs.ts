@@ -1,12 +1,16 @@
 import * as v from 'valibot';
 import { http } from './http.ts';
 
+const Used = v.object({ name: v.string(), version: v.number() });
+
 export const RunSchema = v.object({
 	id: v.number(),
 	card_id: v.number(),
 	status: v.picklist(['queued', 'running', 'succeeded', 'failed', 'canceled']),
 	error: v.string(),
-	commit_hash: v.string()
+	commit_hash: v.string(),
+	// Vazio até o runner pegar a execução.
+	context: v.object({ agent: v.optional(Used), skills: v.optional(v.array(Used)) })
 });
 
 export const RunEventSchema = v.object({

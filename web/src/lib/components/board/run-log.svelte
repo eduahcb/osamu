@@ -15,8 +15,11 @@
 	});
 
 	function line({ data }: RunEvent) {
-		const path = typeof data.input?.path === 'string' ? data.input.path : '';
-		const text = data.kind === 'tool_call' ? `${data.tool} ${path}` : (data.text ?? '');
+		// O argumento que identifica a chamada: o arquivo, a skill ou a reference.
+		const target = [data.input?.path, data.input?.skill, data.input?.name]
+			.filter((value) => typeof value === 'string')
+			.join(' ');
+		const text = data.kind === 'tool_call' ? `${data.tool} ${target}` : (data.text ?? '');
 		return text.length > 300 ? `${text.slice(0, 300)}…` : text;
 	}
 </script>

@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 	"osamu/internal/server/api"
 	"osamu/internal/server/board"
 	"osamu/internal/server/hub"
+	"osamu/internal/server/library"
 	"osamu/internal/server/orchestrator"
 	"osamu/internal/server/store/storetest"
 )
@@ -31,12 +33,22 @@ type system struct {
 	url     string
 	repo    string
 	release chan struct{} // o modelo falso espera aqui quando o card é "lento"
+	// requests guarda o que chegou ao modelo.
+	requests *[]string
 }
 
-// fakeModel pede para escrever um arquivo e depois encerra.
-func fakeModel(t *testing.T, release chan struct{}) *httptest.Server {
+// fakeModel abre a skill, abre a reference, escreve um arquivo e encerra.
+func fakeModel(t *testing.T, release chan struct{}, requests *[]string) *httptest.Server {
+	call := func(name, args string) string {
+		quoted, _ := json.Marshal(args)
+		return fmt.Sprintf(`{"role":"assistant","tool_calls":[{"id":"1","type":"function","function":{"name":%q,"arguments":%s}}]}`, name, quoted)
+	}
+	var mu sync.Mutex
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		*requests = append(*requests, string(body))
+		mu.Unlock()
 		if strings.Contains(string(body), "lento") {
 			select {
 			case <-release:
@@ -44,9 +56,16 @@ func fakeModel(t *testing.T, release chan struct{}) *httptest.Server {
 				return
 			}
 		}
-		msg := `{"role":"assistant","content":"Feito."}`
-		if !strings.Contains(string(body), `"tool_call_id"`) {
-			msg = `{"role":"assistant","tool_calls":[{"id":"1","type":"function","function":{"name":"write_file","arguments":"{\"path\":\"spec.md\",\"content\":\"plano\"}"}}]}`
+		var msg string
+		switch strings.Count(string(body), `"tool_call_id"`) {
+		case 0:
+			msg = call("read_skill", `{"name":"planejar"}`)
+		case 1:
+			msg = call("read_reference", `{"skill":"planejar","name":"modelo.md"}`)
+		case 2:
+			msg = call("write_file", `{"path":"spec.md","content":"plano"}`)
+		default:
+			msg = `{"role":"assistant","content":"Feito."}`
 		}
 		fmt.Fprintf(w, `{"choices":[{"message":%s}],"usage":{"total_tokens":5}}`, msg)
 	}))
@@ -61,10 +80,11 @@ func start(t *testing.T) *system {
 	runs := orchestrator.New(st)
 	boards := board.NewService(st)
 	boards.OnQueued = runs.Wake
-	srv := httptest.NewServer(api.New(ctx, boards, runs, hub.Handler(ctx, runs, "segredo")))
+	srv := httptest.NewServer(api.New(ctx, boards, library.NewService(st), runs, hub.Handler(ctx, runs, "segredo")))
 
 	release := make(chan struct{})
-	model := fakeModel(t, release)
+	requests := &[]string{}
+	model := fakeModel(t, release, requests)
 	w := worker.Worker{
 		Executor:     agentruntime.Runtime{Client: agentruntime.Client{BaseURL: model.URL}},
 		Home:         t.TempDir(),
@@ -95,7 +115,7 @@ func start(t *testing.T) *system {
 			t.Fatalf("git %v: %s", args, out)
 		}
 	}
-	return &system{t: t, url: srv.URL, repo: repo, release: release}
+	return &system{t: t, url: srv.URL, repo: repo, release: release, requests: requests}
 }
 
 func (s *system) call(method, path, body string, status int, out any) {
@@ -180,8 +200,27 @@ func TestCardTriggersAgent(t *testing.T) {
 	cols := fmt.Sprintf("/api/boards/%d/columns", b.ID)
 	s.call("POST", cols, `{"name":"Backlog"}`, 201, &backlog)
 	s.call("POST", cols, `{"name":"Plan"}`, 201, &plan)
-	s.call("PUT", fmt.Sprintf("/api/columns/%d/agent", plan.ID), `{"instructions":"Planeje.","model":"","tools":["terminal"]}`, 400, nil)
-	s.call("PUT", fmt.Sprintf("/api/columns/%d/agent", plan.ID), `{"instructions":"Planeje.","model":"","tools":["read","edit"]}`, 200, nil)
+	var skill, agent struct {
+		ID      int64 `json:"id"`
+		Version int   `json:"version"`
+	}
+	skillBody := `{"name":"planejar","description":"Como planejar","body":"PASSO-A-PASSO","references":[{"name":"modelo.md","content":"MODELO-DE-PLANO"}]}`
+	s.call("POST", "/api/skills", skillBody, 201, &skill)
+	s.call("POST", "/api/skills", skillBody, 409, nil)
+	s.call("PUT", fmt.Sprintf("/api/skills/%d", skill.ID), skillBody, 200, &skill)
+	if skill.Version != 2 {
+		t.Errorf("versão da skill = %d", skill.Version)
+	}
+	agentBody := func(tools string) string {
+		return fmt.Sprintf(`{"name":"arquiteto","instructions":"PAPEL","model":"","tools":[%s],"skill_ids":[%d]}`, tools, skill.ID)
+	}
+	s.call("POST", "/api/agents", agentBody(`"terminal"`), 400, nil)
+	s.call("POST", "/api/agents", agentBody(`"read","edit"`), 201, &agent)
+	s.call("PUT", fmt.Sprintf("/api/columns/%d/agent", plan.ID), `{"agent_id":9999}`, 400, nil)
+	s.call("PUT", fmt.Sprintf("/api/columns/%d/agent", plan.ID), fmt.Sprintf(`{"agent_id":%d}`, agent.ID), 200, nil)
+	// Em uso: não dá para apagar.
+	s.call("DELETE", fmt.Sprintf("/api/agents/%d", agent.ID), "", 409, nil)
+	s.call("DELETE", fmt.Sprintf("/api/skills/%d", skill.ID), "", 409, nil)
 
 	cards := fmt.Sprintf("/api/columns/%d/cards", backlog.ID)
 	s.call("POST", cards, fmt.Sprintf(`{"title":"login","repository_id":%d}`, repo.ID), 201, &card)
@@ -207,6 +246,21 @@ func TestCardTriggersAgent(t *testing.T) {
 	s.call("GET", fmt.Sprintf("/api/runs/%d/events", done.ID), "", 200, &events)
 	if len(events) == 0 || !strings.Contains(string(events[0]), `"data":{"kind":"started"`) {
 		t.Errorf("eventos = %s", events)
+	}
+
+	// A skill só chega ao modelo depois de pedida, e a execução registra as versões.
+	sent := *s.requests
+	if len(sent) != 4 || !strings.Contains(sent[0], "PAPEL") || strings.Contains(sent[0], "PASSO-A-PASSO") ||
+		!strings.Contains(sent[1], "PASSO-A-PASSO") || !strings.Contains(sent[2], "MODELO-DE-PLANO") {
+		t.Errorf("contexto enviado ao modelo: %q", sent)
+	}
+	var history []struct {
+		Context json.RawMessage `json:"context"`
+	}
+	s.call("GET", fmt.Sprintf("/api/cards/%d/runs", card.ID), "", 200, &history)
+	want := `{"agent":{"name":"arquiteto","version":1},"skills":[{"name":"planejar","version":2}]}`
+	if got := strings.ReplaceAll(string(history[0].Context), " ", ""); got != want {
+		t.Errorf("contexto da execução = %s", got)
 	}
 
 	// O quadro traz a última execução de cada card.

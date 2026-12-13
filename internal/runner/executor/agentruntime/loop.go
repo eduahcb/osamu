@@ -40,7 +40,11 @@ func (r Runtime) Run(ctx context.Context, task executor.Task, emit func(executor
 
 	var specs []toolSpec
 	var names []string
-	for _, t := range allTools {
+	skills := skillTools(task.Skills)
+	for _, t := range skills {
+		tools[t.spec.Function.Name] = t
+	}
+	for _, t := range append(skills, allTools...) {
 		if _, ok := tools[t.spec.Function.Name]; ok {
 			specs = append(specs, t.spec)
 			names = append(names, t.spec.Function.Name)
@@ -54,7 +58,7 @@ func (r Runtime) Run(ctx context.Context, task executor.Task, emit func(executor
 
 	// O modelo não tem memória: a cada volta enviamos o histórico inteiro.
 	messages := []any{
-		map[string]any{"role": "system", "content": systemPrompt},
+		map[string]any{"role": "system", "content": buildSystem(task)},
 		map[string]any{"role": "user", "content": task.Prompt},
 	}
 
@@ -108,7 +112,10 @@ func runTool(root *os.Root, tools map[string]tool, call toolCall, emit func(exec
 	case !allowed:
 		err = fmt.Errorf("%w: tool %s is not allowed", errDenied, name)
 	case err == nil:
-		if err = checkPath(args.Path); err == nil {
+		if t.permission != "" { // só as ferramentas de arquivo recebem um caminho
+			err = checkPath(args.Path)
+		}
+		if err == nil {
 			out, err = t.run(root, args)
 		}
 	}
