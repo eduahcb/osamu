@@ -348,6 +348,11 @@ Tabela com nome e descrição, versão, modelo e data, com busca por nome. A des
 achar o agente: o modelo não a recebe. A tela de skills é igual, sem o modelo. Na API:
 `GET /api/agents/search?q=&page=` e `GET /api/skills/search?q=&page=`.
 
+## Editar uma skill
+
+A skill tem página própria (`/skills/new` e `/skills/:id`). O conteúdo aparece formatado; duplo clique
+ou **Edit** mostra o markdown. Só o **Save** grava, criando uma versão nova.
+
 ## Testes
 
 | Comando | O que roda |

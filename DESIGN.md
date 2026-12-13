@@ -221,6 +221,12 @@ a ação principal e a alternativa em botão sem moldura. Remover sempre pede co
 Boards, repositórios, agentes e skills têm a mesma estrutura: título e botão, linha de busca, tabela e
 paginação. Quando há descrição, ela vem abaixo do nome, em uma linha, cortada com "…".
 
+### Página de edição
+
+Skill (e agente) se editam em página própria: voltar, título, **Cancel** e **Save** no topo. O markdown
+aparece como página; duplo clique ou **Edit** mostra o texto, com **Done** e **Cancel**. Só o **Save**
+grava. Sair com mudanças pede confirmação.
+
 ### Snackbar
 
 No canto inferior direito, em elevado com moldura de borda forte: ícone, uma frase, o link que resolve

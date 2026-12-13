@@ -9,12 +9,13 @@ test('cadastrar skill e agente', async ({ page, problems }, testInfo) => {
 	const dialog = page.getByRole('dialog');
 
 	await page.goto('/skills');
-	await page.getByRole('button', { name: 'New skill' }).click();
-	await dialog.getByLabel('Import SKILL.md').setInputFiles(skillFile);
-	await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('planejar');
-	await dialog.getByLabel('Import files').setInputFiles(reference);
-	await dialog.getByRole('button', { name: 'Save' }).click();
-	await expect(dialog).toBeHidden();
+	await page.getByRole('link', { name: 'New skill' }).click();
+	await page.getByLabel('Import SKILL.md').setInputFiles(skillFile);
+	await expect(page.getByLabel('Name', { exact: true })).toHaveValue('planejar');
+	// Importado, o conteúdo aparece como página, não como texto cru.
+	await expect(page.getByRole('heading', { name: 'Passos' })).toBeVisible();
+	await page.getByLabel('Import files').setInputFiles(reference);
+	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByText('Como planejar')).toBeVisible();
 
 	await page.getByRole('link', { name: 'Agents' }).click();
