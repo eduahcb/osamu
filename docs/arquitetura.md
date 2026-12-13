@@ -1,0 +1,140 @@
+# Osamu: arquitetura
+
+## Visão geral
+
+```mermaid
+flowchart LR
+    UI["Web (SvelteKit)"]
+    S["Server (Go)<br/>API, orquestrador, biblioteca"]
+    DB[("PostgreSQL")]
+    R["Runner (Go)"]
+    W["git worktree do card"]
+    C["claude -p"]
+    V["Comandos de verificação"]
+
+    UI -- "HTTP (ações)" --> S
+    S -- "SSE (atualizações)" --> UI
+    S --> DB
+    R -- "abre WebSocket" --> S
+    R --> W
+    R --> C
+    R --> V
+    C --> W
+```
+
+- **Server:** guarda os dados e decide o que roda e quando. Só ele acessa o banco.
+- **Runner:** roda na máquina onde está o código. Recebe o trabalho, prepara o ambiente, chama o agente e devolve os eventos.
+
+## Uma execução
+
+```mermaid
+sequenceDiagram
+    actor U as Você
+    participant S as Server
+    participant R as Runner
+    participant A as Agente
+
+    U->>S: move o card para "Planejar"
+    S->>R: trabalho: card, agente, skills, artefatos anteriores
+    R->>R: prepara o worktree e a pasta temporária
+    R->>A: inicia
+    A-->>R: eventos
+    R-->>S: eventos ao vivo
+    A->>R: grava o artefato na pasta temporária
+    R->>R: roda a verificação
+    R->>S: resultado e artefato
+    S-->>U: card "aguardando revisão"
+```
+
+## Estados de um card numa coluna com agente
+
+```mermaid
+stateDiagram-v2
+    [*] --> na_fila
+    na_fila --> rodando
+    rodando --> verificando
+    verificando --> rodando: falhou, ainda há tentativas
+    verificando --> aguardando_revisao: passou
+    verificando --> falhou: tentativas esgotadas
+    rodando --> falhou: erro na execução
+    aguardando_revisao --> na_fila: devolvido com comentário
+    aguardando_revisao --> [*]: você avança o card
+```
+
+## Artefatos
+
+**Artefato** é o documento que uma etapa produz para a próxima (ou para você ler):
+especificação, plano, relatório de QA. **Código não é artefato**: código fica na branch do git.
+
+Cada etapa gera o seu; um card acumula vários, cada um com suas versões. As colunas e os nomes estão em "Templates de board".
+
+Onde ficam: como texto numa tabela do PostgreSQL.
+
+| Campo | Exemplo |
+|---|---|
+| task_id | 12 |
+| run_id | 34 (execução que gerou) |
+| name | `plan.md` |
+| version | 2 (após você devolver o card) |
+| content | o markdown inteiro |
+
+Na execução, o runner escreve os artefatos anteriores numa pasta temporária **fora do repositório**,
+o agente lê e grava ali, e o runner envia o que foi produzido de volta ao server.
+A pasta pode ser apagada depois.
+
+## Stack
+
+| Camada | Escolha |
+|---|---|
+| Server e runner | Go, `net/http`, `coder/websocket` |
+| Banco | PostgreSQL (Docker Compose), `pgx`, `sqlc`, `goose` |
+| Web | SvelteKit em modo SPA, Svelte 5 |
+
+## Contrato de coluna
+
+Cada coluna com agente define:
+
+- **Lê:** quais artefatos anteriores recebe.
+- **Entrega:** nome do artefato e modelo com as seções obrigatórias.
+- **Conferência:** o harness verifica se o artefato existe, se tem as seções e roda os comandos da coluna.
+
+Como o que passa adiante é markdown, cada coluna pode usar um modelo diferente.
+A limitação: o que o agente descobriu e não escreveu se perde.
+
+## Templates de board
+
+O fluxo é **dado, não código**: um template descreve colunas, agentes, skills e contratos.
+O Osamu não conhece o significado de cada etapa.
+
+Template padrão do MVP, inspirado no Spec Kit:
+
+| Coluna | Lê | Entrega |
+|---|---|---|
+| Especificar | card | `spec.md` |
+| Planejar | card, `spec.md` | `plan.md` |
+| Quebrar em tarefas | `spec.md`, `plan.md` | `tasks.md` (checklist) |
+| Implementar | `spec.md`, `plan.md`, `tasks.md` | commits na branch |
+| Revisar / QA | `spec.md`, diff da branch | `qa.md` |
+
+A "constitution" (regras do projeto) é uma reference entregue a todas as colunas.
+
+Futuro: transformar itens de `tasks.md` em cards filhos e integrar com o Spec Kit.
+
+## Independência de modelo
+
+O produto não deve depender de um modelo. São duas camadas:
+
+| Camada | O que é | Exemplos |
+|---|---|---|
+| Executor (harness) | Quem roda o loop do agente | Claude Code (MVP), loop próprio (wave 3), no futuro Codex ou OpenCode |
+| Provedor (modelo) | Quem responde dentro do loop | Claude, Ollama, OpenRouter |
+
+No MVP há um só executor (Claude Code). Para a troca ser barata depois:
+
+1. O orquestrador só conhece a interface `executor`, nunca o Claude diretamente.
+2. O agente guarda **executor e modelo** como dados.
+3. As ferramentas permitidas têm nomes nossos (`ler`, `editar`, `terminal`), e cada executor os traduz.
+4. Os eventos são convertidos para um formato próprio antes de chegar ao server.
+
+Skills e artefatos são markdown, então passam para outro modelo, embora o resultado
+possa piorar em um modelo mais fraco.
