@@ -60,6 +60,17 @@
 		overflow-wrap: anywhere;
 	}
 
+	/* a primeira coluna é o nome: fica com o espaço que sobra */
+	th:first-child {
+		width: 75%;
+	}
+
+	/* datas e números não quebram no meio */
+	th:not(:first-child),
+	tbody :global(td:not(:first-child)) {
+		white-space: nowrap;
+	}
+
 	th {
 		border-bottom: var(--px) solid var(--color-border);
 		color: var(--color-text-muted);

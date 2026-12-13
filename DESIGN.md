@@ -158,7 +158,10 @@ outra letra.
 
 Menu lateral fixo de 13rem e conteúdo fluido. Abaixo de 48rem o menu vira uma faixa no topo. No
 quadro, colunas de 14rem a 24rem com rolagem horizontal, numeradas na ordem do avanço automático.
-Páginas de lista e de configuração usam uma coluna de até 46rem. Espaçamento na escala de 4 a 32px.
+Páginas de lista ocupam a largura toda, inclusive em monitor ultrawide; formulários e passos ficam
+estreitos (até 46rem), à esquerda.
+
+Nas listas, o topo tem o título e a ação principal; a linha abaixo é da busca e dos filtros. Espaçamento na escala de 4 a 32px.
 
 ## Elevation & Depth
 

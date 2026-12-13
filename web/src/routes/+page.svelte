@@ -81,25 +81,28 @@
 
 	{#if !data.hasBoards}
 		<p>Four steps until an agent can work on your first card.</p>
-		<SetupSteps {steps} oncreate={() => (creating = true)} />
+		<div class="steps"><SetupSteps {steps} oncreate={() => (creating = true)} /></div>
 	{/if}
 
 	{#if data.hasBoards}
-		<form
-			role="search"
-			onsubmit={(event) => {
-				event.preventDefault();
-				search(0);
-			}}
-		>
-			<input
-				type="search"
-				placeholder="Search boards"
-				aria-label="Search boards"
-				bind:value={term}
-				oninput={() => search(250)}
-			/>
-		</form>
+		<!-- A linha de filtros: os próximos entram ao lado da busca. -->
+		<div class="filters">
+			<form
+				role="search"
+				onsubmit={(event) => {
+					event.preventDefault();
+					search(0);
+				}}
+			>
+				<input
+					type="search"
+					placeholder="Search boards"
+					aria-label="Search boards"
+					bind:value={term}
+					oninput={() => search(250)}
+				/>
+			</form>
+		</div>
 
 		{#if data.boards.items.length > 0}
 			<DataTable caption="Boards" columns={['Name', 'Created']} items={data.boards.items}>
@@ -147,5 +150,20 @@
 		justify-content: space-between;
 		gap: var(--space-4);
 		margin-bottom: var(--space-4);
+	}
+
+	.filters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+		margin-bottom: var(--space-8);
+	}
+
+	.filters form {
+		flex: 0 1 22rem;
+	}
+
+	.steps {
+		max-width: 46rem;
 	}
 </style>
