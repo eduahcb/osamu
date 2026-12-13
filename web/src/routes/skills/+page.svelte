@@ -5,27 +5,17 @@
 	import ConfirmDialog from '#lib/components/confirm-dialog.svelte';
 	import EmptyState from '#lib/components/empty-state.svelte';
 	import Icon from '#lib/components/icon.svelte';
-	import SkillDialog from '#lib/components/library/skill-dialog.svelte';
 	import PagedList from '#lib/components/paged-list.svelte';
 	import { listQuery } from '#lib/list-query.ts';
-	import type { Skill, SkillInput } from '#lib/types.ts';
+	import type { Skill } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	// null: fechado. Sem skill: criando uma nova.
-	let editing = $state<{ skill: Skill | undefined } | null>(null);
 	let removing = $state<Skill>();
 
 	const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
 	const address = (q: string, page: number) => resolve('/skills') + listQuery(q, page);
-	const create = () => (editing = { skill: undefined });
-
-	async function save(input: SkillInput) {
-		await skillsApi.saveSkill(input, editing?.skill?.id);
-		await invalidate('app:skills');
-	}
-
 	async function remove(id: number) {
 		await skillsApi.deleteSkill(id);
 		await invalidate('app:skills');
@@ -36,7 +26,7 @@
 	<header class="list-header">
 		<h1>Skills</h1>
 		{#if data.hasSkills}
-			<button class="primary" onclick={create}><Icon name="plus" />New skill</button>
+			<a class="button primary" href={resolve('/skills/new')}><Icon name="plus" />New skill</a>
 		{/if}
 	</header>
 
@@ -46,7 +36,7 @@
 			title="No skills yet"
 			message="A skill is the step-by-step of one task, with its reference material."
 		>
-			<button class="primary" onclick={create}><Icon name="plus" />New skill</button>
+			<a class="button primary" href={resolve('/skills/new')}><Icon name="plus" />New skill</a>
 		</EmptyState>
 	{:else}
 		<PagedList
@@ -67,7 +57,13 @@
 				<td>v{skill.version}</td>
 				<td><time datetime={skill.created_at}>{date.format(new Date(skill.created_at))}</time></td>
 				<td class="nowrap">
-					<button onclick={() => (editing = { skill })} aria-label="Edit {skill.name}">Edit</button>
+					<a
+						class="button"
+						href={resolve('/skills/[id]', { id: String(skill.id) })}
+						aria-label="Edit {skill.name}"
+					>
+						Edit
+					</a>
 					<button
 						class="danger"
 						onclick={() => (removing = skill)}
@@ -80,10 +76,6 @@
 		</PagedList>
 	{/if}
 </main>
-
-{#if editing}
-	<SkillDialog skill={editing.skill} onclose={() => (editing = null)} onsave={save} />
-{/if}
 
 {#if removing}
 	<ConfirmDialog

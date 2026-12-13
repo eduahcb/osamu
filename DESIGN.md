@@ -221,6 +221,20 @@ a ação principal e a alternativa em botão sem moldura. Remover sempre pede co
 Boards, repositórios, agentes e skills têm a mesma estrutura: título e botão, linha de busca, tabela e
 paginação. Quando há descrição, ela vem abaixo do nome, em uma linha, cortada com "…".
 
+### Página de edição
+
+Dentro do markdown, títulos usam a fonte de texto (Chivo): a pixelada é só da interface.
+
+Skill (e agente) se editam em página própria: voltar, título, **Cancel** e **Save** no topo. O markdown
+aparece como página; duplo clique ou **Edit** mostra o texto, com **Done** e **Cancel**. Só o **Save**
+grava. Sair com mudanças pede confirmação.
+
+### Workflow e drawer
+
+As skills de um agente são cards numerados, ligados por um fio, arrastáveis. A drawer entra pela
+direita sobre o fundo escurecido: busca e lista em cima (ao adicionar), preview do markdown embaixo e
+a ação no rodapé.
+
 ### Snackbar
 
 No canto inferior direito, em elevado com moldura de borda forte: ícone, uma frase, o link que resolve

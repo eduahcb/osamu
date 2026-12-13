@@ -348,6 +348,17 @@ Tabela com nome e descrição, versão, modelo e data, com busca por nome. A des
 achar o agente: o modelo não a recebe. A tela de skills é igual, sem o modelo. Na API:
 `GET /api/agents/search?q=&page=` e `GET /api/skills/search?q=&page=`.
 
+## Editar uma skill
+
+A skill tem página própria (`/skills/new` e `/skills/:id`). O `SKILL.md` e os demais arquivos (**Files**) aparecem formatados; duplo clique
+ou **Edit** mostra o markdown. Só o **Save** grava, criando uma versão nova.
+
+## Editar um agente
+
+O agente tem página própria (`/agents/new` e `/agents/:id`): permissões em cima, depois as instruções e, embaixo,
+o workflow de skills. Arraste os cards para mudar a ordem (pelo teclado: Espaço, setas e
+Espaço). Clicar em um card abre uma drawer com o preview da skill; **Add skill** procura outra.
+
 ## Testes
 
 | Comando | O que roda |

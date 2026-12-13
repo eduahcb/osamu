@@ -5,27 +5,17 @@
 	import ConfirmDialog from '#lib/components/confirm-dialog.svelte';
 	import EmptyState from '#lib/components/empty-state.svelte';
 	import Icon from '#lib/components/icon.svelte';
-	import AgentDialog from '#lib/components/library/agent-dialog.svelte';
 	import PagedList from '#lib/components/paged-list.svelte';
 	import { listQuery } from '#lib/list-query.ts';
-	import type { Agent, AgentInput } from '#lib/types.ts';
+	import type { Agent } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	// null: fechado. Sem agente: criando um novo.
-	let editing = $state<{ agent: Agent | undefined } | null>(null);
 	let removing = $state<Agent>();
 
 	const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
 	const address = (q: string, page: number) => resolve('/agents') + listQuery(q, page);
-	const create = () => (editing = { agent: undefined });
-
-	async function save(input: AgentInput) {
-		await agentsApi.saveAgent(input, editing?.agent?.id);
-		await invalidate('app:agents');
-	}
-
 	async function remove(id: number) {
 		await agentsApi.deleteAgent(id);
 		await invalidate('app:agents');
@@ -36,7 +26,7 @@
 	<header class="list-header">
 		<h1>Agents</h1>
 		{#if data.hasAgents}
-			<button class="primary" onclick={create}><Icon name="plus" />New agent</button>
+			<a class="button primary" href={resolve('/agents/new')}><Icon name="plus" />New agent</a>
 		{/if}
 	</header>
 
@@ -46,7 +36,7 @@
 			title="No agents yet"
 			message="An agent has a role, an ordered list of skills, a model and permissions."
 		>
-			<button class="primary" onclick={create}><Icon name="plus" />New agent</button>
+			<a class="button primary" href={resolve('/agents/new')}><Icon name="plus" />New agent</a>
 			{#if data.skills.length === 0}
 				<a href={resolve('/skills')}>Write a skill first</a>
 			{/if}
@@ -74,7 +64,13 @@
 				<td class="nowrap">{agent.model || 'Runner default'}</td>
 				<td><time datetime={agent.created_at}>{date.format(new Date(agent.created_at))}</time></td>
 				<td class="nowrap">
-					<button onclick={() => (editing = { agent })} aria-label="Edit {agent.name}">Edit</button>
+					<a
+						class="button"
+						href={resolve('/agents/[id]', { id: String(agent.id) })}
+						aria-label="Edit {agent.name}"
+					>
+						Edit
+					</a>
 					<button
 						class="danger"
 						onclick={() => (removing = agent)}
@@ -87,15 +83,6 @@
 		</PagedList>
 	{/if}
 </main>
-
-{#if editing}
-	<AgentDialog
-		agent={editing.agent}
-		skills={data.skills}
-		onclose={() => (editing = null)}
-		onsave={save}
-	/>
-{/if}
 
 {#if removing}
 	<ConfirmDialog

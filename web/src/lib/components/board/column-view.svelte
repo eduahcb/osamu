@@ -1,4 +1,4 @@
-<!-- Único componente que conhece o svelte-dnd-action: trocar de biblioteca é mexer aqui. -->
+<!-- Os cards usam svelte-dnd-action (o workflow de skills do agente também). -->
 <script lang="ts">
 	import { flip } from 'svelte/animate';
 	import { dndzone, type DndEvent } from 'svelte-dnd-action';
