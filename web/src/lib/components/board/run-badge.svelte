@@ -1,11 +1,9 @@
 <script lang="ts">
 	import Icon from '#lib/components/icon.svelte';
 	import type { IconName } from '#lib/icons.ts';
-	import { ago } from '#lib/time.ts';
 	import type { Run } from '#lib/types.ts';
 
-	/** `timed` mostra há quanto tempo está assim. */
-	let { run, timed = false }: { run: Run; timed?: boolean } = $props();
+	let { run }: { run: Run } = $props();
 
 	const labels: Record<Run['status'], string> = {
 		queued: 'Queued',
@@ -33,20 +31,11 @@
 				? 'Approved'
 				: labels[run.status]
 	);
-
-	let now = $state(Date.now());
-	$effect(() => {
-		if (!timed) return;
-		const timer = setInterval(() => (now = Date.now()), 30_000);
-		return () => clearInterval(timer);
-	});
-	let since = $derived(run.finished_at ?? run.started_at ?? run.created_at);
 </script>
 
 <span class="badge {look}">
 	<Icon name={icons[look] ?? icons[run.status]} />
 	<span>{label}</span>
-	{#if timed}<time datetime={since}>{ago(since, now)}</time>{/if}
 </span>
 
 <style>
@@ -56,13 +45,6 @@
 		gap: var(--space-2);
 		font-size: var(--font-size-1);
 		color: var(--color-text-muted);
-	}
-
-	time {
-		margin-left: auto;
-		color: var(--color-text-muted);
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
 	}
 
 	.running {
