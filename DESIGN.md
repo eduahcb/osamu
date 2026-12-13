@@ -196,8 +196,9 @@ inteiro abre com o clique; pelo teclado, o título é o botão.
 
 ### Navigation
 
-Ícone e nome. A página atual é um bloco verde. A troca de tema e o estado do runner ficam no rodapé do
-menu.
+Ícone e nome. A página atual é um bloco verde. O menu principal é o do trabalho (Boards, Agents,
+Skills). No rodapé, o avatar **Workspace** abre o que se mexe pouco (Repositories, Integrations e o
+tema); abaixo dele, o estado do runner, sempre visível.
 
 ### Card dialog
 
@@ -209,6 +210,11 @@ fixa embaixo que diz para onde o card vai.
 Dentro de uma moldura de superfície, cabeçalho em cinza com divisória de 3px, linhas separadas por
 1px e hover em elevado. Tem `caption` para leitor de tela. A paginação são links, à direita: Previous,
 "Page x of y" e Next.
+
+### Empty state
+
+Quando a lista ainda não tem nada e há um próximo passo claro: uma caixa centrada com ícone, uma frase,
+a ação principal e a alternativa em botão sem moldura. Remover sempre pede confirmação em um diálogo.
 
 ### Snackbar
 

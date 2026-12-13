@@ -326,6 +326,22 @@ parte do nome, e ela e a página ficam na URL. A API é `GET /api/boards?q=&page
 Enquanto não há quadro, aparecem os primeiros passos. Depois disso, o que ainda falta para um agente
 rodar (repositório, agente ou skill) vira um aviso no canto da tela.
 
+## Menu e integrações
+
+Repositories, Integrations e a troca de tema ficam no menu **Workspace**, no rodapé. A tela de
+integrações mostra o GitHub, ainda sem conexão de verdade.
+
+## Repositórios na API
+
+`GET /api/repositories` devolve todos, para o campo de escolha dos cards.
+`GET /api/repositories/search?q=&page=` procura no nome e na pasta, 10 por página.
+
+## Tela de repositórios
+
+Sem nenhum repositório, a tela convida a conectar o GitHub (ainda sem conexão de verdade) e deixa
+adicionar uma pasta local. Depois, é uma tabela com busca por nome ou pasta. **Remove** pede
+confirmação e só faz o Osamu esquecer o repositório: a pasta não é tocada.
+
 ## Testes
 
 | Comando | O que roda |

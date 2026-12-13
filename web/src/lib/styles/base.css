@@ -54,7 +54,8 @@ h2 {
 
 /* Moldura com os cantos em degrau, como caixa de jogo. */
 .frame,
-button {
+button,
+a.button {
 	box-shadow:
 		0 calc(-1 * var(--px)) var(--frame),
 		0 var(--px) var(--frame),
@@ -95,7 +96,8 @@ input[type='checkbox'] {
 	color: var(--color-text-muted);
 }
 
-button {
+button,
+a.button {
 	--frame: var(--color-raised);
 	display: inline-flex;
 	align-items: center;
@@ -107,6 +109,7 @@ button {
 	background: var(--color-raised);
 	font-family: var(--font-display);
 	font-weight: 700;
+	text-decoration: none;
 	cursor: pointer;
 }
 
@@ -123,7 +126,8 @@ button:disabled {
 	cursor: not-allowed;
 }
 
-button.primary {
+button.primary,
+a.button.primary {
 	--frame: var(--color-accent);
 	background: var(--color-accent);
 	color: var(--color-on-accent);
