@@ -5,7 +5,10 @@
 package db
 
 import (
+	"encoding/json"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Board struct {
@@ -15,11 +18,14 @@ type Board struct {
 }
 
 type BoardColumn struct {
-	ID        int64     `json:"id"`
-	BoardID   int64     `json:"board_id"`
-	Name      string    `json:"name"`
-	Position  int32     `json:"position"`
-	CreatedAt time.Time `json:"created_at"`
+	ID           int64     `json:"id"`
+	BoardID      int64     `json:"board_id"`
+	Name         string    `json:"name"`
+	Position     int32     `json:"position"`
+	CreatedAt    time.Time `json:"created_at"`
+	Instructions string    `json:"instructions"`
+	Model        string    `json:"model"`
+	Tools        []string  `json:"tools"`
 }
 
 type Card struct {
@@ -39,4 +45,26 @@ type Repository struct {
 	Name      string    `json:"name"`
 	Path      string    `json:"path"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type Run struct {
+	ID         int64       `json:"id"`
+	CardID     int64       `json:"card_id"`
+	ColumnID   pgtype.Int8 `json:"column_id"`
+	Status     string      `json:"status"`
+	Error      string      `json:"error"`
+	Result     string      `json:"result"`
+	CommitHash string      `json:"commit_hash"`
+	Turns      int32       `json:"turns"`
+	Tokens     int32       `json:"tokens"`
+	CreatedAt  time.Time   `json:"created_at"`
+	StartedAt  *time.Time  `json:"started_at"`
+	FinishedAt *time.Time  `json:"finished_at"`
+}
+
+type RunEvent struct {
+	ID        int64           `json:"id"`
+	RunID     int64           `json:"run_id"`
+	Data      json.RawMessage `json:"data"`
+	CreatedAt time.Time       `json:"created_at"`
 }

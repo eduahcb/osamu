@@ -13,13 +13,19 @@ func (s *Service) CreateCard(ctx context.Context, columnID, repositoryID int64, 
 		return db.Card{}, err
 	}
 	var out db.Card
+	queued := false
 	err = s.withColumn(ctx, columnID, func(q *db.Queries, col db.BoardColumn) error {
 		out, err = q.CreateCard(ctx, db.CreateCardParams{
 			BoardID: col.BoardID, ColumnID: col.ID, RepositoryID: repositoryID,
 			Title: title, Description: description,
 		})
-		return unknownRepository(err)
+		if err != nil {
+			return unknownRepository(err)
+		}
+		queued, err = enqueue(ctx, q, out.ID, col)
+		return err
 	})
+	s.wakeIf(queued && err == nil)
 	return out, err
 }
 
@@ -33,6 +39,9 @@ type CardChanges struct {
 func (s *Service) UpdateCard(ctx context.Context, id int64, changes CardChanges) (db.Card, error) {
 	var out db.Card
 	err := s.withCard(ctx, id, func(q *db.Queries, card db.Card) error {
+		if err := ensureIdle(ctx, q, id); err != nil {
+			return err
+		}
 		if changes.Title != nil {
 			t, err := required("title", *changes.Title)
 			if err != nil {
@@ -64,10 +73,10 @@ func unknownRepository(err error) error {
 }
 
 // MoveCard leva o card para a coluna e a posição pedidas (0 é o topo).
-//
-// Na fatia 2, é aqui que entrar numa coluna com agente vai disparar uma execução.
+// Entrar numa coluna com agente coloca uma execução na fila.
 func (s *Service) MoveCard(ctx context.Context, id, columnID int64, position int) (db.Card, error) {
 	var out db.Card
+	queued := false
 	err := s.withCard(ctx, id, func(q *db.Queries, card db.Card) error {
 		col, err := q.GetColumn(ctx, columnID)
 		if err != nil {
@@ -75,6 +84,13 @@ func (s *Service) MoveCard(ctx context.Context, id, columnID int64, position int
 		}
 		if col.BoardID != card.BoardID {
 			return fmt.Errorf("%w: the column belongs to another board", ErrInvalid)
+		}
+
+		entering := columnID != card.ColumnID
+		if entering {
+			if err := ensureIdle(ctx, q, id); err != nil {
+				return err
+			}
 		}
 
 		ids, err := q.ListCardIDs(ctx, columnID)
@@ -89,14 +105,23 @@ func (s *Service) MoveCard(ctx context.Context, id, columnID int64, position int
 				return err
 			}
 		}
+		if entering {
+			if queued, err = enqueue(ctx, q, id, col); err != nil {
+				return err
+			}
+		}
 		out, err = q.GetCard(ctx, id)
 		return err
 	})
+	s.wakeIf(queued && err == nil)
 	return out, err
 }
 
 func (s *Service) DeleteCard(ctx context.Context, id int64) error {
 	return s.withCard(ctx, id, func(q *db.Queries, _ db.Card) error {
+		if err := ensureIdle(ctx, q, id); err != nil {
+			return err
+		}
 		_, err := q.DeleteCard(ctx, id)
 		return err
 	})

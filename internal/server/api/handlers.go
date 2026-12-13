@@ -160,3 +160,45 @@ func (h *handler) deleteCard(w http.ResponseWriter, r *http.Request) {
 	}
 	reply(w, http.StatusNoContent, nil, err)
 }
+
+func (h *handler) setColumnAgent(w http.ResponseWriter, r *http.Request) {
+	var in board.Agent
+	id, ok := idAndBody(w, r, &in)
+	if !ok {
+		return
+	}
+	out, err := h.board.SetColumnAgent(r.Context(), id, in)
+	reply(w, http.StatusOK, out, err)
+}
+
+func (h *handler) listRuns(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		reply(w, 0, nil, err)
+		return
+	}
+	out, err := h.board.CardRuns(r.Context(), id)
+	reply(w, http.StatusOK, out, err)
+}
+
+func (h *handler) listRunEvents(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		reply(w, 0, nil, err)
+		return
+	}
+	out, err := h.board.RunEvents(r.Context(), id)
+	reply(w, http.StatusOK, out, err)
+}
+
+func (h *handler) cancelRun(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err == nil {
+		// Exige o mesmo Content-Type das outras escritas.
+		err = decode(w, r, &struct{}{})
+	}
+	if err == nil {
+		err = h.runs.Cancel(r.Context(), id)
+	}
+	reply(w, http.StatusNoContent, nil, err)
+}

@@ -14,11 +14,21 @@
 		onadd: (title: string, repositoryId: number) => Promise<void>;
 		onrename: (name: string) => void;
 		ondelete: () => void;
+		onagent: () => void;
 		onopen: (card: Card) => void;
 	}
 
-	let { column, repositories, onreorder, onmove, onadd, onrename, ondelete, onopen }: Props =
-		$props();
+	let {
+		column,
+		repositories,
+		onreorder,
+		onmove,
+		onadd,
+		onrename,
+		ondelete,
+		onagent,
+		onopen
+	}: Props = $props();
 
 	const flipDurationMs = 150;
 	let title = $state('');
@@ -56,6 +66,10 @@
 		/>
 		<button class="danger" onclick={ondelete} aria-label="Delete column {column.name}">×</button>
 	</div>
+
+	<button class="agent" onclick={onagent}>
+		{column.instructions ? '● Agent' : 'Add agent'}
+	</button>
 
 	<ul
 		use:dndzone={{ items: column.cards, flipDurationMs, type: 'card' }}
@@ -124,6 +138,11 @@
 		border-color: transparent;
 		background: transparent;
 		font-weight: 600;
+	}
+
+	.agent {
+		align-self: flex-start;
+		font-size: var(--font-size-1);
 	}
 
 	ul {

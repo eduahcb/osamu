@@ -64,7 +64,7 @@ func (r Runtime) Run(ctx context.Context, task executor.Task, emit func(executor
 
 	for turn := 1; turn <= maxTurns; turn++ {
 		// 1. envia o histórico ao modelo
-		res, err := r.Client.chat(ctx, task.Model, messages, specs)
+		res, err := r.chat(ctx, task.Model, messages, specs, emit)
 		if err != nil {
 			return err
 		}

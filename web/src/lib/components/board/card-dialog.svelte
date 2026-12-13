@@ -35,7 +35,7 @@
 	}
 </script>
 
-<dialog {@attach open} {onclose} aria-label="Edit card">
+<dialog class="modal" {@attach open} {onclose} aria-label="Edit card">
 	<form onsubmit={save}>
 		<label>Title <input bind:value={title} /></label>
 		<label>
@@ -47,32 +47,10 @@
 			</select>
 		</label>
 		<label>Description <textarea bind:value={description} rows="8"></textarea></label>
-		<div>
+		<div class="actions">
 			<button type="button" class="danger" onclick={remove}>Delete</button>
 			<button type="button" onclick={onclose}>Cancel</button>
 			<button class="primary">Save</button>
 		</div>
 	</form>
 </dialog>
-
-<style>
-	dialog {
-		width: min(32rem, 90vw);
-		padding: var(--space-4);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-2);
-		background: var(--color-surface);
-		color: var(--color-text);
-	}
-
-	form {
-		display: grid;
-		gap: var(--space-3);
-	}
-
-	div {
-		display: flex;
-		justify-content: flex-end;
-		gap: var(--space-2);
-	}
-</style>

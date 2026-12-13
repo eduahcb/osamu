@@ -15,6 +15,8 @@ import (
 	"osamu/internal/envfile"
 	"osamu/internal/server/api"
 	"osamu/internal/server/board"
+	"osamu/internal/server/hub"
+	"osamu/internal/server/orchestrator"
 	"osamu/internal/server/store"
 )
 
@@ -53,7 +55,15 @@ func run() error {
 	}
 	defer st.Close()
 
-	handler, err := api.WithCORS(api.New(board.NewService(st)), origins)
+	runs := orchestrator.New(st)
+	if err := runs.Recover(ctx); err != nil {
+		return err
+	}
+	boards := board.NewService(st)
+	boards.OnQueued = runs.Wake
+	runner := hub.Handler(ctx, runs, os.Getenv("OSAMU_RUNNER_TOKEN"))
+
+	handler, err := api.WithCORS(api.New(boards, runs, runner), origins)
 	if err != nil {
 		return err
 	}

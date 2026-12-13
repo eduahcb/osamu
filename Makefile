@@ -26,3 +26,8 @@ web:
 	pnpm dev
 
 .PHONY: web
+
+runner:
+	go run ./cmd/runner --connect
+
+.PHONY: runner

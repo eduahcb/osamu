@@ -23,6 +23,8 @@ var (
 
 type Service struct {
 	store *store.Store
+	// OnQueued avisa que há trabalho novo na fila. Pode ficar nil.
+	OnQueued func()
 }
 
 func NewService(s *store.Store) *Service { return &Service{store: s} }

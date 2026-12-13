@@ -36,6 +36,7 @@ const (
 	KindToolResult Kind = "tool_result" // o harness devolveu o resultado
 	KindDenied     Kind = "denied"      // o harness negou uma ferramenta
 	KindFinished   Kind = "finished"
+	KindWaiting    Kind = "waiting" // o harness está esperando para tentar de novo
 )
 
 // Event é o nosso formato de evento. Cada Kind preenche só os campos que usa.

@@ -52,7 +52,7 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> na_fila
+    [*] --> na_fila: card entra na coluna com agente
     na_fila --> rodando
     rodando --> verificando
     verificando --> rodando: falhou, ainda há tentativas
@@ -62,6 +62,9 @@ stateDiagram-v2
     aguardando_revisao --> na_fila: devolvido com comentário
     aguardando_revisao --> [*]: você avança o card
 ```
+
+Nomes no código: `queued`, `running`, `succeeded` (aguardando revisão), `failed` e `canceled`.
+A verificação chega na fatia 5. A fila é a própria tabela `runs`, consumida com `FOR UPDATE SKIP LOCKED`.
 
 ## Modelo de dados
 

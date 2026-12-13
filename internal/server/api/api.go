@@ -11,16 +11,24 @@ import (
 	"strconv"
 
 	"osamu/internal/server/board"
+	"osamu/internal/server/orchestrator"
 )
 
 type handler struct {
 	board *board.Service
+	runs  *orchestrator.Orchestrator
 }
 
 // New monta as rotas. Os padrões "MÉTODO /caminho/{id}" são do próprio net/http.
-func New(b *board.Service) http.Handler {
-	h := &handler{board: b}
+func New(b *board.Service, o *orchestrator.Orchestrator, runner http.Handler) http.Handler {
+	h := &handler{board: b, runs: o}
 	mux := http.NewServeMux()
+
+	mux.Handle("GET /api/runner/ws", runner)
+	mux.HandleFunc("PUT /api/columns/{id}/agent", h.setColumnAgent)
+	mux.HandleFunc("GET /api/cards/{id}/runs", h.listRuns)
+	mux.HandleFunc("GET /api/runs/{id}/events", h.listRunEvents)
+	mux.HandleFunc("POST /api/runs/{id}/cancel", h.cancelRun)
 
 	mux.HandleFunc("GET /api/boards", h.listBoards)
 	mux.HandleFunc("POST /api/boards", h.createBoard)

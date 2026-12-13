@@ -13,9 +13,12 @@ import (
 	"time"
 
 	"osamu/internal/envfile"
+	"osamu/internal/protocol"
+	"osamu/internal/runner/client"
 	"osamu/internal/runner/executor"
 	"osamu/internal/runner/executor/agentruntime"
 	"osamu/internal/runner/executor/claudecode"
+	"osamu/internal/runner/worker"
 )
 
 func main() {
@@ -37,7 +40,8 @@ func run() error {
 	prompt := flag.String("prompt", "", "what to ask the agent (required)")
 	model := flag.String("model", "", "model (default: OSAMU_MODEL for runtime, sonnet for claude)")
 	tools := flag.String("tools", "read,edit", "permissions: read, edit, terminal")
-	timeout := flag.Duration("timeout", 5*time.Minute, "maximum run time")
+	timeout := flag.Duration("timeout", 10*time.Minute, "maximum run time")
+	connect := flag.Bool("connect", false, "connect to the server and wait for jobs")
 	flag.Parse()
 
 	client := agentruntime.Client{BaseURL: os.Getenv("OSAMU_BASE_URL"), APIKey: os.Getenv("OSAMU_API_KEY")}
@@ -66,6 +70,10 @@ func run() error {
 		}
 	default:
 		return fmt.Errorf("unknown executor: %q", *engine)
+	}
+
+	if *connect {
+		return serve(ex, *model, *timeout)
 	}
 
 	if *repo == "" || *prompt == "" {
@@ -98,10 +106,53 @@ func run() error {
 	return ex.Run(ctx, task, func(e executor.Event) { printEvent(dir, e) })
 }
 
+// serve liga o runner ao server e executa os trabalhos que chegarem.
+func serve(ex executor.Executor, model string, timeout time.Duration) error {
+	home := os.Getenv("OSAMU_HOME")
+	if home == "" {
+		user, err := os.UserHomeDir()
+		if err != nil {
+			return err
+		}
+		home = filepath.Join(user, ".osamu")
+	}
+	url := os.Getenv("OSAMU_SERVER_URL")
+	if url == "" {
+		url = "ws://127.0.0.1:8080/api/runner/ws"
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
+	w := worker.Worker{Executor: ex, Home: home, DefaultModel: model, Timeout: timeout}
+	return client.Client{
+		URL:   url,
+		Token: os.Getenv("OSAMU_RUNNER_TOKEN"),
+		Handle: func(ctx context.Context, job protocol.Job, emit func(protocol.Event)) protocol.Done {
+			fmt.Printf("\n== run %d: card %d in %s\n", job.RunID, job.CardID, job.RepoPath)
+			done := w.Run(ctx, job, func(e protocol.Event) {
+				printEvent("", executor.Event{Kind: executor.Kind(e.Kind), Text: e.Text, Tool: e.Tool, Input: e.Input, IsError: e.IsError})
+				emit(e)
+			})
+			switch {
+			case done.Error != "":
+				fmt.Println("== failed:", done.Error)
+			case done.Commit != "":
+				fmt.Printf("== committed %s on branch osamu/card-%d\n", done.Commit, job.CardID)
+			default:
+				fmt.Println("== finished with no file changes")
+			}
+			return done
+		},
+	}.Run(ctx)
+}
+
 func printEvent(dir string, e executor.Event) {
 	switch e.Kind {
 	case executor.KindStarted:
-		fmt.Printf("[start]       model: %s | tools: %s\n", e.Model, strings.Join(e.Tools, ", "))
+		if e.Model != "" {
+			fmt.Printf("[start]       model: %s | tools: %s\n", e.Model, strings.Join(e.Tools, ", "))
+		}
 	case executor.KindMessage:
 		fmt.Printf("[agent]       %s\n", e.Text)
 	case executor.KindToolCall:
@@ -112,9 +163,14 @@ func printEvent(dir string, e executor.Event) {
 			label = "[failed]     "
 		}
 		fmt.Printf("%s %s\n", label, summarize(e.Text))
+	case executor.KindWaiting:
+		fmt.Printf("[waiting]     %s\n", e.Text)
 	case executor.KindDenied:
 		fmt.Printf("[denied]      %s: %s\n", e.Tool, e.Text)
 	case executor.KindFinished:
+		if e.Turns == 0 {
+			return
+		}
 		fmt.Printf("[done]        %d turns · %s", e.Turns, e.Duration.Round(100*time.Millisecond))
 		if e.Tokens > 0 {
 			fmt.Printf(" · %d tokens", e.Tokens)

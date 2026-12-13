@@ -95,3 +95,23 @@ select {
 	color: var(--color-text);
 	font: inherit;
 }
+
+.modal {
+	width: min(32rem, 90vw);
+	padding: var(--space-4);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-2);
+	background: var(--color-surface);
+	color: var(--color-text);
+}
+
+.modal form {
+	display: grid;
+	gap: var(--space-3);
+}
+
+.actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--space-2);
+}

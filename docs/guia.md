@@ -12,7 +12,8 @@ O agente faz o trabalho da etapa, e você revisa antes de o card avançar.
 É também um projeto de estudo de **harness engineering** e **agent orchestration**.
 
 > **Estado atual:** existem o runner no terminal (com o Agent Runtime próprio e o executor do Claude Code)
-> e o kanban, com API e tela. Ainda falta ligar os dois. Este guia descreve o desenho completo e marca o que já existe.
+> o kanban (API e tela) e a ligação entre os dois: mover um card dispara o agente. Ainda faltam o
+> estado e o log ao vivo na tela, a biblioteca de agentes, os artefatos e o PR. Este guia descreve o desenho completo e marca o que já existe.
 
 ## Conceitos
 
@@ -225,6 +226,41 @@ O projeto configura o MCP oficial do Svelte em `.mcp.json`, para assistentes de 
 As mensagens seguem o padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/),
 como `feat: ...` e `fix: ...`, e o commitlint recusa as demais. O release-please usa essas mensagens
 para calcular a versão e abrir um pull request de release no GitHub.
+
+## Rodar um agente a partir do quadro
+
+Com o server (`make dev`) e a tela (`pnpm dev`) no ar, ligue o runner em um terceiro terminal:
+
+```bash
+make runner     # usa o .env: chave e modelo
+```
+
+1. Em uma coluna, clique em **Add agent** e escreva as instruções da etapa.
+2. Arraste um card para essa coluna (ou crie um card nela).
+3. Acompanhe no terminal do runner.
+
+O agente trabalha em um **git worktree** do repositório do card, em `~/.osamu/worktrees`, na branch
+`osamu/card-<número>`. O seu diretório não muda. Para ver o resultado:
+
+```bash
+git -C /caminho/do/repo diff HEAD osamu/card-1
+```
+
+Regras atuais:
+
+- o repositório precisa ter ao menos um commit;
+- há um runner por vez, e um card por vez;
+- se o provedor recusar por limite de uso (429), o runtime espera o tempo indicado e tenta de novo,
+  até 5 vezes. Se a espera passar de 2 minutos, a execução falha;
+- enquanto o agente trabalha, o card fica travado;
+- só há commit quando a execução termina bem, e os hooks do git ficam desligados nele;
+- avançar o card continua sendo manual.
+
+Histórico e cancelamento, por enquanto, só pela API: `GET /api/cards/{id}/runs`,
+`GET /api/runs/{id}/events` e `POST /api/runs/{id}/cancel` (corpo `{}`).
+
+Ordem de leitura do código: `internal/protocol`, `server/orchestrator`, `server/hub`, `runner/client`,
+`runner/worker`, `runner/worktree`.
 
 ## Onde ler mais
 

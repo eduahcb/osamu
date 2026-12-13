@@ -1,59 +1,23 @@
 package api_test
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
-	"os"
 	"strings"
 	"testing"
-	"time"
-
-	"github.com/jackc/pgx/v5"
 
 	"osamu/internal/server/api"
 	"osamu/internal/server/board"
-	"osamu/internal/server/store"
+	"osamu/internal/server/orchestrator"
+	"osamu/internal/server/store/storetest"
 )
 
-// newServer cria um banco descartável, então o teste não mexe nos seus dados.
 func newServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	base := os.Getenv("OSAMU_TEST_DATABASE_URL")
-	if base == "" {
-		base = "postgres://osamu:osamu@127.0.0.1:5432/osamu?sslmode=disable"
-	}
-	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, base)
-	if err != nil {
-		t.Skipf("PostgreSQL indisponível (rode make db): %v", err)
-	}
-	name := fmt.Sprintf("osamu_test_%d", time.Now().UnixNano())
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if _, err := admin.Exec(ctx, "DROP DATABASE "+name+" WITH (FORCE)"); err != nil {
-			t.Error(err)
-		}
-		admin.Close(ctx)
-	})
-
-	u, err := url.Parse(base)
-	if err != nil {
-		t.Fatal(err)
-	}
-	u.Path = "/" + name
-	st, err := store.Open(ctx, u.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(st.Close)
-
-	srv := httptest.NewServer(api.New(board.NewService(st)))
+	st := storetest.Open(t)
+	srv := httptest.NewServer(api.New(board.NewService(st), orchestrator.New(st), http.NotFoundHandler()))
 	t.Cleanup(srv.Close)
 	return srv
 }

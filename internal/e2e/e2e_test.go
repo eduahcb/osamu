@@ -1,0 +1,189 @@
+// Package e2e testa server e runner juntos, com um modelo falso.
+package e2e
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"osamu/internal/runner/client"
+	"osamu/internal/runner/executor/agentruntime"
+	"osamu/internal/runner/worker"
+	"osamu/internal/server/api"
+	"osamu/internal/server/board"
+	"osamu/internal/server/hub"
+	"osamu/internal/server/orchestrator"
+	"osamu/internal/server/store/storetest"
+)
+
+type system struct {
+	t       *testing.T
+	url     string
+	repo    string
+	release chan struct{} // o modelo falso espera aqui quando o card é "lento"
+}
+
+// fakeModel pede para escrever um arquivo e depois encerra.
+func fakeModel(t *testing.T, release chan struct{}) *httptest.Server {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(body), "lento") {
+			select {
+			case <-release:
+			case <-r.Context().Done():
+				return
+			}
+		}
+		msg := `{"role":"assistant","content":"Feito."}`
+		if !strings.Contains(string(body), `"tool_call_id"`) {
+			msg = `{"role":"assistant","tool_calls":[{"id":"1","type":"function","function":{"name":"write_file","arguments":"{\"path\":\"spec.md\",\"content\":\"plano\"}"}}]}`
+		}
+		fmt.Fprintf(w, `{"choices":[{"message":%s}],"usage":{"total_tokens":5}}`, msg)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func start(t *testing.T) *system {
+	st := storetest.Open(t)
+	ctx, cancel := context.WithCancel(context.Background())
+
+	runs := orchestrator.New(st)
+	boards := board.NewService(st)
+	boards.OnQueued = runs.Wake
+	srv := httptest.NewServer(api.New(boards, runs, hub.Handler(ctx, runs, "segredo")))
+
+	release := make(chan struct{})
+	model := fakeModel(t, release)
+	w := worker.Worker{
+		Executor:     agentruntime.Runtime{Client: agentruntime.Client{BaseURL: model.URL}},
+		Home:         t.TempDir(),
+		DefaultModel: "falso",
+		Timeout:      time.Minute,
+	}
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		_ = client.Client{
+			URL:    "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/runner/ws",
+			Token:  "segredo",
+			Handle: w.Run,
+		}.Run(ctx)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-stopped
+		srv.Close()
+	})
+
+	repo := t.TempDir()
+	for _, args := range [][]string{
+		{"init", "-q"}, {"config", "user.email", "teste@example.com"}, {"config", "user.name", "teste"},
+		{"commit", "-q", "--allow-empty", "-m", "inicial"},
+	} {
+		if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	return &system{t: t, url: srv.URL, repo: repo, release: release}
+}
+
+func (s *system) call(method, path, body string, status int, out any) {
+	s.t.Helper()
+	req, _ := http.NewRequest(method, s.url+path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	data, _ := io.ReadAll(res.Body)
+	if res.StatusCode != status {
+		s.t.Fatalf("%s %s = %d %s, quero %d", method, path, res.StatusCode, data, status)
+	}
+	if out != nil {
+		if err := json.Unmarshal(data, out); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+}
+
+type run struct {
+	ID         int64  `json:"id"`
+	Status     string `json:"status"`
+	Error      string `json:"error"`
+	CommitHash string `json:"commit_hash"`
+}
+
+// waitRun espera a última execução do card chegar ao estado desejado.
+func (s *system) waitRun(card int64, status string) run {
+	s.t.Helper()
+	var runs []run
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		s.call("GET", fmt.Sprintf("/api/cards/%d/runs", card), "", 200, &runs)
+		if len(runs) > 0 && runs[0].Status == status {
+			return runs[0]
+		}
+	}
+	s.t.Fatalf("card %d não chegou a %q: %+v", card, status, runs)
+	return run{}
+}
+
+func TestCardTriggersAgent(t *testing.T) {
+	s := start(t)
+	var repo, b, backlog, plan, card, slow struct {
+		ID int64 `json:"id"`
+	}
+	s.call("POST", "/api/repositories", fmt.Sprintf(`{"name":"r","path":%q}`, s.repo), 201, &repo)
+	s.call("POST", "/api/boards", `{"name":"b"}`, 201, &b)
+	cols := fmt.Sprintf("/api/boards/%d/columns", b.ID)
+	s.call("POST", cols, `{"name":"Backlog"}`, 201, &backlog)
+	s.call("POST", cols, `{"name":"Plan"}`, 201, &plan)
+	s.call("PUT", fmt.Sprintf("/api/columns/%d/agent", plan.ID), `{"instructions":"Planeje.","model":"","tools":["terminal"]}`, 400, nil)
+	s.call("PUT", fmt.Sprintf("/api/columns/%d/agent", plan.ID), `{"instructions":"Planeje.","model":"","tools":["read","edit"]}`, 200, nil)
+
+	cards := fmt.Sprintf("/api/columns/%d/cards", backlog.ID)
+	s.call("POST", cards, fmt.Sprintf(`{"title":"login","repository_id":%d}`, repo.ID), 201, &card)
+	move := func(card, column int64, status int) {
+		t.Helper()
+		s.call("POST", fmt.Sprintf("/api/cards/%d/move", card), fmt.Sprintf(`{"column_id":%d,"position":0}`, column), status, nil)
+	}
+
+	// Caminho feliz: mover para a coluna com agente gera um commit na branch do card.
+	move(card.ID, plan.ID, 200)
+	done := s.waitRun(card.ID, "succeeded")
+	if done.CommitHash == "" {
+		t.Error("sem commit")
+	}
+	out, err := exec.Command("git", "-C", s.repo, "show", fmt.Sprintf("osamu/card-%d:spec.md", card.ID)).Output()
+	if err != nil || string(out) != "plano" {
+		t.Errorf("spec.md na branch = %q, %v", out, err)
+	}
+	if _, err := os.Stat(filepath.Join(s.repo, "spec.md")); err == nil {
+		t.Error("o diretório original foi alterado")
+	}
+	var events []json.RawMessage
+	s.call("GET", fmt.Sprintf("/api/runs/%d/events", done.ID), "", 200, &events)
+	if len(events) == 0 || !strings.Contains(string(events[0]), `"data":{"kind":"started"`) {
+		t.Errorf("eventos = %s", events)
+	}
+
+	// Enquanto roda, o card fica travado; cancelar o libera.
+	s.call("POST", cards, fmt.Sprintf(`{"title":"lento","repository_id":%d}`, repo.ID), 201, &slow)
+	move(slow.ID, plan.ID, 200)
+	running := s.waitRun(slow.ID, "running")
+	move(slow.ID, backlog.ID, 409)
+	s.call("DELETE", fmt.Sprintf("/api/cards/%d", slow.ID), "", 409, nil)
+	s.call("POST", fmt.Sprintf("/api/runs/%d/cancel", running.ID), `{}`, 204, nil)
+	s.waitRun(slow.ID, "canceled")
+	move(slow.ID, backlog.ID, 200)
+}

@@ -62,6 +62,9 @@ func (c Client) do(ctx context.Context, method, path string, body any, out any) 
 	if err != nil {
 		return fmt.Errorf("read response: %w", err)
 	}
+	if res.StatusCode == http.StatusTooManyRequests || res.StatusCode == http.StatusServiceUnavailable {
+		return &retryableError{status: res.Status, body: strings.TrimSpace(string(data)), wait: retryDelay(res.Header, data)}
+	}
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("provider returned %s: %s", res.Status, strings.TrimSpace(string(data)))
 	}

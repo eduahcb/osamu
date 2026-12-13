@@ -1,0 +1,47 @@
+// Package protocol define as mensagens trocadas entre server e runner.
+// É o único pacote que os dois lados importam.
+package protocol
+
+const (
+	TypeJob    = "job"    // server → runner: execute este trabalho
+	TypeCancel = "cancel" // server → runner: pare a execução RunID
+	TypeEvent  = "event"  // runner → server: algo aconteceu
+	TypeDone   = "done"   // runner → server: terminou, bem ou mal
+)
+
+type Message struct {
+	Type  string `json:"type"`
+	RunID int64  `json:"run_id"`
+	Job   *Job   `json:"job,omitempty"`
+	Event *Event `json:"event,omitempty"`
+	Done  *Done  `json:"done,omitempty"`
+}
+
+// Job leva tudo o que o runner precisa: ele não consulta o banco.
+type Job struct {
+	RunID        int64    `json:"run_id"`
+	CardID       int64    `json:"card_id"`
+	RepoPath     string   `json:"repo_path"`
+	Title        string   `json:"title"`
+	Description  string   `json:"description"`
+	Instructions string   `json:"instructions"`
+	Model        string   `json:"model"`
+	Tools        []string `json:"tools"`
+}
+
+type Event struct {
+	Kind    string         `json:"kind"`
+	Text    string         `json:"text,omitempty"`
+	Tool    string         `json:"tool,omitempty"`
+	Input   map[string]any `json:"input,omitempty"`
+	IsError bool           `json:"is_error,omitempty"`
+}
+
+// Done com Error vazio significa sucesso.
+type Done struct {
+	Error  string `json:"error,omitempty"`
+	Result string `json:"result,omitempty"`
+	Commit string `json:"commit,omitempty"` // vazio se nada mudou
+	Turns  int    `json:"turns"`
+	Tokens int    `json:"tokens"`
+}

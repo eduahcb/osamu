@@ -1,0 +1,46 @@
+-- name: SetColumnAgent :one
+UPDATE board_columns SET instructions = $2, model = $3, tools = $4 WHERE id = $1 RETURNING *;
+
+-- name: CreateRun :one
+INSERT INTO runs (card_id, column_id) VALUES (@card_id, @column_id::bigint) RETURNING *;
+
+-- name: HasActiveRun :one
+SELECT EXISTS (SELECT 1 FROM runs WHERE card_id = $1 AND status IN ('queued', 'running'));
+
+-- name: ClaimRun :one
+-- Pega o próximo da fila. SKIP LOCKED faz dois consumidores nunca pegarem o mesmo.
+UPDATE runs SET status = 'running', started_at = now()
+WHERE id = (
+    SELECT id FROM runs WHERE status = 'queued' ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1
+)
+RETURNING id;
+
+-- name: GetJob :one
+SELECT r.id AS run_id, c.id AS card_id, c.title, c.description,
+       p.path AS repo_path, col.instructions, col.model, col.tools
+FROM runs r
+JOIN cards c ON c.id = r.card_id
+JOIN repositories p ON p.id = c.repository_id
+JOIN board_columns col ON col.id = r.column_id
+WHERE r.id = $1;
+
+-- name: FinishRun :exec
+UPDATE runs
+SET status = $2, error = $3, result = $4, commit_hash = $5, turns = $6, tokens = $7, finished_at = now()
+WHERE id = $1 AND status = 'running';
+
+-- name: CancelQueuedRun :execrows
+UPDATE runs SET status = 'canceled', finished_at = now() WHERE id = $1 AND status = 'queued';
+
+-- name: FailRunningRuns :execrows
+-- Na partida, o que ficou "rodando" foi interrompido junto com o server.
+UPDATE runs SET status = 'failed', error = $1, finished_at = now() WHERE status = 'running';
+
+-- name: ListCardRuns :many
+SELECT * FROM runs WHERE card_id = $1 ORDER BY id DESC;
+
+-- name: CreateRunEvent :exec
+INSERT INTO run_events (run_id, data) VALUES ($1, $2);
+
+-- name: ListRunEvents :many
+SELECT * FROM run_events WHERE run_id = $1 ORDER BY id;
