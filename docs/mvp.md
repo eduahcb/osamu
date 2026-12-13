@@ -16,8 +16,8 @@ Quando aprendizado e produto pronto entrarem em conflito, o aprendizado vence.
 
 ## O que o MVP faz
 
-Você cria um projeto apontando para um repositório git local, monta as colunas do kanban,
-atrela um agente a cada uma e move os cards. O agente roda quando o card entra na coluna,
+Você cadastra repositórios git locais, monta um quadro com as colunas do kanban, atrela um agente
+a cada uma e move os cards. Cada card trabalha em um repositório. O agente roda quando o card entra na coluna,
 o harness verifica o resultado, você revisa e avança o card, e no fim pede o PR.
 
 ## Decisões
@@ -44,11 +44,17 @@ o harness verifica o resultado, você revisa e avança o card, e no fim pede o P
 |---|---|---|
 | 0 ✅ | Runner chama o `claude -p` e mostra os eventos | O loop do agente visto por fora |
 | 1 ✅ | Agent Runtime mínimo, no terminal | O loop do agente por dentro |
-| 2 ✅ | Kanban: projetos, colunas, cards (API e tela) | Go: HTTP, PostgreSQL, estrutura |
+| 2 ✅ | Kanban: quadros, repositórios, colunas, cards (API e tela) | Go: HTTP, PostgreSQL, estrutura |
 | 3 | Server e runner conectados; card dispara o agente; log ao vivo | Orquestração: fila, estados, falhas |
 | 4 | Skills, references e agentes versionados | Engenharia de contexto |
 | 5 | Artefatos entre etapas e comandos de verificação | Handoff e ciclos de correção |
 | 6 | Push e PR no GitHub | Fluxo completo |
+
+## Iniciativas (depois da fatia 5)
+
+Uma iniciativa pode envolver vários repositórios (ex.: back e front), com `spec.md`, `plan.md` e o contrato
+da API compartilhados. Ao **promover** o plano, um agente cria os cards, cada um com o seu repositório.
+Dependência entre cards e leitura de outro repositório ficam para depois.
 
 ## Próximas waves
 

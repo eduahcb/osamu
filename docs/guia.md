@@ -57,6 +57,15 @@ quando falha. No Osamu, o kanban é a parte visível da orquestração.
 | Reference | Material de consulta | padrão de API, regras do projeto |
 | Agente (no Osamu) | Instruções, modelo, ferramentas, skills e references | "Revisor de QA" |
 
+### Quadro, repositório, card e iniciativa
+
+| Termo | O que é |
+|---|---|
+| Quadro (board) | As colunas do fluxo. No futuro, pertence a um time |
+| Repositório | Um repositório de código cadastrado |
+| Card | Uma tarefa do quadro, sempre ligada a **um** repositório |
+| Iniciativa (planejada) | Um objetivo que pode envolver vários repositórios, com spec e plano próprios |
+
 ## O Agent Loop
 
 É o coração do runner.
@@ -103,7 +112,7 @@ flowchart LR
 |---|---|---|---|---|
 | Web | A tela (SvelteKit) | Mostra o quadro e o que os agentes estão fazendo | Navegador | Sim, só o kanban |
 | Server | O cérebro (Go) | Guarda os dados, controla o quadro e decide o que roda | Sua máquina ou um servidor | Sim, só o kanban |
-| PostgreSQL | O banco | Projetos, cards, skills, agentes e artefatos | Junto do server | Sim, projetos, colunas e cards |
+| PostgreSQL | O banco | Quadros, repositórios, cards, skills, agentes e artefatos | Junto do server | Sim, quadros, repositórios, colunas e cards |
 | Runner | O braço (Go) | Recebe o trabalho, roda o agente e devolve o que aconteceu | Máquina onde está o código | Sim, no terminal |
 | Executor | A interface de quem roda o loop | Permite trocar de harness sem mudar o resto | Dentro do runner | Sim |
 | Agent Runtime | O nosso harness | Roda o Agent Loop | Dentro do runner | Sim, versão mínima |
@@ -172,12 +181,13 @@ Em outro terminal, monte um quadro (os ids abaixo valem para um banco recém-cri
 api=http://127.0.0.1:8080/api
 json='Content-Type: application/json'
 
-curl -X POST $api/projects -H "$json" -d '{"name":"demo","repo_path":"/tmp/demo"}'
-curl -X POST $api/projects/1/columns -H "$json" -d '{"name":"Especificar"}'
-curl -X POST $api/projects/1/columns -H "$json" -d '{"name":"Planejar"}'
-curl -X POST $api/columns/1/cards -H "$json" -d '{"title":"Adicionar login"}'
+curl -X POST $api/repositories -H "$json" -d '{"name":"backend","path":"/tmp/backend"}'
+curl -X POST $api/boards -H "$json" -d '{"name":"time"}'
+curl -X POST $api/boards/1/columns -H "$json" -d '{"name":"Especificar"}'
+curl -X POST $api/boards/1/columns -H "$json" -d '{"name":"Planejar"}'
+curl -X POST $api/columns/1/cards -H "$json" -d '{"title":"Adicionar login","repository_id":1}'
 curl -X POST $api/cards/1/move -H "$json" -d '{"column_id":2,"position":0}'
-curl $api/projects/1/board
+curl $api/boards/1
 ```
 
 A API não tem login. Ela escuta só na sua máquina e **não deve ser exposta na internet**.

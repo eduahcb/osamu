@@ -1,7 +1,4 @@
-import { listProjects } from '#lib/api/projects.ts';
+import { listBoards } from '#lib/api/boards.ts';
 import type { PageLoad } from './$types';
 
-export const load: PageLoad = async ({ fetch, depends }) => {
-	depends('app:projects');
-	return { projects: await listProjects({ fetch }) };
-};
+export const load: PageLoad = async ({ fetch }) => ({ boards: await listBoards({ fetch }) });

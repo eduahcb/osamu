@@ -1,21 +1,30 @@
--- name: CreateProject :one
-INSERT INTO projects (name, repo_path) VALUES ($1, $2) RETURNING *;
+-- name: CreateBoard :one
+INSERT INTO boards (name) VALUES ($1) RETURNING *;
 
--- name: ListProjects :many
-SELECT * FROM projects ORDER BY id;
+-- name: ListBoards :many
+SELECT * FROM boards ORDER BY id;
 
--- name: GetProject :one
-SELECT * FROM projects WHERE id = $1;
+-- name: GetBoard :one
+SELECT * FROM boards WHERE id = $1;
 
--- name: LockProject :one
--- Trava o projeto até o fim da transação: dois movimentos no mesmo board não se atropelam.
-SELECT id FROM projects WHERE id = $1 FOR UPDATE;
+-- name: LockBoard :one
+-- Trava o quadro até o fim da transação: dois movimentos nele não se atropelam.
+SELECT id FROM boards WHERE id = $1 FOR UPDATE;
+
+-- name: CreateRepository :one
+INSERT INTO repositories (name, path) VALUES ($1, $2) RETURNING *;
+
+-- name: ListRepositories :many
+SELECT * FROM repositories ORDER BY name, id;
+
+-- name: DeleteRepository :execrows
+DELETE FROM repositories WHERE id = $1;
 
 -- name: CreateColumn :one
-INSERT INTO board_columns (project_id, name, position)
+INSERT INTO board_columns (board_id, name, position)
 VALUES (
-    @project_id, @name,
-    (SELECT COALESCE(MAX(position) + 1, 0) FROM board_columns WHERE project_id = @project_id)
+    @board_id, @name,
+    (SELECT COALESCE(MAX(position) + 1, 0) FROM board_columns WHERE board_id = @board_id)
 )
 RETURNING *;
 
@@ -23,7 +32,7 @@ RETURNING *;
 SELECT * FROM board_columns WHERE id = $1;
 
 -- name: ListColumns :many
-SELECT * FROM board_columns WHERE project_id = $1 ORDER BY position, id;
+SELECT * FROM board_columns WHERE board_id = $1 ORDER BY position, id;
 
 -- name: RenameColumn :one
 UPDATE board_columns SET name = $2 WHERE id = $1 RETURNING *;
@@ -38,9 +47,9 @@ DELETE FROM board_columns WHERE id = $1;
 SELECT count(*) FROM cards WHERE column_id = $1;
 
 -- name: CreateCard :one
-INSERT INTO cards (project_id, column_id, title, description, position)
+INSERT INTO cards (board_id, column_id, repository_id, title, description, position)
 VALUES (
-    @project_id, @column_id, @title, @description,
+    @board_id, @column_id, @repository_id, @title, @description,
     (SELECT COALESCE(MAX(position) + 1, 0) FROM cards WHERE column_id = @column_id)
 )
 RETURNING *;
@@ -49,13 +58,14 @@ RETURNING *;
 SELECT * FROM cards WHERE id = $1;
 
 -- name: ListCards :many
-SELECT * FROM cards WHERE project_id = $1 ORDER BY column_id, position, id;
+SELECT * FROM cards WHERE board_id = $1 ORDER BY column_id, position, id;
 
 -- name: ListCardIDs :many
 SELECT id FROM cards WHERE column_id = $1 ORDER BY position, id;
 
 -- name: UpdateCard :one
-UPDATE cards SET title = $2, description = $3, updated_at = now() WHERE id = $1 RETURNING *;
+UPDATE cards SET title = $2, description = $3, repository_id = $4, updated_at = now()
+WHERE id = $1 RETURNING *;
 
 -- name: SetCardColumn :exec
 UPDATE cards SET column_id = $2, updated_at = now() WHERE id = $1;

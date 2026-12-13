@@ -2,23 +2,24 @@ package api
 
 import (
 	"net/http"
+
+	"osamu/internal/server/board"
 )
 
-func (h *handler) listProjects(w http.ResponseWriter, r *http.Request) {
-	out, err := h.board.ListProjects(r.Context())
+func (h *handler) listBoards(w http.ResponseWriter, r *http.Request) {
+	out, err := h.board.ListBoards(r.Context())
 	reply(w, http.StatusOK, out, err)
 }
 
-func (h *handler) createProject(w http.ResponseWriter, r *http.Request) {
+func (h *handler) createBoard(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Name     string `json:"name"`
-		RepoPath string `json:"repo_path"`
+		Name string `json:"name"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		reply(w, 0, nil, err)
 		return
 	}
-	out, err := h.board.CreateProject(r.Context(), in.Name, in.RepoPath)
+	out, err := h.board.CreateBoard(r.Context(), in.Name)
 	reply(w, http.StatusCreated, out, err)
 }
 
@@ -28,8 +29,34 @@ func (h *handler) getBoard(w http.ResponseWriter, r *http.Request) {
 		reply(w, 0, nil, err)
 		return
 	}
-	out, err := h.board.Board(r.Context(), id)
+	out, err := h.board.View(r.Context(), id)
 	reply(w, http.StatusOK, out, err)
+}
+
+func (h *handler) listRepositories(w http.ResponseWriter, r *http.Request) {
+	out, err := h.board.ListRepositories(r.Context())
+	reply(w, http.StatusOK, out, err)
+}
+
+func (h *handler) createRepository(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name string `json:"name"`
+		Path string `json:"path"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		reply(w, 0, nil, err)
+		return
+	}
+	out, err := h.board.CreateRepository(r.Context(), in.Name, in.Path)
+	reply(w, http.StatusCreated, out, err)
+}
+
+func (h *handler) deleteRepository(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err == nil {
+		err = h.board.DeleteRepository(r.Context(), id)
+	}
+	reply(w, http.StatusNoContent, nil, err)
 }
 
 // idAndBody cobre o começo comum das rotas com {id} e corpo JSON.
@@ -90,28 +117,26 @@ func (h *handler) deleteColumn(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) createCard(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Title       string `json:"title"`
-		Description string `json:"description"`
+		Title        string `json:"title"`
+		Description  string `json:"description"`
+		RepositoryID int64  `json:"repository_id"`
 	}
 	id, ok := idAndBody(w, r, &in)
 	if !ok {
 		return
 	}
-	out, err := h.board.CreateCard(r.Context(), id, in.Title, in.Description)
+	out, err := h.board.CreateCard(r.Context(), id, in.RepositoryID, in.Title, in.Description)
 	reply(w, http.StatusCreated, out, err)
 }
 
 func (h *handler) updateCard(w http.ResponseWriter, r *http.Request) {
-	// Ponteiros distinguem "não enviado" de "enviado vazio".
-	var in struct {
-		Title       *string `json:"title"`
-		Description *string `json:"description"`
-	}
+	// Os campos são ponteiros para distinguir "não enviado" de "enviado vazio".
+	var in board.CardChanges
 	id, ok := idAndBody(w, r, &in)
 	if !ok {
 		return
 	}
-	out, err := h.board.UpdateCard(r.Context(), id, in.Title, in.Description)
+	out, err := h.board.UpdateCard(r.Context(), id, in)
 	reply(w, http.StatusOK, out, err)
 }
 

@@ -11,7 +11,7 @@ factory/
 │   ├── protocol/         # mensagens entre server e runner
 │   ├── server/
 │   │   ├── api/          # HTTP e SSE
-│   │   ├── board/        # projetos, colunas, cards
+│   │   ├── board/        # quadros, repositórios, colunas, cards
 │   │   ├── library/      # código de skills, references e agentes
 │   │   ├── orchestrator/ # fila e estados das execuções
 │   │   ├── hub/          # conexões com os runners

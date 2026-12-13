@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { moveCard } from './cards.ts';
 import { deleteColumn } from './columns.ts';
 import { ApiError } from './http.ts';
-import { listProjects } from './projects.ts';
+import { listBoards } from './boards.ts';
 
 const respond = (status: number, body: unknown) =>
 	vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status }));
@@ -30,7 +30,7 @@ describe('api', () => {
 
 	it('uses the given fetch and rejects an unexpected shape', async () => {
 		const fetch = respond(200, [{ id: 'um' }]);
-		await expect(listProjects({ fetch })).rejects.toThrow();
+		await expect(listBoards({ fetch })).rejects.toThrow();
 		expect(fetch).toHaveBeenCalledOnce();
 	});
 });

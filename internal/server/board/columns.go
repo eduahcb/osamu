@@ -8,17 +8,17 @@ import (
 	"osamu/internal/server/store/db"
 )
 
-func (s *Service) CreateColumn(ctx context.Context, projectID int64, name string) (db.BoardColumn, error) {
+func (s *Service) CreateColumn(ctx context.Context, boardID int64, name string) (db.BoardColumn, error) {
 	name, err := required("name", name)
 	if err != nil {
 		return db.BoardColumn{}, err
 	}
 	var out db.BoardColumn
 	err = s.store.InTx(ctx, func(q *db.Queries) error {
-		if _, err := q.LockProject(ctx, projectID); err != nil {
-			return notFound(err, "project")
+		if _, err := q.LockBoard(ctx, boardID); err != nil {
+			return notFound(err, "board")
 		}
-		out, err = q.CreateColumn(ctx, db.CreateColumnParams{ProjectID: projectID, Name: name})
+		out, err = q.CreateColumn(ctx, db.CreateColumnParams{BoardID: boardID, Name: name})
 		return err
 	})
 	return out, err
@@ -39,7 +39,7 @@ func (s *Service) RenameColumn(ctx context.Context, id int64, name string) (db.B
 // MoveColumn coloca a coluna na posição pedida (0 é a primeira).
 func (s *Service) MoveColumn(ctx context.Context, id int64, position int) error {
 	return s.withColumn(ctx, id, func(q *db.Queries, col db.BoardColumn) error {
-		columns, err := q.ListColumns(ctx, col.ProjectID)
+		columns, err := q.ListColumns(ctx, col.BoardID)
 		if err != nil {
 			return err
 		}
@@ -71,15 +71,15 @@ func (s *Service) DeleteColumn(ctx context.Context, id int64) error {
 	})
 }
 
-// withColumn roda fn com o projeto da coluna travado.
+// withColumn roda fn com o quadro da coluna travado.
 func (s *Service) withColumn(ctx context.Context, id int64, fn func(*db.Queries, db.BoardColumn) error) error {
 	return s.store.InTx(ctx, func(q *db.Queries) error {
 		col, err := q.GetColumn(ctx, id)
 		if err != nil {
 			return notFound(err, "column")
 		}
-		if _, err := q.LockProject(ctx, col.ProjectID); err != nil {
-			return notFound(err, "project")
+		if _, err := q.LockBoard(ctx, col.BoardID); err != nil {
+			return notFound(err, "board")
 		}
 		// Relê depois da trava: a coluna pode ter sido apagada enquanto esperávamos.
 		if col, err = q.GetColumn(ctx, id); err != nil {

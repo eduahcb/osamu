@@ -88,22 +88,30 @@ type id struct {
 func TestKanbanFlow(t *testing.T) {
 	srv := newServer(t)
 
-	var project, other, todo, done, foreign, first, second id
-	call(t, srv, "POST", "/api/projects", `{"name":"demo","repo_path":"/tmp/demo"}`, 201, &project)
-	call(t, srv, "POST", "/api/projects", `{"name":"outro","repo_path":"/tmp/outro"}`, 201, &other)
-	cols := fmt.Sprintf("/api/projects/%d/columns", project.ID)
+	var board, other, backend, frontend, todo, done, foreign, first, second id
+	call(t, srv, "POST", "/api/boards", `{"name":"team"}`, 201, &board)
+	call(t, srv, "POST", "/api/boards", `{"name":"other"}`, 201, &other)
+	call(t, srv, "POST", "/api/repositories", `{"name":"backend","path":"/tmp/backend"}`, 201, &backend)
+	call(t, srv, "POST", "/api/repositories", `{"name":"frontend","path":"/tmp/frontend"}`, 201, &frontend)
+	call(t, srv, "POST", "/api/repositories", `{"name":"again","path":"/tmp/backend/"}`, 409, nil)
+
+	cols := fmt.Sprintf("/api/boards/%d/columns", board.ID)
 	call(t, srv, "POST", cols, `{"name":"A fazer"}`, 201, &todo)
 	call(t, srv, "POST", cols, `{"name":"Feito"}`, 201, &done)
-	call(t, srv, "POST", fmt.Sprintf("/api/projects/%d/columns", other.ID), `{"name":"X"}`, 201, &foreign)
+	call(t, srv, "POST", fmt.Sprintf("/api/boards/%d/columns", other.ID), `{"name":"X"}`, 201, &foreign)
 
 	cards := fmt.Sprintf("/api/columns/%d/cards", todo.ID)
-	call(t, srv, "POST", cards, `{"title":"um"}`, 201, &first)
-	call(t, srv, "POST", cards, `{"title":"dois","description":"d"}`, 201, &second)
+	call(t, srv, "POST", cards, `{"title":"sem repo"}`, 400, nil)
+	call(t, srv, "POST", cards, fmt.Sprintf(`{"title":"um","repository_id":%d}`, backend.ID), 201, &first)
+	call(t, srv, "POST", cards, fmt.Sprintf(`{"title":"dois","description":"d","repository_id":%d}`, backend.ID), 201, &second)
 
 	move := fmt.Sprintf("/api/cards/%d/move", second.ID)
 	call(t, srv, "POST", move, fmt.Sprintf(`{"column_id":%d,"position":0}`, done.ID), 200, nil)
 	call(t, srv, "POST", move, fmt.Sprintf(`{"column_id":%d,"position":0}`, foreign.ID), 400, nil)
-	call(t, srv, "PATCH", fmt.Sprintf("/api/cards/%d", second.ID), `{"title":"dois!"}`, 200, nil)
+	card := fmt.Sprintf("/api/cards/%d", second.ID)
+	call(t, srv, "PATCH", card, fmt.Sprintf(`{"title":"dois!","repository_id":%d}`, frontend.ID), 200, nil)
+	call(t, srv, "PATCH", card, `{"repository_id":999}`, 400, nil)
+	call(t, srv, "DELETE", fmt.Sprintf("/api/repositories/%d", frontend.ID), "", 409, nil)
 	call(t, srv, "POST", fmt.Sprintf("/api/columns/%d/move", done.ID), `{"position":0}`, 204, nil)
 	call(t, srv, "DELETE", fmt.Sprintf("/api/columns/%d", done.ID), "", 409, nil)
 
@@ -111,30 +119,32 @@ func TestKanbanFlow(t *testing.T) {
 		Columns []struct {
 			Name  string `json:"name"`
 			Cards []struct {
-				Title       string `json:"title"`
-				Description string `json:"description"`
+				Title        string `json:"title"`
+				RepositoryID int64  `json:"repository_id"`
 			} `json:"cards"`
 		} `json:"columns"`
 	}
-	call(t, srv, "GET", fmt.Sprintf("/api/projects/%d/board", project.ID), "", 200, &got)
+	call(t, srv, "GET", fmt.Sprintf("/api/boards/%d", board.ID), "", 200, &got)
 	summary, _ := json.Marshal(got.Columns)
-	want := `[{"name":"Feito","cards":[{"title":"dois!","description":"d"}]},{"name":"A fazer","cards":[{"title":"um","description":""}]}]`
+	want := fmt.Sprintf(`[{"name":"Feito","cards":[{"title":"dois!","repository_id":%d}]},{"name":"A fazer","cards":[{"title":"um","repository_id":%d}]}]`, frontend.ID, backend.ID)
 	if string(summary) != want {
 		t.Errorf("board = %s\nquero   %s", summary, want)
 	}
 
-	call(t, srv, "DELETE", fmt.Sprintf("/api/cards/%d", second.ID), "", 204, nil)
+	call(t, srv, "DELETE", card, "", 204, nil)
 	call(t, srv, "DELETE", fmt.Sprintf("/api/columns/%d", done.ID), "", 204, nil)
+	call(t, srv, "DELETE", fmt.Sprintf("/api/repositories/%d", frontend.ID), "", 204, nil)
+	call(t, srv, "DELETE", "/api/repositories/999", "", 404, nil)
 }
 
 func TestErrors(t *testing.T) {
 	srv := newServer(t)
-	call(t, srv, "POST", "/api/projects", `{"name":"","repo_path":"/tmp/x"}`, 400, nil)
-	call(t, srv, "POST", "/api/projects", `{"name":"x","repo_path":"relativo"}`, 400, nil)
-	call(t, srv, "GET", "/api/projects/999/board", "", 404, nil)
-	call(t, srv, "GET", "/api/projects/abc/board", "", 400, nil)
+	call(t, srv, "POST", "/api/boards", `{"name":""}`, 400, nil)
+	call(t, srv, "POST", "/api/repositories", `{"name":"x","path":"relativo"}`, 400, nil)
+	call(t, srv, "GET", "/api/boards/999", "", 404, nil)
+	call(t, srv, "GET", "/api/boards/abc", "", 400, nil)
 
-	res, err := srv.Client().Post(srv.URL+"/api/projects", "text/plain", strings.NewReader(`{}`))
+	res, err := srv.Client().Post(srv.URL+"/api/boards", "text/plain", strings.NewReader(`{}`))
 	if err != nil {
 		t.Fatal(err)
 	}

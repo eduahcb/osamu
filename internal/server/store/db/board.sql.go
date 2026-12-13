@@ -20,34 +20,48 @@ func (q *Queries) CountCardsInColumn(ctx context.Context, columnID int64) (int64
 	return count, err
 }
 
+const createBoard = `-- name: CreateBoard :one
+INSERT INTO boards (name) VALUES ($1) RETURNING id, name, created_at
+`
+
+func (q *Queries) CreateBoard(ctx context.Context, name string) (Board, error) {
+	row := q.db.QueryRow(ctx, createBoard, name)
+	var i Board
+	err := row.Scan(&i.ID, &i.Name, &i.CreatedAt)
+	return i, err
+}
+
 const createCard = `-- name: CreateCard :one
-INSERT INTO cards (project_id, column_id, title, description, position)
+INSERT INTO cards (board_id, column_id, repository_id, title, description, position)
 VALUES (
-    $1, $2, $3, $4,
+    $1, $2, $3, $4, $5,
     (SELECT COALESCE(MAX(position) + 1, 0) FROM cards WHERE column_id = $2)
 )
-RETURNING id, project_id, column_id, title, description, position, created_at, updated_at
+RETURNING id, board_id, column_id, repository_id, title, description, position, created_at, updated_at
 `
 
 type CreateCardParams struct {
-	ProjectID   int64  `json:"project_id"`
-	ColumnID    int64  `json:"column_id"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
+	BoardID      int64  `json:"board_id"`
+	ColumnID     int64  `json:"column_id"`
+	RepositoryID int64  `json:"repository_id"`
+	Title        string `json:"title"`
+	Description  string `json:"description"`
 }
 
 func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, error) {
 	row := q.db.QueryRow(ctx, createCard,
-		arg.ProjectID,
+		arg.BoardID,
 		arg.ColumnID,
+		arg.RepositoryID,
 		arg.Title,
 		arg.Description,
 	)
 	var i Card
 	err := row.Scan(
 		&i.ID,
-		&i.ProjectID,
+		&i.BoardID,
 		&i.ColumnID,
+		&i.RepositoryID,
 		&i.Title,
 		&i.Description,
 		&i.Position,
@@ -58,25 +72,25 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 }
 
 const createColumn = `-- name: CreateColumn :one
-INSERT INTO board_columns (project_id, name, position)
+INSERT INTO board_columns (board_id, name, position)
 VALUES (
     $1, $2,
-    (SELECT COALESCE(MAX(position) + 1, 0) FROM board_columns WHERE project_id = $1)
+    (SELECT COALESCE(MAX(position) + 1, 0) FROM board_columns WHERE board_id = $1)
 )
-RETURNING id, project_id, name, position, created_at
+RETURNING id, board_id, name, position, created_at
 `
 
 type CreateColumnParams struct {
-	ProjectID int64  `json:"project_id"`
-	Name      string `json:"name"`
+	BoardID int64  `json:"board_id"`
+	Name    string `json:"name"`
 }
 
 func (q *Queries) CreateColumn(ctx context.Context, arg CreateColumnParams) (BoardColumn, error) {
-	row := q.db.QueryRow(ctx, createColumn, arg.ProjectID, arg.Name)
+	row := q.db.QueryRow(ctx, createColumn, arg.BoardID, arg.Name)
 	var i BoardColumn
 	err := row.Scan(
 		&i.ID,
-		&i.ProjectID,
+		&i.BoardID,
 		&i.Name,
 		&i.Position,
 		&i.CreatedAt,
@@ -84,22 +98,22 @@ func (q *Queries) CreateColumn(ctx context.Context, arg CreateColumnParams) (Boa
 	return i, err
 }
 
-const createProject = `-- name: CreateProject :one
-INSERT INTO projects (name, repo_path) VALUES ($1, $2) RETURNING id, name, repo_path, created_at
+const createRepository = `-- name: CreateRepository :one
+INSERT INTO repositories (name, path) VALUES ($1, $2) RETURNING id, name, path, created_at
 `
 
-type CreateProjectParams struct {
-	Name     string `json:"name"`
-	RepoPath string `json:"repo_path"`
+type CreateRepositoryParams struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
 }
 
-func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (Project, error) {
-	row := q.db.QueryRow(ctx, createProject, arg.Name, arg.RepoPath)
-	var i Project
+func (q *Queries) CreateRepository(ctx context.Context, arg CreateRepositoryParams) (Repository, error) {
+	row := q.db.QueryRow(ctx, createRepository, arg.Name, arg.Path)
+	var i Repository
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.RepoPath,
+		&i.Path,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -129,8 +143,31 @@ func (q *Queries) DeleteColumn(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteRepository = `-- name: DeleteRepository :execrows
+DELETE FROM repositories WHERE id = $1
+`
+
+func (q *Queries) DeleteRepository(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteRepository, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const getBoard = `-- name: GetBoard :one
+SELECT id, name, created_at FROM boards WHERE id = $1
+`
+
+func (q *Queries) GetBoard(ctx context.Context, id int64) (Board, error) {
+	row := q.db.QueryRow(ctx, getBoard, id)
+	var i Board
+	err := row.Scan(&i.ID, &i.Name, &i.CreatedAt)
+	return i, err
+}
+
 const getCard = `-- name: GetCard :one
-SELECT id, project_id, column_id, title, description, position, created_at, updated_at FROM cards WHERE id = $1
+SELECT id, board_id, column_id, repository_id, title, description, position, created_at, updated_at FROM cards WHERE id = $1
 `
 
 func (q *Queries) GetCard(ctx context.Context, id int64) (Card, error) {
@@ -138,8 +175,9 @@ func (q *Queries) GetCard(ctx context.Context, id int64) (Card, error) {
 	var i Card
 	err := row.Scan(
 		&i.ID,
-		&i.ProjectID,
+		&i.BoardID,
 		&i.ColumnID,
+		&i.RepositoryID,
 		&i.Title,
 		&i.Description,
 		&i.Position,
@@ -150,7 +188,7 @@ func (q *Queries) GetCard(ctx context.Context, id int64) (Card, error) {
 }
 
 const getColumn = `-- name: GetColumn :one
-SELECT id, project_id, name, position, created_at FROM board_columns WHERE id = $1
+SELECT id, board_id, name, position, created_at FROM board_columns WHERE id = $1
 `
 
 func (q *Queries) GetColumn(ctx context.Context, id int64) (BoardColumn, error) {
@@ -158,7 +196,7 @@ func (q *Queries) GetColumn(ctx context.Context, id int64) (BoardColumn, error) 
 	var i BoardColumn
 	err := row.Scan(
 		&i.ID,
-		&i.ProjectID,
+		&i.BoardID,
 		&i.Name,
 		&i.Position,
 		&i.CreatedAt,
@@ -166,20 +204,28 @@ func (q *Queries) GetColumn(ctx context.Context, id int64) (BoardColumn, error) 
 	return i, err
 }
 
-const getProject = `-- name: GetProject :one
-SELECT id, name, repo_path, created_at FROM projects WHERE id = $1
+const listBoards = `-- name: ListBoards :many
+SELECT id, name, created_at FROM boards ORDER BY id
 `
 
-func (q *Queries) GetProject(ctx context.Context, id int64) (Project, error) {
-	row := q.db.QueryRow(ctx, getProject, id)
-	var i Project
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.RepoPath,
-		&i.CreatedAt,
-	)
-	return i, err
+func (q *Queries) ListBoards(ctx context.Context) ([]Board, error) {
+	rows, err := q.db.Query(ctx, listBoards)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Board{}
+	for rows.Next() {
+		var i Board
+		if err := rows.Scan(&i.ID, &i.Name, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCardIDs = `-- name: ListCardIDs :many
@@ -207,11 +253,11 @@ func (q *Queries) ListCardIDs(ctx context.Context, columnID int64) ([]int64, err
 }
 
 const listCards = `-- name: ListCards :many
-SELECT id, project_id, column_id, title, description, position, created_at, updated_at FROM cards WHERE project_id = $1 ORDER BY column_id, position, id
+SELECT id, board_id, column_id, repository_id, title, description, position, created_at, updated_at FROM cards WHERE board_id = $1 ORDER BY column_id, position, id
 `
 
-func (q *Queries) ListCards(ctx context.Context, projectID int64) ([]Card, error) {
-	rows, err := q.db.Query(ctx, listCards, projectID)
+func (q *Queries) ListCards(ctx context.Context, boardID int64) ([]Card, error) {
+	rows, err := q.db.Query(ctx, listCards, boardID)
 	if err != nil {
 		return nil, err
 	}
@@ -221,8 +267,9 @@ func (q *Queries) ListCards(ctx context.Context, projectID int64) ([]Card, error
 		var i Card
 		if err := rows.Scan(
 			&i.ID,
-			&i.ProjectID,
+			&i.BoardID,
 			&i.ColumnID,
+			&i.RepositoryID,
 			&i.Title,
 			&i.Description,
 			&i.Position,
@@ -240,11 +287,11 @@ func (q *Queries) ListCards(ctx context.Context, projectID int64) ([]Card, error
 }
 
 const listColumns = `-- name: ListColumns :many
-SELECT id, project_id, name, position, created_at FROM board_columns WHERE project_id = $1 ORDER BY position, id
+SELECT id, board_id, name, position, created_at FROM board_columns WHERE board_id = $1 ORDER BY position, id
 `
 
-func (q *Queries) ListColumns(ctx context.Context, projectID int64) ([]BoardColumn, error) {
-	rows, err := q.db.Query(ctx, listColumns, projectID)
+func (q *Queries) ListColumns(ctx context.Context, boardID int64) ([]BoardColumn, error) {
+	rows, err := q.db.Query(ctx, listColumns, boardID)
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +301,7 @@ func (q *Queries) ListColumns(ctx context.Context, projectID int64) ([]BoardColu
 		var i BoardColumn
 		if err := rows.Scan(
 			&i.ID,
-			&i.ProjectID,
+			&i.BoardID,
 			&i.Name,
 			&i.Position,
 			&i.CreatedAt,
@@ -269,23 +316,23 @@ func (q *Queries) ListColumns(ctx context.Context, projectID int64) ([]BoardColu
 	return items, nil
 }
 
-const listProjects = `-- name: ListProjects :many
-SELECT id, name, repo_path, created_at FROM projects ORDER BY id
+const listRepositories = `-- name: ListRepositories :many
+SELECT id, name, path, created_at FROM repositories ORDER BY name, id
 `
 
-func (q *Queries) ListProjects(ctx context.Context) ([]Project, error) {
-	rows, err := q.db.Query(ctx, listProjects)
+func (q *Queries) ListRepositories(ctx context.Context) ([]Repository, error) {
+	rows, err := q.db.Query(ctx, listRepositories)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Project{}
+	items := []Repository{}
 	for rows.Next() {
-		var i Project
+		var i Repository
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
-			&i.RepoPath,
+			&i.Path,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -298,20 +345,20 @@ func (q *Queries) ListProjects(ctx context.Context) ([]Project, error) {
 	return items, nil
 }
 
-const lockProject = `-- name: LockProject :one
-SELECT id FROM projects WHERE id = $1 FOR UPDATE
+const lockBoard = `-- name: LockBoard :one
+SELECT id FROM boards WHERE id = $1 FOR UPDATE
 `
 
-// Trava o projeto até o fim da transação: dois movimentos no mesmo board não se atropelam.
-func (q *Queries) LockProject(ctx context.Context, id int64) (int64, error) {
-	row := q.db.QueryRow(ctx, lockProject, id)
+// Trava o quadro até o fim da transação: dois movimentos nele não se atropelam.
+func (q *Queries) LockBoard(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, lockBoard, id)
 	var id_2 int64
 	err := row.Scan(&id_2)
 	return id_2, err
 }
 
 const renameColumn = `-- name: RenameColumn :one
-UPDATE board_columns SET name = $2 WHERE id = $1 RETURNING id, project_id, name, position, created_at
+UPDATE board_columns SET name = $2 WHERE id = $1 RETURNING id, board_id, name, position, created_at
 `
 
 type RenameColumnParams struct {
@@ -324,7 +371,7 @@ func (q *Queries) RenameColumn(ctx context.Context, arg RenameColumnParams) (Boa
 	var i BoardColumn
 	err := row.Scan(
 		&i.ID,
-		&i.ProjectID,
+		&i.BoardID,
 		&i.Name,
 		&i.Position,
 		&i.CreatedAt,
@@ -375,22 +422,30 @@ func (q *Queries) SetColumnPosition(ctx context.Context, arg SetColumnPositionPa
 }
 
 const updateCard = `-- name: UpdateCard :one
-UPDATE cards SET title = $2, description = $3, updated_at = now() WHERE id = $1 RETURNING id, project_id, column_id, title, description, position, created_at, updated_at
+UPDATE cards SET title = $2, description = $3, repository_id = $4, updated_at = now()
+WHERE id = $1 RETURNING id, board_id, column_id, repository_id, title, description, position, created_at, updated_at
 `
 
 type UpdateCardParams struct {
-	ID          int64  `json:"id"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
+	ID           int64  `json:"id"`
+	Title        string `json:"title"`
+	Description  string `json:"description"`
+	RepositoryID int64  `json:"repository_id"`
 }
 
 func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (Card, error) {
-	row := q.db.QueryRow(ctx, updateCard, arg.ID, arg.Title, arg.Description)
+	row := q.db.QueryRow(ctx, updateCard,
+		arg.ID,
+		arg.Title,
+		arg.Description,
+		arg.RepositoryID,
+	)
 	var i Card
 	err := row.Scan(
 		&i.ID,
-		&i.ProjectID,
+		&i.BoardID,
 		&i.ColumnID,
+		&i.RepositoryID,
 		&i.Title,
 		&i.Description,
 		&i.Position,

@@ -22,11 +22,15 @@ func New(b *board.Service) http.Handler {
 	h := &handler{board: b}
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("GET /api/projects", h.listProjects)
-	mux.HandleFunc("POST /api/projects", h.createProject)
-	mux.HandleFunc("GET /api/projects/{id}/board", h.getBoard)
+	mux.HandleFunc("GET /api/boards", h.listBoards)
+	mux.HandleFunc("POST /api/boards", h.createBoard)
+	mux.HandleFunc("GET /api/boards/{id}", h.getBoard)
 
-	mux.HandleFunc("POST /api/projects/{id}/columns", h.createColumn)
+	mux.HandleFunc("GET /api/repositories", h.listRepositories)
+	mux.HandleFunc("POST /api/repositories", h.createRepository)
+	mux.HandleFunc("DELETE /api/repositories/{id}", h.deleteRepository)
+
+	mux.HandleFunc("POST /api/boards/{id}/columns", h.createColumn)
 	mux.HandleFunc("PATCH /api/columns/{id}", h.renameColumn)
 	mux.HandleFunc("POST /api/columns/{id}/move", h.moveColumn)
 	mux.HandleFunc("DELETE /api/columns/{id}", h.deleteColumn)

@@ -53,3 +53,45 @@ a {
 .error {
 	color: var(--color-danger);
 }
+
+.page {
+	max-width: 40rem;
+	margin: 0 auto;
+	padding: var(--space-6);
+}
+
+.list {
+	padding: 0;
+	list-style: none;
+}
+
+.list li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+	padding: var(--space-2) 0;
+	border-bottom: 1px solid var(--color-border);
+}
+
+.list span {
+	flex: 1;
+	color: var(--color-text-muted);
+	font-size: var(--font-size-1);
+}
+
+.stack {
+	display: grid;
+	gap: var(--space-3);
+	margin-top: var(--space-6);
+}
+
+select {
+	width: 100%;
+	padding: var(--space-2);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-1);
+	background: var(--color-surface);
+	color: var(--color-text);
+	font: inherit;
+}

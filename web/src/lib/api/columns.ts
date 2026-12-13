@@ -10,8 +10,8 @@ export const ColumnSchema = v.object({
 
 export type Column = v.InferOutput<typeof ColumnSchema>;
 
-export const createColumn = (projectId: number, name: string) =>
-	http.post(`/projects/${projectId}/columns`, { name });
+export const createColumn = (boardId: number, name: string) =>
+	http.post(`/boards/${boardId}/columns`, { name });
 
 export const renameColumn = (id: number, name: string) => http.patch(`/columns/${id}`, { name });
 

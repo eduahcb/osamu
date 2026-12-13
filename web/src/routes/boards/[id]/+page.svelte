@@ -12,7 +12,7 @@
 
 	// $derived aceita atribuição: o arrastar muda a cópia na hora, e o próximo
 	// carregamento do server volta a mandar.
-	let columns = $derived(data.board.columns);
+	let columns = $derived(data.view.columns);
 	let selected = $state<Card | null>(null);
 	let newColumn = $state('');
 	let error = $state('');
@@ -35,14 +35,16 @@
 	async function addColumn(event: SubmitEvent) {
 		event.preventDefault();
 		if (!newColumn.trim()) return;
-		await change(() => columnsApi.createColumn(data.board.project.id, newColumn));
+		await change(() => columnsApi.createColumn(data.view.board.id, newColumn));
 		newColumn = '';
 	}
 </script>
 
 <header>
-	<a href={resolve('/')}>Projects</a>
-	<h1>{data.board.project.name}</h1>
+	<h1>{data.view.board.name}</h1>
+	{#if data.repositories.length === 0}
+		<p><a href={resolve('/repositories')}>Add a repository</a> to create cards.</p>
+	{/if}
 </header>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -51,10 +53,12 @@
 	{#each columns as column (column.id)}
 		<ColumnView
 			{column}
+			repositories={data.repositories}
 			onreorder={(cards: Card[]) => setCards(column.id, cards)}
 			onmove={(cardId: number, position: number) =>
 				change(() => cardsApi.moveCard(cardId, column.id, position))}
-			onadd={(title: string) => change(() => cardsApi.createCard(column.id, title))}
+			onadd={(title: string, repositoryId: number) =>
+				change(() => cardsApi.createCard(column.id, title, repositoryId))}
 			onrename={(name: string) => change(() => columnsApi.renameColumn(column.id, name))}
 			ondelete={() => change(() => columnsApi.deleteColumn(column.id))}
 			onopen={(card: Card) => (selected = card)}
@@ -71,9 +75,9 @@
 	{@const card = selected}
 	<CardDialog
 		{card}
+		repositories={data.repositories}
 		onclose={() => (selected = null)}
-		onsave={(changes: { title: string; description: string }) =>
-			change(() => cardsApi.updateCard(card.id, changes))}
+		onsave={(changes: cardsApi.CardChanges) => change(() => cardsApi.updateCard(card.id, changes))}
 		ondelete={() => change(() => cardsApi.deleteCard(card.id))}
 	/>
 {/if}
@@ -90,7 +94,7 @@
 		font-size: var(--font-size-3);
 	}
 
-	p {
+	.error {
 		padding: 0 var(--space-4);
 	}
 

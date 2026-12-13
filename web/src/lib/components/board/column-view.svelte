@@ -2,24 +2,30 @@
 <script lang="ts">
 	import { flip } from 'svelte/animate';
 	import { dndzone, type DndEvent } from 'svelte-dnd-action';
-	import type { Card, Column } from '#lib/types.ts';
+	import type { Card, Column, Repository } from '#lib/types.ts';
 
 	interface Props {
 		column: Column;
+		repositories: Repository[];
 		/** A ordem mudou na tela. */
 		onreorder: (cards: Card[]) => void;
 		/** Um card foi solto nesta coluna. */
 		onmove: (cardId: number, position: number) => void;
-		onadd: (title: string) => Promise<void>;
+		onadd: (title: string, repositoryId: number) => Promise<void>;
 		onrename: (name: string) => void;
 		ondelete: () => void;
 		onopen: (card: Card) => void;
 	}
 
-	let { column, onreorder, onmove, onadd, onrename, ondelete, onopen }: Props = $props();
+	let { column, repositories, onreorder, onmove, onadd, onrename, ondelete, onopen }: Props =
+		$props();
 
 	const flipDurationMs = 150;
 	let title = $state('');
+	// Começa no primeiro repositório e depois mantém a sua escolha.
+	let chosen = $state<number>();
+	let repositoryId = $derived(chosen ?? repositories[0]?.id);
+	let names = $derived(new Map(repositories.map((repository) => [repository.id, repository.name])));
 
 	function consider(event: CustomEvent<DndEvent<Card>>) {
 		onreorder(event.detail.items);
@@ -35,8 +41,8 @@
 
 	async function add(event: SubmitEvent) {
 		event.preventDefault();
-		if (!title.trim()) return;
-		await onadd(title);
+		if (!title.trim() || repositoryId === undefined) return;
+		await onadd(title, repositoryId);
 		title = '';
 	}
 </script>
@@ -58,7 +64,10 @@
 	>
 		{#each column.cards as card (card.id)}
 			<li animate:flip={{ duration: flipDurationMs }}>
-				<span>{card.title}</span>
+				<div class="summary">
+					<span class="title">{card.title}</span>
+					<small>{names.get(card.repository_id)}</small>
+				</div>
 				<button onclick={() => onopen(card)}>Edit</button>
 			</li>
 		{/each}
@@ -66,7 +75,18 @@
 
 	<form onsubmit={add}>
 		<input bind:value={title} placeholder="New card" aria-label="New card title" />
-		<button>Add</button>
+		<div class="row">
+			<select
+				aria-label="Repository"
+				value={repositoryId}
+				onchange={(event) => (chosen = Number(event.currentTarget.value))}
+			>
+				{#each repositories as repository (repository.id)}
+					<option value={repository.id}>{repository.name}</option>
+				{/each}
+			</select>
+			<button disabled={repositoryId === undefined}>Add</button>
+		</div>
 	</form>
 </section>
 
@@ -81,8 +101,19 @@
 		border-radius: var(--radius-2);
 	}
 
-	.heading,
 	form,
+	.summary {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+
+	.summary small {
+		color: var(--color-text-muted);
+	}
+
+	.heading,
+	.row,
 	li {
 		display: flex;
 		align-items: center;

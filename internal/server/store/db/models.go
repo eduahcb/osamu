@@ -8,28 +8,35 @@ import (
 	"time"
 )
 
+type Board struct {
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type BoardColumn struct {
 	ID        int64     `json:"id"`
-	ProjectID int64     `json:"project_id"`
+	BoardID   int64     `json:"board_id"`
 	Name      string    `json:"name"`
 	Position  int32     `json:"position"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
 type Card struct {
-	ID          int64     `json:"id"`
-	ProjectID   int64     `json:"project_id"`
-	ColumnID    int64     `json:"column_id"`
-	Title       string    `json:"title"`
-	Description string    `json:"description"`
-	Position    int32     `json:"position"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID           int64     `json:"id"`
+	BoardID      int64     `json:"board_id"`
+	ColumnID     int64     `json:"column_id"`
+	RepositoryID int64     `json:"repository_id"`
+	Title        string    `json:"title"`
+	Description  string    `json:"description"`
+	Position     int32     `json:"position"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
-type Project struct {
+type Repository struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
-	RepoPath  string    `json:"repo_path"`
+	Path      string    `json:"path"`
 	CreatedAt time.Time `json:"created_at"`
 }

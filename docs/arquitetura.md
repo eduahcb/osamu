@@ -63,6 +63,19 @@ stateDiagram-v2
     aguardando_revisao --> [*]: você avança o card
 ```
 
+## Modelo de dados
+
+```mermaid
+erDiagram
+    BOARD ||--o{ COLUMN : tem
+    BOARD ||--o{ CARD : reune
+    COLUMN ||--o{ CARD : contem
+    REPOSITORY ||--o{ CARD : recebe
+```
+
+O repositório é do **card**, não do quadro: um time acompanha no mesmo quadro o trabalho de vários.
+Regras do projeto e comandos de verificação, quando existirem, acompanham o repositório.
+
 ## Artefatos
 
 **Artefato** é o documento que uma etapa produz para a próxima (ou para você ler):

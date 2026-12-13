@@ -5,10 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"osamu/internal/server/store"
 	"osamu/internal/server/store/db"
@@ -27,10 +27,10 @@ type Service struct {
 
 func NewService(s *store.Store) *Service { return &Service{store: s} }
 
-// Board é o projeto com as colunas e os cards em ordem.
-type Board struct {
-	Project db.Project `json:"project"`
-	Columns []Column   `json:"columns"`
+// View é o quadro com as colunas e os cards em ordem.
+type View struct {
+	Board   db.Board `json:"board"`
+	Columns []Column `json:"columns"`
 }
 
 type Column struct {
@@ -38,34 +38,30 @@ type Column struct {
 	Cards []db.Card `json:"cards"`
 }
 
-func (s *Service) CreateProject(ctx context.Context, name, repoPath string) (db.Project, error) {
+func (s *Service) CreateBoard(ctx context.Context, name string) (db.Board, error) {
 	name, err := required("name", name)
 	if err != nil {
-		return db.Project{}, err
+		return db.Board{}, err
 	}
-	// O caminho é da máquina do runner, então o server só confere o formato.
-	if !filepath.IsAbs(repoPath) {
-		return db.Project{}, fmt.Errorf("%w: repo_path must be an absolute path", ErrInvalid)
-	}
-	return s.store.Queries().CreateProject(ctx, db.CreateProjectParams{Name: name, RepoPath: filepath.Clean(repoPath)})
+	return s.store.Queries().CreateBoard(ctx, name)
 }
 
-func (s *Service) ListProjects(ctx context.Context) ([]db.Project, error) {
-	return s.store.Queries().ListProjects(ctx)
+func (s *Service) ListBoards(ctx context.Context) ([]db.Board, error) {
+	return s.store.Queries().ListBoards(ctx)
 }
 
-func (s *Service) Board(ctx context.Context, projectID int64) (Board, error) {
-	var out Board
+func (s *Service) View(ctx context.Context, boardID int64) (View, error) {
+	var out View
 	err := s.store.InSnapshot(ctx, func(q *db.Queries) error {
-		project, err := q.GetProject(ctx, projectID)
+		board, err := q.GetBoard(ctx, boardID)
 		if err != nil {
-			return notFound(err, "project")
+			return notFound(err, "board")
 		}
-		columns, err := q.ListColumns(ctx, projectID)
+		columns, err := q.ListColumns(ctx, boardID)
 		if err != nil {
 			return err
 		}
-		cards, err := q.ListCards(ctx, projectID)
+		cards, err := q.ListCards(ctx, boardID)
 		if err != nil {
 			return err
 		}
@@ -74,7 +70,7 @@ func (s *Service) Board(ctx context.Context, projectID int64) (Board, error) {
 		for _, c := range cards {
 			byColumn[c.ColumnID] = append(byColumn[c.ColumnID], c)
 		}
-		out = Board{Project: project, Columns: make([]Column, 0, len(columns))}
+		out = View{Board: board, Columns: make([]Column, 0, len(columns))}
 		for _, col := range columns {
 			list := byColumn[col.ID]
 			if list == nil {
@@ -101,4 +97,10 @@ func notFound(err error, what string) error {
 		return fmt.Errorf("%w: %s", ErrNotFound, what)
 	}
 	return err
+}
+
+// hasCode confere o código de erro do PostgreSQL.
+func hasCode(err error, code string) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == code
 }
