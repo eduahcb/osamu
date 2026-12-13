@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import * as cardsApi from '#lib/api/cards.ts';
 	import * as columnsApi from '#lib/api/columns.ts';
+	import * as runsApi from '#lib/api/runs.ts';
 	import AgentDialog from '#lib/components/board/agent-dialog.svelte';
 	import CardDialog from '#lib/components/board/card-dialog.svelte';
 	import ColumnView from '#lib/components/board/column-view.svelte';
@@ -18,6 +19,19 @@
 	let configuring = $state<Column | null>(null);
 	let newColumn = $state('');
 	let error = $state('');
+	// undefined até o server responder, para o aviso não piscar na abertura.
+	let runnerConnected = $state<boolean>();
+	let dragging = false;
+	let runs = $derived(new Map(data.view.runs.map((run) => [run.card_id, run])));
+
+	// O efeito abre o stream ao entrar na página e o fecha ao sair.
+	$effect(() =>
+		runsApi.streamState((state) => {
+			runnerConnected = state.runner_connected;
+			// Recarregar no meio de um arraste desfaria o que você está fazendo.
+			if (!dragging) void invalidate('app:board');
+		})
+	);
 
 	/** Executa uma mudança e recarrega o quadro, mesmo se ela falhar. */
 	async function change(action: () => Promise<unknown>) {
@@ -49,6 +63,12 @@
 	{/if}
 </header>
 
+{#if runnerConnected === false}
+	<p class="warning" role="status">
+		No runner connected: agents will not start. Run <code>make runner</code>.
+	</p>
+{/if}
+
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 <div class="board">
@@ -56,6 +76,8 @@
 		<ColumnView
 			{column}
 			repositories={data.repositories}
+			{runs}
+			ondrag={(active: boolean) => (dragging = active)}
 			onreorder={(cards: Card[]) => setCards(column.id, cards)}
 			onmove={(cardId: number, position: number) =>
 				change(() => cardsApi.moveCard(cardId, column.id, position))}
@@ -87,6 +109,8 @@
 	{@const card = selected}
 	<CardDialog
 		{card}
+		run={runs.get(card.id)}
+		oncancel={(runId: number) => change(() => runsApi.cancelRun(runId))}
 		repositories={data.repositories}
 		onclose={() => (selected = null)}
 		onsave={(changes: cardsApi.CardChanges) => change(() => cardsApi.updateCard(card.id, changes))}
@@ -106,8 +130,13 @@
 		font-size: var(--font-size-3);
 	}
 
-	.error {
+	.error,
+	.warning {
 		padding: 0 var(--space-4);
+	}
+
+	.warning {
+		color: var(--color-warning);
 	}
 
 	.board {

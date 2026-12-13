@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -17,7 +18,7 @@ import (
 func newServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	st := storetest.Open(t)
-	srv := httptest.NewServer(api.New(board.NewService(st), orchestrator.New(st), http.NotFoundHandler()))
+	srv := httptest.NewServer(api.New(context.Background(), board.NewService(st), orchestrator.New(st), http.NotFoundHandler()))
 	t.Cleanup(srv.Close)
 	return srv
 }

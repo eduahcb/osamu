@@ -60,10 +60,13 @@ func run() error {
 		return err
 	}
 	boards := board.NewService(st)
-	boards.OnQueued = runs.Wake
+	boards.OnQueued = func() {
+		runs.Changes.Publish()
+		runs.Wake()
+	}
 	runner := hub.Handler(ctx, runs, os.Getenv("OSAMU_RUNNER_TOKEN"))
 
-	handler, err := api.WithCORS(api.New(boards, runs, runner), origins)
+	handler, err := api.WithCORS(api.New(ctx, boards, runs, runner), origins)
 	if err != nil {
 		return err
 	}

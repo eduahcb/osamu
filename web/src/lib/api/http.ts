@@ -32,6 +32,8 @@ async function send(method: string, path: string, body?: unknown, options: Reque
 }
 
 export const http = {
+	/** Endereço completo, para o que não passa pelo fetch (EventSource). */
+	url: (path: string) => `${API_URL}/api${path}`,
 	/** Toda leitura é conferida contra um schema. */
 	async get<S extends v.GenericSchema>(path: string, schema: S, options?: RequestOptions) {
 		return v.parse(schema, await send('GET', path, undefined, options));

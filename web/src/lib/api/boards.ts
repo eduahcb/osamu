@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { ColumnSchema } from './columns.ts';
 import { http, type RequestOptions } from './http.ts';
+import { RunSchema } from './runs.ts';
 
 export const BoardSchema = v.object({
 	id: v.number(),
@@ -9,7 +10,8 @@ export const BoardSchema = v.object({
 
 export const BoardViewSchema = v.object({
 	board: BoardSchema,
-	columns: v.array(ColumnSchema)
+	columns: v.array(ColumnSchema),
+	runs: v.array(RunSchema)
 });
 
 export type Board = v.InferOutput<typeof BoardSchema>;

@@ -2,6 +2,7 @@
 package e2e
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -60,7 +61,7 @@ func start(t *testing.T) *system {
 	runs := orchestrator.New(st)
 	boards := board.NewService(st)
 	boards.OnQueued = runs.Wake
-	srv := httptest.NewServer(api.New(boards, runs, hub.Handler(ctx, runs, "segredo")))
+	srv := httptest.NewServer(api.New(ctx, boards, runs, hub.Handler(ctx, runs, "segredo")))
 
 	release := make(chan struct{})
 	model := fakeModel(t, release)
@@ -124,6 +125,37 @@ type run struct {
 	CommitHash string `json:"commit_hash"`
 }
 
+type sse struct {
+	t     *testing.T
+	lines *bufio.Scanner
+}
+
+func (s *system) stream(path string) sse {
+	s.t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	req, _ := http.NewRequestWithContext(ctx, "GET", s.url+path, nil)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	s.t.Cleanup(func() { cancel(); res.Body.Close() })
+	if ct := res.Header.Get("Content-Type"); ct != "text/event-stream" {
+		s.t.Fatalf("%s: Content-Type = %q", path, ct)
+	}
+	return sse{t: s.t, lines: bufio.NewScanner(res.Body)}
+}
+
+// expect lê o stream até achar o texto.
+func (s sse) expect(text string) {
+	s.t.Helper()
+	for s.lines.Scan() {
+		if strings.Contains(s.lines.Text(), text) {
+			return
+		}
+	}
+	s.t.Fatalf("o stream acabou sem %q: %v", text, s.lines.Err())
+}
+
 // waitRun espera a última execução do card chegar ao estado desejado.
 func (s *system) waitRun(card int64, status string) run {
 	s.t.Helper()
@@ -177,13 +209,34 @@ func TestCardTriggersAgent(t *testing.T) {
 		t.Errorf("eventos = %s", events)
 	}
 
+	// O quadro traz a última execução de cada card.
+	var view struct {
+		Runs []run `json:"runs"`
+	}
+	s.call("GET", fmt.Sprintf("/api/boards/%d", b.ID), "", 200, &view)
+	if len(view.Runs) != 1 || view.Runs[0].Status != "succeeded" {
+		t.Errorf("runs no quadro = %+v", view.Runs)
+	}
+	// Execução terminada: o stream repete o log inteiro e encerra.
+	log := s.stream(fmt.Sprintf("/api/runs/%d/stream", done.ID))
+	log.expect("event: log")
+	log.expect("event: end")
+	state := s.stream("/api/stream")
+	state.expect(`data: {"runner_connected":true}`)
+
 	// Enquanto roda, o card fica travado; cancelar o libera.
 	s.call("POST", cards, fmt.Sprintf(`{"title":"lento","repository_id":%d}`, repo.ID), 201, &slow)
 	move(slow.ID, plan.ID, 200)
 	running := s.waitRun(slow.ID, "running")
+	// Ao vivo: o stream entrega o começo agora e o fim quando ele acontecer.
+	live := s.stream(fmt.Sprintf("/api/runs/%d/stream", running.ID))
+	live.expect(`"kind":"started"`)
 	move(slow.ID, backlog.ID, 409)
 	s.call("DELETE", fmt.Sprintf("/api/cards/%d", slow.ID), "", 409, nil)
 	s.call("POST", fmt.Sprintf("/api/runs/%d/cancel", running.ID), `{}`, 204, nil)
-	s.waitRun(slow.ID, "canceled")
+	live.expect("event: end")
+	if got := s.waitRun(slow.ID, "canceled"); got.Error != "" {
+		t.Errorf("cancelamento com erro: %q", got.Error)
+	}
 	move(slow.ID, backlog.ID, 200)
 }

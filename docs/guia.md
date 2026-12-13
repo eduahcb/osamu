@@ -12,8 +12,8 @@ O agente faz o trabalho da etapa, e você revisa antes de o card avançar.
 É também um projeto de estudo de **harness engineering** e **agent orchestration**.
 
 > **Estado atual:** existem o runner no terminal (com o Agent Runtime próprio e o executor do Claude Code)
-> o kanban (API e tela) e a ligação entre os dois: mover um card dispara o agente. Ainda faltam o
-> estado e o log ao vivo na tela, a biblioteca de agentes, os artefatos e o PR. Este guia descreve o desenho completo e marca o que já existe.
+> o kanban (API e tela) e a ligação entre os dois: mover um card dispara o agente. O estado e o log
+> aparecem ao vivo na tela. Ainda faltam a biblioteca de agentes, os artefatos e o PR. Este guia descreve o desenho completo e marca o que já existe.
 
 ## Conceitos
 
@@ -237,7 +237,8 @@ make runner     # usa o .env: chave e modelo
 
 1. Em uma coluna, clique em **Add agent** e escreva as instruções da etapa.
 2. Arraste um card para essa coluna (ou crie um card nela).
-3. Acompanhe no terminal do runner.
+3. O card mostra o estado; clique em **Open** para ver o log ao vivo, o commit ou o erro, e para
+   cancelar. A tela avisa quando não há runner conectado.
 
 O agente trabalha em um **git worktree** do repositório do card, em `~/.osamu/worktrees`, na branch
 `osamu/card-<número>`. O seu diretório não muda. Para ver o resultado:
@@ -256,10 +257,15 @@ Regras atuais:
 - só há commit quando a execução termina bem, e os hooks do git ficam desligados nele;
 - avançar o card continua sendo manual.
 
-Histórico e cancelamento, por enquanto, só pela API: `GET /api/cards/{id}/runs`,
-`GET /api/runs/{id}/events` e `POST /api/runs/{id}/cancel` (corpo `{}`).
+A tela recebe as novidades por **Server-Sent Events**: `GET /api/stream` (estados e runner) e
+`GET /api/runs/{id}/stream` (log). O aviso interno não leva dados (`server/notify`): quem o recebe
+consulta o banco, então uma reconexão não perde linhas. O histórico de execuções anteriores está só
+na API: `GET /api/cards/{id}/runs`.
 
-Ordem de leitura do código: `internal/protocol`, `server/orchestrator`, `server/hub`, `runner/client`,
+Pendências conhecidas: apagar um card não remove o worktree dele, e muitas abas abertas esgotam o
+limite de conexões do navegador por endereço.
+
+Ordem de leitura do código: `internal/protocol`, `server/orchestrator`, `server/hub`, `server/api/stream.go`, `runner/client`,
 `runner/worker`, `runner/worktree`.
 
 ## Onde ler mais

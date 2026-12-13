@@ -2,6 +2,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,13 +16,14 @@ import (
 )
 
 type handler struct {
+	app   context.Context // cancelado quando o server desliga
 	board *board.Service
 	runs  *orchestrator.Orchestrator
 }
 
 // New monta as rotas. Os padrões "MÉTODO /caminho/{id}" são do próprio net/http.
-func New(b *board.Service, o *orchestrator.Orchestrator, runner http.Handler) http.Handler {
-	h := &handler{board: b, runs: o}
+func New(app context.Context, b *board.Service, o *orchestrator.Orchestrator, runner http.Handler) http.Handler {
+	h := &handler{app: app, board: b, runs: o}
 	mux := http.NewServeMux()
 
 	mux.Handle("GET /api/runner/ws", runner)
@@ -29,6 +31,8 @@ func New(b *board.Service, o *orchestrator.Orchestrator, runner http.Handler) ht
 	mux.HandleFunc("GET /api/cards/{id}/runs", h.listRuns)
 	mux.HandleFunc("GET /api/runs/{id}/events", h.listRunEvents)
 	mux.HandleFunc("POST /api/runs/{id}/cancel", h.cancelRun)
+	mux.HandleFunc("GET /api/runs/{id}/stream", h.streamRun)
+	mux.HandleFunc("GET /api/stream", h.streamState)
 
 	mux.HandleFunc("GET /api/boards", h.listBoards)
 	mux.HandleFunc("POST /api/boards", h.createBoard)

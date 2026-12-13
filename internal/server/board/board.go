@@ -33,6 +33,7 @@ func NewService(s *store.Store) *Service { return &Service{store: s} }
 type View struct {
 	Board   db.Board `json:"board"`
 	Columns []Column `json:"columns"`
+	Runs    []db.Run `json:"runs"` // a mais recente de cada card
 }
 
 type Column struct {
@@ -72,7 +73,14 @@ func (s *Service) View(ctx context.Context, boardID int64) (View, error) {
 		for _, c := range cards {
 			byColumn[c.ColumnID] = append(byColumn[c.ColumnID], c)
 		}
-		out = View{Board: board, Columns: make([]Column, 0, len(columns))}
+		runs, err := q.ListLatestRuns(ctx, boardID)
+		if err != nil {
+			return err
+		}
+		if runs == nil {
+			runs = []db.Run{}
+		}
+		out = View{Board: board, Columns: make([]Column, 0, len(columns)), Runs: runs}
 		for _, col := range columns {
 			list := byColumn[col.ID]
 			if list == nil {

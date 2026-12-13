@@ -1,0 +1,47 @@
+import * as v from 'valibot';
+import { http } from './http.ts';
+
+export const RunSchema = v.object({
+	id: v.number(),
+	card_id: v.number(),
+	status: v.picklist(['queued', 'running', 'succeeded', 'failed', 'canceled']),
+	error: v.string(),
+	commit_hash: v.string()
+});
+
+export const RunEventSchema = v.object({
+	id: v.number(),
+	data: v.object({
+		kind: v.string(),
+		text: v.optional(v.string()),
+		tool: v.optional(v.string()),
+		input: v.optional(v.record(v.string(), v.unknown())),
+		is_error: v.optional(v.boolean())
+	})
+});
+
+const StateSchema = v.object({ runner_connected: v.boolean() });
+
+export type Run = v.InferOutput<typeof RunSchema>;
+export type RunEvent = v.InferOutput<typeof RunEventSchema>;
+
+export const cancelRun = (id: number) => http.post(`/runs/${id}/cancel`, {});
+
+/** Chama `onstate` a cada mudança de execução ou de runner. Devolve quem fecha. */
+export function streamState(onstate: (state: v.InferOutput<typeof StateSchema>) => void) {
+	const source = new EventSource(http.url('/stream'));
+	source.addEventListener('state', (message: MessageEvent<string>) => {
+		onstate(v.parse(StateSchema, JSON.parse(message.data)));
+	});
+	return () => source.close();
+}
+
+/** Entrega o log desde o começo e segue ao vivo até a execução terminar. */
+export function streamRun(id: number, onevent: (event: RunEvent) => void) {
+	const source = new EventSource(http.url(`/runs/${id}/stream`));
+	source.addEventListener('log', (message: MessageEvent<string>) => {
+		onevent(v.parse(RunEventSchema, JSON.parse(message.data)));
+	});
+	source.addEventListener('end', () => source.close());
+	return () => source.close();
+}

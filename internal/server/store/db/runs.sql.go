@@ -160,6 +160,17 @@ func (q *Queries) GetJob(ctx context.Context, id int64) (GetJobRow, error) {
 	return i, err
 }
 
+const getRunStatus = `-- name: GetRunStatus :one
+SELECT status FROM runs WHERE id = $1
+`
+
+func (q *Queries) GetRunStatus(ctx context.Context, id int64) (string, error) {
+	row := q.db.QueryRow(ctx, getRunStatus, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
 const hasActiveRun = `-- name: HasActiveRun :one
 SELECT EXISTS (SELECT 1 FROM runs WHERE card_id = $1 AND status IN ('queued', 'running'))
 `
@@ -208,12 +219,88 @@ func (q *Queries) ListCardRuns(ctx context.Context, cardID int64) ([]Run, error)
 	return items, nil
 }
 
+const listLatestRuns = `-- name: ListLatestRuns :many
+SELECT DISTINCT ON (r.card_id) r.id, r.card_id, r.column_id, r.status, r.error, r.result, r.commit_hash, r.turns, r.tokens, r.created_at, r.started_at, r.finished_at
+FROM runs r
+JOIN cards c ON c.id = r.card_id
+WHERE c.board_id = $1
+ORDER BY r.card_id, r.id DESC
+`
+
+// A execução mais recente de cada card do quadro.
+func (q *Queries) ListLatestRuns(ctx context.Context, boardID int64) ([]Run, error) {
+	rows, err := q.db.Query(ctx, listLatestRuns, boardID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Run{}
+	for rows.Next() {
+		var i Run
+		if err := rows.Scan(
+			&i.ID,
+			&i.CardID,
+			&i.ColumnID,
+			&i.Status,
+			&i.Error,
+			&i.Result,
+			&i.CommitHash,
+			&i.Turns,
+			&i.Tokens,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRunEvents = `-- name: ListRunEvents :many
 SELECT id, run_id, data, created_at FROM run_events WHERE run_id = $1 ORDER BY id
 `
 
 func (q *Queries) ListRunEvents(ctx context.Context, runID int64) ([]RunEvent, error) {
 	rows, err := q.db.Query(ctx, listRunEvents, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RunEvent{}
+	for rows.Next() {
+		var i RunEvent
+		if err := rows.Scan(
+			&i.ID,
+			&i.RunID,
+			&i.Data,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRunEventsAfter = `-- name: ListRunEventsAfter :many
+SELECT id, run_id, data, created_at FROM run_events WHERE run_id = $1 AND id > $2 ORDER BY id
+`
+
+type ListRunEventsAfterParams struct {
+	RunID int64 `json:"run_id"`
+	ID    int64 `json:"id"`
+}
+
+func (q *Queries) ListRunEventsAfter(ctx context.Context, arg ListRunEventsAfterParams) ([]RunEvent, error) {
+	rows, err := q.db.Query(ctx, listRunEventsAfter, arg.RunID, arg.ID)
 	if err != nil {
 		return nil, err
 	}

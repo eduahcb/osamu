@@ -44,3 +44,17 @@ INSERT INTO run_events (run_id, data) VALUES ($1, $2);
 
 -- name: ListRunEvents :many
 SELECT * FROM run_events WHERE run_id = $1 ORDER BY id;
+
+-- name: ListRunEventsAfter :many
+SELECT * FROM run_events WHERE run_id = $1 AND id > $2 ORDER BY id;
+
+-- name: ListLatestRuns :many
+-- A execução mais recente de cada card do quadro.
+SELECT DISTINCT ON (r.card_id) r.*
+FROM runs r
+JOIN cards c ON c.id = r.card_id
+WHERE c.board_id = $1
+ORDER BY r.card_id, r.id DESC;
+
+-- name: GetRunStatus :one
+SELECT status FROM runs WHERE id = $1;

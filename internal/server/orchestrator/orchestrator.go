@@ -13,6 +13,7 @@ import (
 
 	"osamu/internal/protocol"
 	"osamu/internal/server/board"
+	"osamu/internal/server/notify"
 	"osamu/internal/server/store"
 	"osamu/internal/server/store/db"
 )
@@ -27,6 +28,10 @@ type Conn interface {
 }
 
 type Orchestrator struct {
+	// Changes avisa sobre estados e runner; Logs, sobre linhas novas de log.
+	Changes notify.Broker
+	Logs    notify.Broker
+
 	store *store.Store
 	// wake tem capacidade 1: vários avisos seguidos viram um só.
 	wake chan struct{}
@@ -169,6 +174,7 @@ func (o *Orchestrator) claim(ctx context.Context) (*protocol.Job, error) {
 	})
 	if job != nil && err == nil {
 		o.current, o.canceled = job.RunID, false
+		o.Changes.Publish()
 	}
 	return job, err
 }
@@ -179,8 +185,12 @@ func (o *Orchestrator) Cancel(ctx context.Context, runID int64) error {
 	defer o.mu.Unlock()
 
 	n, err := o.store.Queries().CancelQueuedRun(ctx, runID)
-	if err != nil || n > 0 {
+	if err != nil {
 		return err
+	}
+	if n > 0 {
+		o.publishEnd()
+		return nil
 	}
 	if runID != o.current || o.conn == nil {
 		return fmt.Errorf("%w: the run is not active", board.ErrConflict)
@@ -198,6 +208,7 @@ func (o *Orchestrator) record(ctx context.Context, runID int64, event protocol.E
 	if err != nil {
 		slog.Error("record event", "run", runID, "error", err)
 	}
+	o.Logs.Publish()
 }
 
 func (o *Orchestrator) finish(ctx context.Context, runID int64, done protocol.Done) {
@@ -207,7 +218,8 @@ func (o *Orchestrator) finish(ctx context.Context, runID int64, done protocol.Do
 	status := "succeeded"
 	switch {
 	case o.canceled:
-		status = "canceled"
+		// O erro que chega é só o efeito do cancelamento, não uma falha.
+		status, done.Error = "canceled", ""
 	case done.Error != "":
 		status = "failed"
 	}
@@ -219,6 +231,7 @@ func (o *Orchestrator) finish(ctx context.Context, runID int64, done protocol.Do
 		slog.Error("finish run", "run", runID, "error", err)
 	}
 	o.current = 0
+	o.publishEnd()
 	slog.Info("run finished", "run", runID, "status", status)
 }
 
@@ -229,6 +242,7 @@ func (o *Orchestrator) attach(conn Conn) error {
 		return ErrRunnerBusy
 	}
 	o.conn = conn
+	o.Changes.Publish()
 	return nil
 }
 
@@ -236,4 +250,17 @@ func (o *Orchestrator) detach() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.conn = nil
+	o.Changes.Publish()
+}
+
+// publishEnd avisa os dois lados de que uma execução acabou.
+func (o *Orchestrator) publishEnd() {
+	o.Changes.Publish()
+	o.Logs.Publish()
+}
+
+func (o *Orchestrator) RunnerConnected() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.conn != nil
 }

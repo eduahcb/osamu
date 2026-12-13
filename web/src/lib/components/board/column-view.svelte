@@ -2,11 +2,15 @@
 <script lang="ts">
 	import { flip } from 'svelte/animate';
 	import { dndzone, type DndEvent } from 'svelte-dnd-action';
-	import type { Card, Column, Repository } from '#lib/types.ts';
+	import type { Card, Column, Repository, Run } from '#lib/types.ts';
+	import RunBadge from './run-badge.svelte';
 
 	interface Props {
 		column: Column;
 		repositories: Repository[];
+		/** Última execução de cada card. */
+		runs: Map<number, Run>;
+		ondrag: (active: boolean) => void;
 		/** A ordem mudou na tela. */
 		onreorder: (cards: Card[]) => void;
 		/** Um card foi solto nesta coluna. */
@@ -21,6 +25,8 @@
 	let {
 		column,
 		repositories,
+		runs,
+		ondrag,
 		onreorder,
 		onmove,
 		onadd,
@@ -38,10 +44,12 @@
 	let names = $derived(new Map(repositories.map((repository) => [repository.id, repository.name])));
 
 	function consider(event: CustomEvent<DndEvent<Card>>) {
+		ondrag(true);
 		onreorder(event.detail.items);
 	}
 
 	function finalize(event: CustomEvent<DndEvent<Card>>) {
+		ondrag(false);
 		const { items, info } = event.detail;
 		onreorder(items);
 		// O evento chega na origem e no destino; só o destino tem o card.
@@ -77,12 +85,14 @@
 		onfinalize={finalize}
 	>
 		{#each column.cards as card (card.id)}
+			{@const run = runs.get(card.id)}
 			<li animate:flip={{ duration: flipDurationMs }}>
 				<div class="summary">
 					<span class="title">{card.title}</span>
-					<small>{names.get(card.repository_id)}</small>
+					<small>#{card.id} · {names.get(card.repository_id)}</small>
+					{#if run}<RunBadge status={run.status} />{/if}
 				</div>
-				<button onclick={() => onopen(card)}>Edit</button>
+				<button onclick={() => onopen(card)}>Open</button>
 			</li>
 		{/each}
 	</ul>
