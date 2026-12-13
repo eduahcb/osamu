@@ -158,7 +158,10 @@ outra letra.
 
 Menu lateral fixo de 13rem e conteúdo fluido. Abaixo de 48rem o menu vira uma faixa no topo. No
 quadro, colunas de 14rem a 24rem com rolagem horizontal, numeradas na ordem do avanço automático.
-Páginas de lista e de configuração usam uma coluna de até 46rem. Espaçamento na escala de 4 a 32px.
+Páginas de lista ocupam a largura toda, inclusive em monitor ultrawide; formulários e passos ficam
+estreitos (até 46rem), à esquerda.
+
+Nas listas, o topo tem o título e a ação principal; a linha abaixo é da busca e dos filtros. Espaçamento na escala de 4 a 32px.
 
 ## Elevation & Depth
 
@@ -200,6 +203,17 @@ menu.
 
 Cabeçalho com título e contexto, abas, corpo com rolagem e, quando há aprovação pendente, uma barra
 fixa embaixo que diz para onde o card vai.
+
+### Table
+
+Dentro de uma moldura de superfície, cabeçalho em cinza com divisória de 3px, linhas separadas por
+1px e hover em elevado. Tem `caption` para leitor de tela. A paginação são links, à direita: Previous,
+"Page x of y" e Next.
+
+### Snackbar
+
+No canto inferior direito, em elevado com moldura de borda forte: ícone, uma frase, o link que resolve
+e o botão de fechar. Não some sozinha, não tira o foco e mostra um aviso por vez.
 
 ### Icons
 

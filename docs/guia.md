@@ -189,6 +189,7 @@ make dev        # sobe o banco e o server, com recarga automática (air)
 make test       # os testes da API usam um banco temporário
 make generate   # regenera o código depois de mudar o SQL (sqlc)
 make db-stop    # desliga o banco
+make db-reset   # apaga o banco e o volume (pede confirmação)
 ```
 
 Em outro terminal, monte um quadro (os ids abaixo valem para um banco recém-criado):
@@ -316,6 +317,14 @@ Ele recusa publicar quando:
   seu `HEAD`, então um trabalho local seu iria junto);
 - há mudanças em `.github/`, porque um workflow escrito pelo agente rodaria com os segredos do
   repositório.
+
+## Lista de quadros
+
+A página inicial lista os quadros em uma tabela, os mais novos primeiro, 10 por página. A busca é por
+parte do nome, e ela e a página ficam na URL. A API é `GET /api/boards?q=&page=`.
+
+Enquanto não há quadro, aparecem os primeiros passos. Depois disso, o que ainda falta para um agente
+rodar (repositório, agente ou skill) vira um aviso no canto da tela.
 
 ## Testes
 

@@ -3,7 +3,7 @@
 	import Icon from '#lib/components/icon.svelte';
 	import type { Step } from '#lib/setup.ts';
 
-	let { steps }: { steps: Step[] } = $props();
+	let { steps, oncreate }: { steps: Step[]; oncreate: () => void } = $props();
 
 	const pages = {
 		repository: ['/repositories', 'Add repository'],
@@ -27,7 +27,7 @@
 				{:else if step.id !== 'board' && step.state !== 'next'}
 					<a href={resolve(pages[step.id][0])}>{pages[step.id][1]}</a>
 				{:else if step.id === 'board' && step.state === 'now'}
-					Use the form below
+					<button class="primary" onclick={oncreate}>Create board</button>
 				{:else}
 					Later
 				{/if}

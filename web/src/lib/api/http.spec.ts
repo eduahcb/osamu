@@ -30,7 +30,7 @@ describe('api', () => {
 
 	it('uses the given fetch and rejects an unexpected shape', async () => {
 		const fetch = respond(200, [{ id: 'um' }]);
-		await expect(listBoards({ fetch })).rejects.toThrow();
+		await expect(listBoards({}, { fetch })).rejects.toThrow();
 		expect(fetch).toHaveBeenCalledOnce();
 	});
 });
