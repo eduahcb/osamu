@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { flip } from 'svelte/animate';
 	import { dndzone, type DndEvent } from 'svelte-dnd-action';
-	import type { Agent, Card, Column, Repository, Run } from '#lib/types.ts';
+	import type { Agent, Card, Column, Run } from '#lib/types.ts';
 	import Icon from '#lib/components/icon.svelte';
 	import { shortTokens } from '#lib/token-usage.ts';
 	import RunAge from './run-age.svelte';
@@ -12,7 +12,6 @@
 		column: Column;
 		/** Posição no quadro, a partir de 1: é a ordem do avanço. */
 		number: number;
-		repositories: Repository[];
 		agents: Agent[];
 		/** Última execução de cada card. */
 		runs: Map<number, Run>;
@@ -23,7 +22,6 @@
 		onreorder: (cards: Card[]) => void;
 		/** Um card foi solto nesta coluna. */
 		onmove: (cardId: number, position: number) => void;
-		onadd: (title: string, repositoryId: number) => Promise<void>;
 		onrename: (name: string) => void;
 		ondelete: () => void;
 		/** Troca de lugar com a vizinha; ausente se não houver. */
@@ -36,14 +34,12 @@
 	let {
 		column,
 		number,
-		repositories,
 		agents,
 		runs,
 		usage,
 		ondrag,
 		onreorder,
 		onmove,
-		onadd,
 		onrename,
 		ondelete,
 		onleft,
@@ -61,11 +57,6 @@
 	} as const;
 	let agent = $derived(agents.find((a) => a.id === column.agent_id));
 	let rule = $derived(rules[column.advance]);
-	let title = $state('');
-	// Começa no primeiro repositório e depois mantém a sua escolha.
-	let chosen = $state<number>();
-	let repositoryId = $derived(chosen ?? repositories[0]?.id);
-
 	function consider(event: CustomEvent<DndEvent<Card>>) {
 		ondrag(true);
 		onreorder(event.detail.items);
@@ -78,13 +69,6 @@
 		// O evento chega na origem e no destino; só o destino tem o card.
 		const position = items.findIndex((card) => String(card.id) === String(info.id));
 		if (position >= 0) onmove(Number(info.id), position);
-	}
-
-	async function add(event: SubmitEvent) {
-		event.preventDefault();
-		if (!title.trim() || repositoryId === undefined) return;
-		await onadd(title, repositoryId);
-		title = '';
 	}
 </script>
 
@@ -179,22 +163,6 @@
 			</li>
 		{/each}
 	</ul>
-
-	<form onsubmit={add}>
-		<input bind:value={title} placeholder="New card" aria-label="New card title" />
-		<div class="row">
-			<select
-				aria-label="Repository"
-				value={repositoryId}
-				onchange={(event) => (chosen = Number(event.currentTarget.value))}
-			>
-				{#each repositories as repository (repository.id)}
-					<option value={repository.id}>{repository.name}</option>
-				{/each}
-			</select>
-			<button disabled={repositoryId === undefined}><Icon name="plus" />Add</button>
-		</div>
-	</form>
 </section>
 
 <style>
@@ -250,7 +218,10 @@
 		--frame: transparent;
 		display: grid;
 		justify-content: stretch;
+		align-content: start;
 		gap: var(--space-1);
+		/* sempre duas linhas, com ou sem agente, para as colunas ficarem alinhadas */
+		min-height: calc(2lh + 3 * var(--space-1));
 		margin: 0;
 		padding: var(--space-1);
 		background: transparent;
@@ -266,8 +237,7 @@
 		background: var(--color-raised);
 	}
 
-	.agent span,
-	.row {
+	.agent span {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
@@ -363,16 +333,6 @@
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
 		overflow-wrap: anywhere;
-	}
-
-	form {
-		display: grid;
-		gap: var(--space-2);
-		padding: 0 var(--px);
-	}
-
-	.row select {
-		min-width: 0;
 	}
 
 	.usage {

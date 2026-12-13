@@ -44,10 +44,10 @@ const writes: [string, () => Promise<unknown>, string, string, unknown?][] = [
 	['configure column', () => columns.configureColumn(2, config), 'PUT', '/columns/2/agent', config],
 	[
 		'create card',
-		() => cards.createCard(2, 't', 9),
+		() => cards.createCard(2, 't', 9, 'd'),
 		'POST',
 		'/columns/2/cards',
-		{ title: 't', repository_id: 9 }
+		{ title: 't', repository_id: 9, description: 'd' }
 	],
 	['update card', () => cards.updateCard(5, { title: 'x' }), 'PATCH', '/cards/5', { title: 'x' }],
 	['publish card', () => cards.publishCard(5), 'POST', '/cards/5/publish', {}],

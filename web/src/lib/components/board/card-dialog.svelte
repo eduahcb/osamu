@@ -4,6 +4,7 @@
 	import * as cardsApi from '#lib/api/cards.ts';
 	import type { CardChanges } from '#lib/api/cards.ts';
 	import * as runsApi from '#lib/api/runs.ts';
+	import MarkdownField from '#lib/components/editor/markdown-field.svelte';
 	import Icon from '#lib/components/icon.svelte';
 	import { detailedTokens, totalUsage } from '#lib/token-usage.ts';
 	import type { Artifact, Card, Repository, Run } from '#lib/types.ts';
@@ -204,7 +205,7 @@
 						{/each}
 					</select>
 				</label>
-				<label>Description <textarea bind:value={description} rows="8"></textarea></label>
+				<MarkdownField label="Description" bind:value={description} />
 				<div class="actions">
 					<button type="button" class="danger" disabled={busy} onclick={remove}>Delete</button>
 					<button class="primary" disabled={busy}>Save</button>
