@@ -37,9 +37,25 @@ test('plano com aprovação e avanço automático', async ({ page, repository, s
 	}
 
 	startRunner();
-	await column('To Do').getByLabel('Repository').selectOption({ label: repository.name });
-	await column('To Do').getByLabel('New card title').fill('divisao');
-	await column('To Do').getByRole('button', { name: 'Add', exact: true }).click();
+	// O botão da coluna abre a modal já nela; fechar com texto digitado pergunta antes.
+	await column('To Do').getByRole('button', { name: 'Add card' }).click();
+	await expect(dialog.getByLabel('Column')).toHaveValue(/\d+/);
+	await expect(dialog.getByText('planejador starts as soon as you create it.')).toBeVisible();
+	await dialog.getByLabel('Title').fill('rascunho');
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Discard' }).click();
+	await expect(dialog).toBeHidden();
+
+	// O botão do topo começa na primeira coluna, e a descrição vira preview.
+	await page.getByRole('button', { name: 'New card' }).click();
+	await dialog.getByLabel('Title').fill('divisao');
+	await dialog.getByLabel('Description text').fill('## Objetivo');
+	await dialog.getByRole('button', { name: 'Done editing Description' }).click();
+	await expect(dialog.getByRole('heading', { name: 'Objetivo' })).toBeVisible();
+	await dialog.getByRole('heading', { name: 'Objetivo' }).dblclick();
+	await expect(dialog.getByLabel('Description text')).toBeFocused();
+	await dialog.getByLabel('Repository').selectOption({ label: repository.name });
+	await dialog.getByRole('button', { name: 'Create card' }).click();
 	await expect(column('To Do').getByText('Awaiting approval')).toBeVisible();
 
 	// O documento abre formatado, e o HTML injetado pelo modelo não executa.

@@ -15,8 +15,12 @@ export type Card = v.InferOutput<typeof CardSchema>;
 
 export type CardChanges = Partial<Pick<Card, 'title' | 'description' | 'repository_id'>>;
 
-export const createCard = (columnId: number, title: string, repositoryId: number) =>
-	http.post(`/columns/${columnId}/cards`, { title, repository_id: repositoryId });
+export const createCard = (
+	columnId: number,
+	title: string,
+	repositoryId: number,
+	description: string
+) => http.post(`/columns/${columnId}/cards`, { title, repository_id: repositoryId, description });
 
 export const updateCard = (id: number, changes: CardChanges) => http.patch(`/cards/${id}`, changes);
 

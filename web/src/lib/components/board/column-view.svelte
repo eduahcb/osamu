@@ -23,7 +23,8 @@
 		onreorder: (cards: Card[]) => void;
 		/** Um card foi solto nesta coluna. */
 		onmove: (cardId: number, position: number) => void;
-		onadd: (title: string, repositoryId: number) => Promise<void>;
+		/** Pede um card novo já nesta coluna. */
+		onadd: () => void;
 		onrename: (name: string) => void;
 		ondelete: () => void;
 		/** Troca de lugar com a vizinha; ausente se não houver. */
@@ -61,11 +62,6 @@
 	} as const;
 	let agent = $derived(agents.find((a) => a.id === column.agent_id));
 	let rule = $derived(rules[column.advance]);
-	let title = $state('');
-	// Começa no primeiro repositório e depois mantém a sua escolha.
-	let chosen = $state<number>();
-	let repositoryId = $derived(chosen ?? repositories[0]?.id);
-
 	function consider(event: CustomEvent<DndEvent<Card>>) {
 		ondrag(true);
 		onreorder(event.detail.items);
@@ -78,13 +74,6 @@
 		// O evento chega na origem e no destino; só o destino tem o card.
 		const position = items.findIndex((card) => String(card.id) === String(info.id));
 		if (position >= 0) onmove(Number(info.id), position);
-	}
-
-	async function add(event: SubmitEvent) {
-		event.preventDefault();
-		if (!title.trim() || repositoryId === undefined) return;
-		await onadd(title, repositoryId);
-		title = '';
 	}
 </script>
 
@@ -180,21 +169,15 @@
 		{/each}
 	</ul>
 
-	<form onsubmit={add}>
-		<input bind:value={title} placeholder="New card" aria-label="New card title" />
-		<div class="row">
-			<select
-				aria-label="Repository"
-				value={repositoryId}
-				onchange={(event) => (chosen = Number(event.currentTarget.value))}
-			>
-				{#each repositories as repository (repository.id)}
-					<option value={repository.id}>{repository.name}</option>
-				{/each}
-			</select>
-			<button disabled={repositoryId === undefined}><Icon name="plus" />Add</button>
-		</div>
-	</form>
+	<button
+		type="button"
+		class="add"
+		aria-label="Add card to {column.name}"
+		disabled={repositories.length === 0}
+		onclick={onadd}
+	>
+		<Icon name="plus" />Add card
+	</button>
 </section>
 
 <style>
@@ -266,8 +249,7 @@
 		background: var(--color-raised);
 	}
 
-	.agent span,
-	.row {
+	.agent span {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
@@ -363,16 +345,6 @@
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
 		overflow-wrap: anywhere;
-	}
-
-	form {
-		display: grid;
-		gap: var(--space-2);
-		padding: 0 var(--px);
-	}
-
-	.row select {
-		min-width: 0;
 	}
 
 	.usage {

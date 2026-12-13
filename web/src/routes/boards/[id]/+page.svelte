@@ -7,6 +7,8 @@
 	import CardDialog from '#lib/components/board/card-dialog.svelte';
 	import ColumnDialog from '#lib/components/board/column-dialog.svelte';
 	import ColumnView from '#lib/components/board/column-view.svelte';
+	import NewCardDialog from '#lib/components/board/new-card-dialog.svelte';
+	import type { NewCard } from '#lib/components/board/new-card-dialog.svelte';
 	import Icon from '#lib/components/icon.svelte';
 	import type { Card, Column, ColumnConfig } from '#lib/types.ts';
 	import type { PageProps } from './$types';
@@ -18,6 +20,8 @@
 	let columns = $derived(data.view.columns);
 	let selected = $state<Card | null>(null);
 	let configuring = $state<Column | null>(null);
+	// A coluna do card que está sendo criado.
+	let adding = $state<number | null>(null);
 	let newColumn = $state('');
 	let error = $state('');
 	// undefined até o server responder, para o aviso não piscar na abertura.
@@ -50,6 +54,11 @@
 		columns = columns.map((column) => (column.id === columnId ? { ...column, cards } : column));
 	}
 
+	async function createCard(card: NewCard) {
+		await cardsApi.createCard(card.columnId, card.title, card.repositoryId, card.description);
+		await invalidate('app:board');
+	}
+
 	async function addColumn(event: SubmitEvent) {
 		event.preventDefault();
 		if (!newColumn.trim()) return;
@@ -63,6 +72,13 @@
 	{#if data.repositories.length === 0}
 		<p><a href={resolve('/repositories')}>Add a repository</a> to create cards.</p>
 	{/if}
+	<button
+		class="primary new"
+		disabled={data.repositories.length === 0 || columns.length === 0}
+		onclick={() => (adding = columns[0].id)}
+	>
+		<Icon name="plus" />New card
+	</button>
 </header>
 
 {#if runnerConnected === false}
@@ -85,8 +101,7 @@
 			onreorder={(cards: Card[]) => setCards(column.id, cards)}
 			onmove={(cardId: number, position: number) =>
 				change(() => cardsApi.moveCard(cardId, column.id, position))}
-			onadd={(title: string, repositoryId: number) =>
-				change(() => cardsApi.createCard(column.id, title, repositoryId))}
+			onadd={() => (adding = column.id)}
 			onrename={(name: string) => change(() => columnsApi.renameColumn(column.id, name))}
 			ondelete={() => change(() => columnsApi.deleteColumn(column.id))}
 			onleft={index > 0
@@ -106,6 +121,17 @@
 		<button><Icon name="plus" />Add column</button>
 	</form>
 </div>
+
+{#if adding !== null}
+	<NewCardDialog
+		{columns}
+		repositories={data.repositories}
+		agents={data.agents}
+		columnId={adding}
+		onclose={() => (adding = null)}
+		oncreate={createCard}
+	/>
+{/if}
 
 {#if configuring}
 	{@const column = configuring}
@@ -141,9 +167,13 @@
 	header {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
+		align-items: center;
 		gap: var(--space-4);
 		padding: var(--space-6) var(--space-6) var(--space-2);
+	}
+
+	.new {
+		margin-left: auto;
 	}
 
 	.error,

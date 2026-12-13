@@ -153,7 +153,7 @@
 		field-sizing: content;
 		resize: vertical;
 		border: 0;
-		font-family: var(--font-label);
+		font-family: var(--font-body);
 		font-size: var(--font-size-1);
 	}
 
