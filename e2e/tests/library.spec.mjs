@@ -19,11 +19,15 @@ test('cadastrar skill e agente', async ({ page, problems }, testInfo) => {
 	await expect(page.getByText('Como planejar')).toBeVisible();
 
 	await page.getByRole('link', { name: 'Agents' }).click();
-	await page.getByRole('button', { name: 'New agent' }).click();
-	await dialog.getByLabel('Name').fill('arquiteto');
-	await dialog.getByLabel('Add skill').selectOption({ label: 'planejar' });
-	await dialog.getByRole('button', { name: 'Save' }).click();
-	await expect(dialog).toBeHidden();
+	await page.getByRole('link', { name: 'New agent' }).click();
+	await page.getByLabel('Name', { exact: true }).fill('arquiteto');
+	await page.getByRole('button', { name: 'Add skill' }).click();
+	await dialog.getByRole('button', { name: 'planejar' }).click();
+	await expect(dialog.getByRole('heading', { name: 'Passos' })).toBeVisible();
+	await dialog.getByRole('button', { name: 'Add to workflow' }).click();
+	await expect(page.getByRole('list', { name: 'Workflow' })).toContainText('planejar');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('table', { name: 'Agents' })).toBeVisible();
 
 	await page.getByRole('link', { name: 'Skills' }).click();
 	await page.getByRole('button', { name: 'Remove planejar' }).click();

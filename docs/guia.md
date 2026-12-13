@@ -353,6 +353,12 @@ achar o agente: o modelo não a recebe. A tela de skills é igual, sem o modelo.
 A skill tem página própria (`/skills/new` e `/skills/:id`). O `SKILL.md` e os demais arquivos (**Files**) aparecem formatados; duplo clique
 ou **Edit** mostra o markdown. Só o **Save** grava, criando uma versão nova.
 
+## Editar um agente
+
+O agente tem página própria (`/agents/new` e `/agents/:id`): permissões em cima, instruções à esquerda
+e o workflow de skills à direita. Arraste os cards para mudar a ordem (pelo teclado: Espaço, setas e
+Espaço). Clicar em um card abre uma drawer com o preview da skill; **Add skill** procura outra.
+
 ## Testes
 
 | Comando | O que roda |
