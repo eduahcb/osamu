@@ -9,7 +9,7 @@
 	import Icon from '#lib/components/icon.svelte';
 	import Pagination from '#lib/components/pagination.svelte';
 	import SetupSteps from '#lib/components/setup-steps.svelte';
-	import { setupDone, setupSteps } from '#lib/setup.ts';
+	import { setupSteps } from '#lib/setup.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -23,7 +23,6 @@
 			board: data.hasBoards ? 1 : 0
 		})
 	);
-	let ready = $derived(setupDone(steps));
 
 	const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
 	const address = (q: string, page: number) => resolve('/') + boardQuery(q, page);
@@ -54,19 +53,18 @@
 
 <main class="page">
 	<header>
-		<h1>{ready ? 'Boards' : 'Set up your factory'}</h1>
+		<h1>{data.hasBoards ? 'Boards' : 'Set up your factory'}</h1>
 		<button class="primary" onclick={() => (creating = true)}>
 			<Icon name="plus" />New board
 		</button>
 	</header>
 
-	{#if !ready}
+	{#if !data.hasBoards}
 		<p>Four steps until an agent can work on your first card.</p>
 		<SetupSteps {steps} oncreate={() => (creating = true)} />
 	{/if}
 
 	{#if data.hasBoards}
-		{#if !ready}<h2>Boards</h2>{/if}
 		<form
 			role="search"
 			onsubmit={(event) => {

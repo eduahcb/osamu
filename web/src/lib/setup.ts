@@ -33,7 +33,3 @@ export function setupSteps(counts: Counts): Step[] {
 		return { id, title, detail, state, count };
 	});
 }
-
-/** Skills são opcionais: não seguram o fim da configuração. */
-export const setupDone = (steps: Step[]) =>
-	steps.every((step) => step.state === 'done' || step.state === 'optional');
