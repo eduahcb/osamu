@@ -26,7 +26,8 @@ test('cadastrar skill e agente', async ({ page, problems }, testInfo) => {
 
 	await page.getByRole('link', { name: 'Skills' }).click();
 	await page.getByRole('button', { name: 'Remove planejar' }).click();
-	await expect(page.getByRole('alert')).toContainText('used by arquiteto');
+	await dialog.getByRole('button', { name: 'Remove' }).click();
+	await expect(dialog.getByRole('alert')).toContainText('used by arquiteto');
 	// A recusa (409) aparece no console do navegador; é o esperado aqui.
 	problems.length = 0;
 });
