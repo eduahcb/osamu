@@ -71,6 +71,7 @@
 
 <style>
 	section {
+		max-width: 46rem;
 		display: grid;
 		gap: var(--space-3);
 		justify-items: start;

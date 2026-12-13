@@ -355,8 +355,8 @@ ou **Edit** mostra o markdown. Só o **Save** grava, criando uma versão nova.
 
 ## Editar um agente
 
-O agente tem página própria (`/agents/new` e `/agents/:id`): permissões em cima, instruções à esquerda
-e o workflow de skills à direita. Arraste os cards para mudar a ordem (pelo teclado: Espaço, setas e
+O agente tem página própria (`/agents/new` e `/agents/:id`): permissões em cima, depois as instruções e, embaixo,
+o workflow de skills. Arraste os cards para mudar a ordem (pelo teclado: Espaço, setas e
 Espaço). Clicar em um card abre uma drawer com o preview da skill; **Add skill** procura outra.
 
 ## Testes
