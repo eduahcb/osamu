@@ -2,7 +2,14 @@
 INSERT INTO boards (name) VALUES ($1) RETURNING *;
 
 -- name: ListBoards :many
-SELECT * FROM boards ORDER BY id;
+-- "search" já chega com os curingas escapados.
+SELECT * FROM boards
+WHERE name ILIKE '%' || sqlc.arg(search)::text || '%'
+ORDER BY id DESC
+LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(skip);
+
+-- name: CountBoards :one
+SELECT count(*) FROM boards WHERE name ILIKE '%' || sqlc.arg(search)::text || '%';
 
 -- name: GetBoard :one
 SELECT * FROM boards WHERE id = $1;

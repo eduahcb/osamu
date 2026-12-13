@@ -7,7 +7,12 @@ import (
 
 func TestListsAndEdits(t *testing.T) {
 	srv := newServer(t)
-	for _, path := range []string{"/api/boards", "/api/repositories", "/api/skills", "/api/agents"} {
+	var boards boardPage
+	call(t, srv, "GET", "/api/boards", "", 200, &boards)
+	if boards.Items == nil || len(boards.Items) != 0 || boards.Total != 0 {
+		t.Errorf("quadros no começo: %+v", boards)
+	}
+	for _, path := range []string{"/api/repositories", "/api/skills", "/api/agents"} {
 		var list []any
 		call(t, srv, "GET", path, "", 200, &list)
 		if list == nil || len(list) != 0 {

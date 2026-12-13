@@ -9,6 +9,17 @@ import (
 	"context"
 )
 
+const countBoards = `-- name: CountBoards :one
+SELECT count(*) FROM boards WHERE name ILIKE '%' || $1::text || '%'
+`
+
+func (q *Queries) CountBoards(ctx context.Context, search string) (int64, error) {
+	row := q.db.QueryRow(ctx, countBoards, search)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countCardsInColumn = `-- name: CountCardsInColumn :one
 SELECT count(*) FROM cards WHERE column_id = $1
 `
@@ -213,11 +224,21 @@ func (q *Queries) GetColumn(ctx context.Context, id int64) (BoardColumn, error) 
 }
 
 const listBoards = `-- name: ListBoards :many
-SELECT id, name, created_at FROM boards ORDER BY id
+SELECT id, name, created_at FROM boards
+WHERE name ILIKE '%' || $1::text || '%'
+ORDER BY id DESC
+LIMIT $3 OFFSET $2
 `
 
-func (q *Queries) ListBoards(ctx context.Context) ([]Board, error) {
-	rows, err := q.db.Query(ctx, listBoards)
+type ListBoardsParams struct {
+	Search   string `json:"search"`
+	Skip     int32  `json:"skip"`
+	PageSize int32  `json:"page_size"`
+}
+
+// "search" já chega com os curingas escapados.
+func (q *Queries) ListBoards(ctx context.Context, arg ListBoardsParams) ([]Board, error) {
+	rows, err := q.db.Query(ctx, listBoards, arg.Search, arg.Skip, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}

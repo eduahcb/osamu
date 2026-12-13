@@ -49,8 +49,42 @@ func (s *Service) CreateBoard(ctx context.Context, name string) (db.Board, error
 	return s.store.Queries().CreateBoard(ctx, name)
 }
 
-func (s *Service) ListBoards(ctx context.Context) ([]db.Board, error) {
-	return s.store.Queries().ListBoards(ctx)
+// BoardsPerPage é o tamanho de uma página da lista de quadros.
+const BoardsPerPage = 10
+
+// Com isto o deslocamento cabe em um int32.
+const maxPage = 1_000_000
+
+// BoardPage é uma página da lista, com o total de quadros que a busca encontrou.
+type BoardPage struct {
+	Items    []db.Board `json:"items"`
+	Total    int64      `json:"total"`
+	Page     int        `json:"page"`
+	PageSize int        `json:"page_size"`
+}
+
+// Sem isto, "%" e "_" digitados na busca seriam curingas do ILIKE.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// ListBoards devolve os quadros mais novos primeiro. A página começa em 1.
+func (s *Service) ListBoards(ctx context.Context, search string, page int) (BoardPage, error) {
+	if page < 1 || page > maxPage {
+		return BoardPage{}, fmt.Errorf("%w: invalid page", ErrInvalid)
+	}
+	search = likeEscaper.Replace(strings.TrimSpace(search))
+	out := BoardPage{Page: page, PageSize: BoardsPerPage}
+	// Total e itens da mesma foto do banco.
+	err := s.store.InSnapshot(ctx, func(q *db.Queries) error {
+		var err error
+		if out.Total, err = q.CountBoards(ctx, search); err != nil {
+			return err
+		}
+		out.Items, err = q.ListBoards(ctx, db.ListBoardsParams{
+			Search: search, PageSize: BoardsPerPage, Skip: int32((page - 1) * BoardsPerPage),
+		})
+		return err
+	})
+	return out, err
 }
 
 func (s *Service) View(ctx context.Context, boardID int64) (View, error) {
