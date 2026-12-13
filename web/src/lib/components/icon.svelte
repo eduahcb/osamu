@@ -11,6 +11,8 @@
 	import check from 'pixelarticons/svg/check.svg?raw';
 	import clock from 'pixelarticons/svg/clock.svg?raw';
 	import close from 'pixelarticons/svg/close.svg?raw';
+	import github from 'pixelarticons/svg/github.svg?raw';
+	import integration from 'pixelarticons/svg/plug.svg?raw';
 	import hand from 'pixelarticons/svg/hand.svg?raw';
 	import loader from 'pixelarticons/svg/loader.svg?raw';
 	import plus from 'pixelarticons/svg/plus.svg?raw';
@@ -30,7 +32,9 @@
 		check,
 		clock,
 		close,
+		github,
 		hand,
+		integration,
 		loader,
 		moon,
 		plus,

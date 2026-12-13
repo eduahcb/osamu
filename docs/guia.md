@@ -326,6 +326,11 @@ parte do nome, e ela e a página ficam na URL. A API é `GET /api/boards?q=&page
 Enquanto não há quadro, aparecem os primeiros passos. Depois disso, o que ainda falta para um agente
 rodar (repositório, agente ou skill) vira um aviso no canto da tela.
 
+## Menu e integrações
+
+Repositories, Integrations e a troca de tema ficam no menu **Workspace**, no rodapé. A tela de
+integrações mostra o GitHub, ainda sem conexão de verdade.
+
 ## Testes
 
 | Comando | O que roda |

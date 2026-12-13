@@ -196,8 +196,9 @@ inteiro abre com o clique; pelo teclado, o título é o botão.
 
 ### Navigation
 
-Ícone e nome. A página atual é um bloco verde. A troca de tema e o estado do runner ficam no rodapé do
-menu.
+Ícone e nome. A página atual é um bloco verde. O menu principal é o do trabalho (Boards, Agents,
+Skills). No rodapé, o avatar **Workspace** abre o que se mexe pouco (Repositories, Integrations e o
+tema); abaixo dele, o estado do runner, sempre visível.
 
 ### Card dialog
 
