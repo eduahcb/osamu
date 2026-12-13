@@ -229,6 +229,12 @@ Skill (e agente) se editam em página própria: voltar, título, **Cancel** e **
 aparece como página; duplo clique ou **Edit** mostra o texto, com **Done** e **Cancel**. Só o **Save**
 grava. Sair com mudanças pede confirmação.
 
+### Workflow e drawer
+
+As skills de um agente são cards numerados, ligados por um fio, arrastáveis. A drawer entra pela
+direita sobre o fundo escurecido: busca e lista em cima (ao adicionar), preview do markdown embaixo e
+a ação no rodapé.
+
 ### Snackbar
 
 No canto inferior direito, em elevado com moldura de borda forte: ícone, uma frase, o link que resolve
