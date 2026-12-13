@@ -32,7 +32,7 @@ func buildArgs(task executor.Task) ([]string, error) {
 	for _, t := range task.Tools {
 		n, ok := toolNames[t]
 		if !ok {
-			return nil, fmt.Errorf("ferramenta desconhecida: %q", t)
+			return nil, fmt.Errorf("unknown tool: %q", t)
 		}
 		names = append(names, n...)
 	}
@@ -79,10 +79,10 @@ func (e Executor) Run(ctx context.Context, task executor.Task, emit func(executo
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return fmt.Errorf("abrir saída do claude: %w", err)
+		return fmt.Errorf("open claude output: %w", err)
 	}
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("iniciar claude: %w", err)
+		return fmt.Errorf("start claude: %w", err)
 	}
 
 	finished, readErr := readStream(stdout, emit)
@@ -93,15 +93,15 @@ func (e Executor) Run(ctx context.Context, task executor.Task, emit func(executo
 
 	switch {
 	case ctx.Err() != nil:
-		return fmt.Errorf("execução interrompida: %w", ctx.Err())
+		return fmt.Errorf("run interrupted: %w", ctx.Err())
 	case readErr != nil:
 		return readErr
 	case finished != nil && finished.IsError:
-		return fmt.Errorf("o agente terminou com erro: %s", finished.Text)
+		return fmt.Errorf("the agent finished with an error: %s", finished.Text)
 	case waitErr != nil:
-		return fmt.Errorf("claude falhou: %w: %s", waitErr, strings.TrimSpace(stderr.String()))
+		return fmt.Errorf("claude failed: %w: %s", waitErr, strings.TrimSpace(stderr.String()))
 	case finished == nil:
-		return errors.New("o claude saiu sem informar o resultado")
+		return errors.New("claude exited without reporting a result")
 	}
 	return nil
 }
@@ -129,7 +129,7 @@ func readStream(r io.Reader, emit func(executor.Event)) (*executor.Event, error)
 			return finished, nil
 		}
 		if err != nil {
-			return finished, fmt.Errorf("ler saída do claude: %w", err)
+			return finished, fmt.Errorf("read claude output: %w", err)
 		}
 	}
 }

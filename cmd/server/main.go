@@ -1,0 +1,72 @@
+// Comando server: a API do Osamu.
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"osamu/internal/server/api"
+	"osamu/internal/server/board"
+	"osamu/internal/server/store"
+)
+
+func main() {
+	if err := run(); err != nil {
+		slog.Error("server stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+// run só lê a configuração, monta as peças e inicia.
+func run() error {
+	// SIGTERM é o que o air envia antes de reiniciar.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	dbURL := env("OSAMU_DATABASE_URL", "postgres://osamu:osamu@127.0.0.1:5432/osamu?sslmode=disable")
+	// Só escuta na própria máquina: ainda não há login.
+	addr := env("OSAMU_ADDR", "127.0.0.1:8080")
+
+	st, err := store.Open(ctx, dbURL)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           api.New(board.NewService(st)),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	// ListenAndServe bloqueia, então roda em outra goroutine.
+	failed := make(chan error, 1)
+	go func() { failed <- srv.ListenAndServe() }()
+	slog.Info("listening", "address", "http://"+addr)
+
+	select {
+	case err := <-failed:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		// Desligamento gracioso: termina as requisições em andamento.
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return srv.Shutdown(shutdown)
+	}
+}
+
+func env(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}

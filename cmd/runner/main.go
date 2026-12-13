@@ -19,7 +19,7 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "erro:", err)
+		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
 }
@@ -29,14 +29,14 @@ func run() error {
 		return err
 	}
 
-	engine := flag.String("executor", "runtime", "quem roda o loop: runtime (nosso) ou claude")
-	listModels := flag.Bool("list-models", false, "lista os modelos do provedor e sai")
-	maxTurns := flag.Int("max-turns", 20, "limite de voltas do Agent Runtime")
-	repo := flag.String("repo", "", "pasta onde o agente vai trabalhar (obrigatório)")
-	prompt := flag.String("prompt", "", "o que pedir ao agente (obrigatório)")
-	model := flag.String("model", "", "modelo (padrão: OSAMU_MODEL no runtime, sonnet no claude)")
-	tools := flag.String("tools", "read,edit", "permissões: read, edit, terminal")
-	timeout := flag.Duration("timeout", 5*time.Minute, "tempo máximo da execução")
+	engine := flag.String("executor", "runtime", "who runs the loop: runtime (ours) or claude")
+	listModels := flag.Bool("list-models", false, "list the provider models and exit")
+	maxTurns := flag.Int("max-turns", 20, "maximum turns for the Agent Runtime")
+	repo := flag.String("repo", "", "directory the agent will work in (required)")
+	prompt := flag.String("prompt", "", "what to ask the agent (required)")
+	model := flag.String("model", "", "model (default: OSAMU_MODEL for runtime, sonnet for claude)")
+	tools := flag.String("tools", "read,edit", "permissions: read, edit, terminal")
+	timeout := flag.Duration("timeout", 5*time.Minute, "maximum run time")
 	flag.Parse()
 
 	client := agentruntime.Client{BaseURL: os.Getenv("OSAMU_BASE_URL"), APIKey: os.Getenv("OSAMU_API_KEY")}
@@ -64,12 +64,12 @@ func run() error {
 			*model = "sonnet"
 		}
 	default:
-		return fmt.Errorf("executor desconhecido: %q", *engine)
+		return fmt.Errorf("unknown executor: %q", *engine)
 	}
 
 	if *repo == "" || *prompt == "" {
 		flag.Usage()
-		return errors.New("informe --repo e --prompt")
+		return errors.New("--repo and --prompt are required")
 	}
 
 	dir, err := filepath.Abs(*repo)
@@ -77,14 +77,14 @@ func run() error {
 		return err
 	}
 	if dir, err = filepath.EvalSymlinks(dir); err != nil {
-		return fmt.Errorf("repositório: %w", err)
+		return fmt.Errorf("repository: %w", err)
 	}
 
 	task := executor.Task{Dir: dir, Prompt: *prompt, Model: *model}
 	for _, t := range strings.Split(*tools, ",") {
 		task.Tools = append(task.Tools, executor.Tool(strings.TrimSpace(t)))
 		if strings.TrimSpace(t) == string(executor.ToolTerminal) {
-			fmt.Fprintln(os.Stderr, "aviso: o terminal não fica preso à pasta do repositório")
+			fmt.Fprintln(os.Stderr, "warning: the terminal is not confined to the repository directory")
 		}
 	}
 
@@ -100,26 +100,26 @@ func run() error {
 func printEvent(dir string, e executor.Event) {
 	switch e.Kind {
 	case executor.KindStarted:
-		fmt.Printf("[início]     modelo: %s | ferramentas: %s\n", e.Model, strings.Join(e.Tools, ", "))
+		fmt.Printf("[start]       model: %s | tools: %s\n", e.Model, strings.Join(e.Tools, ", "))
 	case executor.KindMessage:
-		fmt.Printf("[agente]     %s\n", e.Text)
+		fmt.Printf("[agent]       %s\n", e.Text)
 	case executor.KindToolCall:
-		fmt.Printf("[ferramenta] %s %s\n", e.Tool, describeInput(dir, e.Input))
+		fmt.Printf("[tool]        %s %s\n", e.Tool, describeInput(dir, e.Input))
 	case executor.KindToolResult:
-		label := "[resultado] "
+		label := "[result]     "
 		if e.IsError {
-			label = "[falhou]    "
+			label = "[failed]     "
 		}
 		fmt.Printf("%s %s\n", label, summarize(e.Text))
 	case executor.KindDenied:
-		fmt.Printf("[negado]     %s: %s\n", e.Tool, e.Text)
+		fmt.Printf("[denied]      %s: %s\n", e.Tool, e.Text)
 	case executor.KindFinished:
-		fmt.Printf("[fim]        %d turnos · %s", e.Turns, e.Duration.Round(100*time.Millisecond))
+		fmt.Printf("[done]        %d turns · %s", e.Turns, e.Duration.Round(100*time.Millisecond))
 		if e.Tokens > 0 {
 			fmt.Printf(" · %d tokens", e.Tokens)
 		}
 		if e.CostUSD > 0 {
-			fmt.Printf(" · US$ %.4f (estimado)", e.CostUSD)
+			fmt.Printf(" · US$ %.4f (estimated)", e.CostUSD)
 		}
 		fmt.Println()
 	}
@@ -143,7 +143,7 @@ func summarize(s string) string {
 		first = string(r[:100]) + "…"
 	}
 	if more {
-		first += fmt.Sprintf(" (+%d linhas)", strings.Count(rest, "\n")+1)
+		first += fmt.Sprintf(" (+%d lines)", strings.Count(rest, "\n")+1)
 	}
 	return first
 }

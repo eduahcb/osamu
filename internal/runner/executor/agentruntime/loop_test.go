@@ -94,7 +94,7 @@ func TestProtections(t *testing.T) {
 		var tc toolCall
 		tc.Function.Name, tc.Function.Arguments = c[0], c[1]
 		out := runTool(root, tools, tc, func(executor.Event) {})
-		if !strings.HasPrefix(out, "erro:") || strings.Contains(out, "SEGREDO") {
+		if !strings.HasPrefix(out, "error:") || strings.Contains(out, "SEGREDO") {
 			t.Errorf("%s %s = %q", c[0], c[1], out)
 		}
 	}

@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: osamu
+      POSTGRES_PASSWORD: osamu # só para desenvolvimento local
+      POSTGRES_DB: osamu
+    ports:
+      - "127.0.0.1:5432:5432" # não expõe o banco na rede
+    volumes:
+      - pgdata:/var/lib/postgresql # a partir do 18, monta-se esta pasta
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U osamu"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

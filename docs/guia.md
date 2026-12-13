@@ -11,8 +11,8 @@ O agente faz o trabalho da etapa, e você revisa antes de o card avançar.
 
 É também um projeto de estudo de **harness engineering** e **agent orchestration**.
 
-> **Estado atual:** existe o runner no terminal, com o Agent Runtime próprio e o executor do Claude Code.
-> O kanban, o server e a tela ainda estão por fazer. Este guia descreve o desenho completo e marca o que já existe.
+> **Estado atual:** existem o runner no terminal (com o Agent Runtime próprio e o executor do Claude Code)
+> e a API do kanban. Ainda faltam ligar os dois e fazer a tela. Este guia descreve o desenho completo e marca o que já existe.
 
 ## Conceitos
 
@@ -79,10 +79,10 @@ Há também um limite de voltas, para um agente confuso não rodar para sempre.
 Uma execução real:
 
 ```
-[ferramenta] list_files .
-[ferramenta] read_file main.go
-[agente]     O arquivo define uma função de soma...
-[fim]        3 turnos · 2.6s · 818 tokens
+[tool]        list_files .
+[tool]        read_file main.go
+[agent]       O arquivo define uma função de soma...
+[done]        3 turns · 2.6s · 818 tokens
 ```
 
 ## Arquitetura
@@ -102,8 +102,8 @@ flowchart LR
 | Peça | O que é | O que faz | Onde roda | Existe? |
 |---|---|---|---|---|
 | Web | A tela (SvelteKit) | Mostra o quadro e o que os agentes estão fazendo | Navegador | Não |
-| Server | O cérebro (Go) | Guarda os dados, controla o quadro e decide o que roda | Sua máquina ou um servidor | Não |
-| PostgreSQL | O banco | Projetos, cards, skills, agentes e artefatos | Junto do server | Não |
+| Server | O cérebro (Go) | Guarda os dados, controla o quadro e decide o que roda | Sua máquina ou um servidor | Sim, só o kanban |
+| PostgreSQL | O banco | Projetos, cards, skills, agentes e artefatos | Junto do server | Sim, projetos, colunas e cards |
 | Runner | O braço (Go) | Recebe o trabalho, roda o agente e devolve o que aconteceu | Máquina onde está o código | Sim, no terminal |
 | Executor | A interface de quem roda o loop | Permite trocar de harness sem mudar o resto | Dentro do runner | Sim |
 | Agent Runtime | O nosso harness | Roda o Agent Loop | Dentro do runner | Sim, versão mínima |
@@ -154,6 +154,36 @@ Para entender o runtime pelo código, leia em `internal/runner/executor/agentrun
 
 O que você pede e os arquivos lidos são enviados ao provedor do modelo. Em planos gratuitos, esse
 conteúdo pode ser usado para treinamento.
+
+## O kanban (API)
+
+Precisa também de Docker, para o PostgreSQL 18.
+
+```bash
+make dev        # sobe o banco e o server, com recarga automática (air)
+make test       # os testes da API usam um banco temporário
+make generate   # regenera o código depois de mudar o SQL (sqlc)
+make db-stop    # desliga o banco
+```
+
+Em outro terminal, monte um quadro (os ids abaixo valem para um banco recém-criado):
+
+```bash
+api=http://127.0.0.1:8080/api
+json='Content-Type: application/json'
+
+curl -X POST $api/projects -H "$json" -d '{"name":"demo","repo_path":"/tmp/demo"}'
+curl -X POST $api/projects/1/columns -H "$json" -d '{"name":"Especificar"}'
+curl -X POST $api/projects/1/columns -H "$json" -d '{"name":"Planejar"}'
+curl -X POST $api/columns/1/cards -H "$json" -d '{"title":"Adicionar login"}'
+curl -X POST $api/cards/1/move -H "$json" -d '{"column_id":2,"position":0}'
+curl $api/projects/1/board
+```
+
+A API não tem login. Ela escuta só na sua máquina e **não deve ser exposta na internet**.
+
+Ordem de leitura do código, em `internal/server/`: `store/migrations`, `store/queries`, `board`, `api`,
+e por fim `cmd/server/main.go`.
 
 ## Onde ler mais
 

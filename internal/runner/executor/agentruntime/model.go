@@ -54,16 +54,16 @@ func (c Client) do(ctx context.Context, method, path string, body any, out any) 
 
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("chamar o modelo: %w", err)
+		return fmt.Errorf("call model: %w", err)
 	}
 	defer res.Body.Close()
 
 	data, err := io.ReadAll(io.LimitReader(res.Body, 10<<20))
 	if err != nil {
-		return fmt.Errorf("ler resposta: %w", err)
+		return fmt.Errorf("read response: %w", err)
 	}
 	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("o provedor respondeu %s: %s", res.Status, strings.TrimSpace(string(data)))
+		return fmt.Errorf("provider returned %s: %s", res.Status, strings.TrimSpace(string(data)))
 	}
 	return json.Unmarshal(data, out)
 }
@@ -86,7 +86,7 @@ func (c Client) chat(ctx context.Context, model string, messages []any, tools []
 		return reply{}, err
 	}
 	if len(out.Choices) == 0 {
-		return reply{}, fmt.Errorf("o provedor não devolveu nenhuma resposta")
+		return reply{}, fmt.Errorf("the provider returned no response")
 	}
 
 	var msg struct {
@@ -95,7 +95,7 @@ func (c Client) chat(ctx context.Context, model string, messages []any, tools []
 	}
 	raw := out.Choices[0].Message
 	if err := json.Unmarshal(raw, &msg); err != nil {
-		return reply{}, fmt.Errorf("mensagem inesperada: %w", err)
+		return reply{}, fmt.Errorf("unexpected message: %w", err)
 	}
 	return reply{Raw: raw, Text: msg.Content, ToolCalls: msg.ToolCalls, Tokens: out.Usage.TotalTokens}, nil
 }

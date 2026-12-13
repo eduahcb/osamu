@@ -25,7 +25,7 @@ type Runtime struct {
 
 func (r Runtime) Run(ctx context.Context, task executor.Task, emit func(executor.Event)) error {
 	if r.Client.BaseURL == "" || task.Model == "" {
-		return errors.New("configure OSAMU_BASE_URL e OSAMU_MODEL")
+		return errors.New("set OSAMU_BASE_URL and OSAMU_MODEL")
 	}
 	tools, err := toolsFor(task.Tools)
 	if err != nil {
@@ -34,7 +34,7 @@ func (r Runtime) Run(ctx context.Context, task executor.Task, emit func(executor
 	// os.Root só deixa abrir o que está dentro da pasta, mesmo com "../" ou links.
 	root, err := os.OpenRoot(task.Dir)
 	if err != nil {
-		return fmt.Errorf("abrir repositório: %w", err)
+		return fmt.Errorf("open repository: %w", err)
 	}
 	defer root.Close()
 
@@ -93,7 +93,7 @@ func (r Runtime) Run(ctx context.Context, task executor.Task, emit func(executor
 		}
 	}
 
-	return fmt.Errorf("o agente não terminou em %d voltas", maxTurns)
+	return fmt.Errorf("the agent did not finish within %d turns", maxTurns)
 }
 
 // runTool nunca interrompe o loop: o erro vira resultado, e o modelo pode corrigir.
@@ -106,7 +106,7 @@ func runTool(root *os.Root, tools map[string]tool, call toolCall, emit func(exec
 	t, allowed := tools[name]
 	switch {
 	case !allowed:
-		err = fmt.Errorf("%w: a ferramenta %s não está liberada", errDenied, name)
+		err = fmt.Errorf("%w: tool %s is not allowed", errDenied, name)
 	case err == nil:
 		if err = checkPath(args.Path); err == nil {
 			out, err = t.run(root, args)
@@ -117,7 +117,7 @@ func runTool(root *os.Root, tools map[string]tool, call toolCall, emit func(exec
 		emit(executor.Event{Kind: executor.KindDenied, Tool: name, Text: err.Error()})
 	}
 	if err != nil {
-		out = "erro: " + err.Error()
+		out = "error: " + err.Error()
 	}
 	emit(executor.Event{Kind: executor.KindToolResult, Text: out, IsError: err != nil})
 	return out

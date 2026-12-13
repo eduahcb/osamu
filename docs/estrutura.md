@@ -15,7 +15,7 @@ factory/
 │   │   ├── library/      # código de skills, references e agentes
 │   │   ├── orchestrator/ # fila e estados das execuções
 │   │   ├── hub/          # conexões com os runners
-│   │   └── store/        # PostgreSQL e migrações
+│   │   └── store/        # migrations/, queries/ e db/ (gerado pelo sqlc)
 │   └── runner/
 │       ├── client/       # conexão com o server
 │       ├── worktree/     # cópia de trabalho de cada card

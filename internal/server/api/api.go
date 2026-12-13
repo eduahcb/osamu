@@ -1,0 +1,95 @@
+// Package api recebe HTTP, chama o domínio e responde em JSON. Sem regra de negócio.
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"mime"
+	"net/http"
+	"strconv"
+
+	"osamu/internal/server/board"
+)
+
+type handler struct {
+	board *board.Service
+}
+
+// New monta as rotas. Os padrões "MÉTODO /caminho/{id}" são do próprio net/http.
+func New(b *board.Service) http.Handler {
+	h := &handler{board: b}
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /api/projects", h.listProjects)
+	mux.HandleFunc("POST /api/projects", h.createProject)
+	mux.HandleFunc("GET /api/projects/{id}/board", h.getBoard)
+
+	mux.HandleFunc("POST /api/projects/{id}/columns", h.createColumn)
+	mux.HandleFunc("PATCH /api/columns/{id}", h.renameColumn)
+	mux.HandleFunc("POST /api/columns/{id}/move", h.moveColumn)
+	mux.HandleFunc("DELETE /api/columns/{id}", h.deleteColumn)
+
+	mux.HandleFunc("POST /api/columns/{id}/cards", h.createCard)
+	mux.HandleFunc("PATCH /api/cards/{id}", h.updateCard)
+	mux.HandleFunc("POST /api/cards/{id}/move", h.moveCard)
+	mux.HandleFunc("DELETE /api/cards/{id}", h.deleteCard)
+
+	return mux
+}
+
+// pathID lê o {id} da rota.
+func pathID(r *http.Request) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("%w: id %q", board.ErrInvalid, r.PathValue("id"))
+	}
+	return id, nil
+}
+
+// decode lê o corpo JSON.
+func decode(w http.ResponseWriter, r *http.Request, into any) error {
+	// Exigir este Content-Type impede que um site qualquer, aberto no seu
+	// navegador, envie comandos para o servidor local.
+	if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct != "application/json" {
+		return fmt.Errorf("%w: use Content-Type: application/json", board.ErrInvalid)
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(into); err != nil {
+		return fmt.Errorf("%w: JSON: %v", board.ErrInvalid, err)
+	}
+	return nil
+}
+
+func respond(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(body); err != nil {
+		slog.Error("write response", "error", err)
+	}
+}
+
+// reply responde com o resultado ou traduz o erro do domínio para HTTP.
+func reply(w http.ResponseWriter, status int, body any, err error) {
+	switch {
+	case err == nil && status == http.StatusNoContent:
+		w.WriteHeader(status)
+		return
+	case err == nil:
+		respond(w, status, body)
+		return
+	case errors.Is(err, board.ErrInvalid):
+		status = http.StatusBadRequest
+	case errors.Is(err, board.ErrNotFound):
+		status = http.StatusNotFound
+	case errors.Is(err, board.ErrConflict):
+		status = http.StatusConflict
+	default:
+		// Erros internos vão para o log, não para quem chamou.
+		slog.Error("internal error", "error", err)
+		err, status = errors.New("internal error"), http.StatusInternalServerError
+	}
+	respond(w, status, map[string]string{"error": err.Error()})
+}

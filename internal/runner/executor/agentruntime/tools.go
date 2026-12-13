@@ -73,14 +73,14 @@ func toolsFor(permissions []executor.Tool) (map[string]tool, error) {
 			}
 		}
 		if !found {
-			return nil, fmt.Errorf("o Agent Runtime ainda não tem a permissão %q", p)
+			return nil, fmt.Errorf("the Agent Runtime does not support the %q permission yet", p)
 		}
 	}
 	return out, nil
 }
 
 // errDenied marca o que o harness se recusa a fazer.
-var errDenied = errors.New("acesso negado")
+var errDenied = errors.New("access denied")
 
 // checkPath protege arquivos que o modelo não deve ver nem alterar.
 // Sair da pasta do repositório já é impedido pelo os.Root.
@@ -88,11 +88,11 @@ func checkPath(path string) error {
 	for _, part := range strings.Split(filepath.ToSlash(filepath.Clean(path)), "/") {
 		lower := strings.ToLower(part)
 		if lower == ".git" || (strings.HasPrefix(lower, ".env") && lower != ".env.example") {
-			return fmt.Errorf("%w: %s é protegido", errDenied, part)
+			return fmt.Errorf("%w: %s is protected", errDenied, part)
 		}
 	}
 	if !filepath.IsLocal(path) {
-		return fmt.Errorf("%w: use um caminho relativo dentro do repositório", errDenied)
+		return fmt.Errorf("%w: use a relative path inside the repository", errDenied)
 	}
 	return nil
 }
@@ -111,7 +111,7 @@ func listFiles(root *os.Root, a toolArgs) (string, error) {
 		b.WriteString("\n")
 	}
 	if b.Len() == 0 {
-		return "(pasta vazia)", nil
+		return "(empty directory)", nil
 	}
 	return b.String(), nil
 }
@@ -127,7 +127,7 @@ func readFile(root *os.Root, a toolArgs) (string, error) {
 		return "", err
 	}
 	if len(data) > maxFileBytes {
-		return string(data[:maxFileBytes]) + "\n[arquivo cortado]", nil
+		return string(data[:maxFileBytes]) + "\n[file truncated]", nil
 	}
 	return string(data), nil
 }
@@ -141,7 +141,7 @@ func writeFile(root *os.Root, a toolArgs) (string, error) {
 	if err := root.WriteFile(a.Path, []byte(a.Content), 0o644); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("arquivo %s gravado (%d bytes)", a.Path, len(a.Content)), nil
+	return fmt.Sprintf("wrote %s (%d bytes)", a.Path, len(a.Content)), nil
 }
 
 // parseArgs converte o JSON de argumentos que o modelo escreveu.
@@ -149,7 +149,7 @@ func parseArgs(raw string) (toolArgs, map[string]any, error) {
 	var args toolArgs
 	var input map[string]any
 	if err := json.Unmarshal([]byte(raw), &args); err != nil {
-		return args, nil, fmt.Errorf("argumentos não são um JSON válido: %w", err)
+		return args, nil, fmt.Errorf("arguments are not valid JSON: %w", err)
 	}
 	if err := json.Unmarshal([]byte(raw), &input); err != nil {
 		return args, nil, err

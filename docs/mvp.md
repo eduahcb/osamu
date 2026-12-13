@@ -43,8 +43,8 @@ o harness verifica o resultado, você revisa e avança o card, e no fim pede o P
 | Fatia | Entrega | Aprendizado |
 |---|---|---|
 | 0 ✅ | Runner chama o `claude -p` e mostra os eventos | O loop do agente visto por fora |
-| 1 | Agent Runtime mínimo, no terminal | O loop do agente por dentro |
-| 2 | Kanban: projetos, colunas, cards | Go: HTTP, PostgreSQL, estrutura |
+| 1 ✅ | Agent Runtime mínimo, no terminal | O loop do agente por dentro |
+| 2 ✅ | Kanban: projetos, colunas, cards (API) | Go: HTTP, PostgreSQL, estrutura |
 | 3 | Server e runner conectados; card dispara o agente; log ao vivo | Orquestração: fila, estados, falhas |
 | 4 | Skills, references e agentes versionados | Engenharia de contexto |
 | 5 | Artefatos entre etapas e comandos de verificação | Handoff e ciclos de correção |

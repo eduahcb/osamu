@@ -50,7 +50,7 @@ type block struct {
 func parseLine(data []byte) ([]executor.Event, error) {
 	var l line
 	if err := json.Unmarshal(data, &l); err != nil {
-		return nil, fmt.Errorf("linha inválida no stream: %w", err)
+		return nil, fmt.Errorf("invalid line in stream: %w", err)
 	}
 
 	switch l.Type {
@@ -61,7 +61,7 @@ func parseLine(data []byte) ([]executor.Event, error) {
 		case "permission_denied":
 			var reason string
 			if err := json.Unmarshal(l.Message, &reason); err != nil {
-				return nil, fmt.Errorf("motivo da negativa: %w", err)
+				return nil, fmt.Errorf("denial reason: %w", err)
 			}
 			return []executor.Event{{Kind: executor.KindDenied, Tool: l.ToolName, Text: reason}}, nil
 		}
@@ -87,7 +87,7 @@ func parseLine(data []byte) ([]executor.Event, error) {
 func parseMessage(role string, raw json.RawMessage) ([]executor.Event, error) {
 	var m message
 	if err := json.Unmarshal(raw, &m); err != nil {
-		return nil, fmt.Errorf("mensagem inválida: %w", err)
+		return nil, fmt.Errorf("invalid message: %w", err)
 	}
 
 	var blocks []block
