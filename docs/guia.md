@@ -189,6 +189,7 @@ make dev        # sobe o banco e o server, com recarga automática (air)
 make test       # os testes da API usam um banco temporário
 make generate   # regenera o código depois de mudar o SQL (sqlc)
 make db-stop    # desliga o banco
+make db-reset   # apaga o banco e o volume (pede confirmação)
 ```
 
 Em outro terminal, monte um quadro (os ids abaixo valem para um banco recém-criado):

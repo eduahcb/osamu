@@ -4,6 +4,12 @@ db:
 db-stop:
 	docker compose stop
 
+# Remove o banco e o volume: apaga quadros, cards, skills e agentes.
+db-reset:
+	@printf 'Isto apaga todos os dados do banco. Digite "sim" para continuar: '; \
+	read answer; [ "$$answer" = "sim" ] || { echo "nada foi apagado"; exit 1; }
+	docker compose down --volumes
+
 dev: db
 	go tool -modfile=tools.mod air
 
@@ -20,7 +26,7 @@ test:
 run-runner:
 	go run ./cmd/runner --repo $(repo) --prompt "$(prompt)"
 
-.PHONY: db db-stop dev generate migration test run-runner
+.PHONY: db db-stop db-reset dev generate migration test run-runner
 
 web:
 	pnpm dev
