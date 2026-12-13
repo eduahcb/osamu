@@ -1,8 +1,20 @@
 -- name: ListSkills :many
 -- A última versão de cada skill.
-SELECT DISTINCT ON (s.name) s.id, s.name, v.version, v.description, v.body, v.refs
+SELECT DISTINCT ON (s.name) s.id, s.name, s.created_at, v.version, v.description, v.body, v.refs
 FROM skills s JOIN skill_versions v ON v.skill_id = s.id
 ORDER BY s.name, v.version DESC;
+
+-- name: SearchSkills :many
+-- A última versão de cada skill; "search" já chega com os curingas escapados.
+SELECT s.id, s.name, s.created_at, v.version, v.description, v.body, v.refs
+FROM skills s JOIN skill_versions v ON v.skill_id = s.id
+    AND v.version = (SELECT MAX(version) FROM skill_versions WHERE skill_id = s.id)
+WHERE s.name ILIKE '%' || sqlc.arg(search)::text || '%'
+ORDER BY s.name
+LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(skip);
+
+-- name: CountSkills :one
+SELECT count(*) FROM skills WHERE name ILIKE '%' || sqlc.arg(search)::text || '%';
 
 -- name: ListSkillsByID :many
 SELECT DISTINCT ON (s.id) s.id, s.name, v.version, v.description, v.body, v.refs

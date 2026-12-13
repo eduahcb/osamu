@@ -218,7 +218,7 @@ a ação principal e a alternativa em botão sem moldura. Remover sempre pede co
 
 ### Listas
 
-Boards, repositórios e agentes têm a mesma estrutura: título e botão, linha de busca, tabela e
+Boards, repositórios, agentes e skills têm a mesma estrutura: título e botão, linha de busca, tabela e
 paginação. Quando há descrição, ela vem abaixo do nome, em uma linha, cortada com "…".
 
 ### Snackbar

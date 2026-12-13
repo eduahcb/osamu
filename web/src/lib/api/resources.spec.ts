@@ -110,6 +110,13 @@ describe('reads', () => {
 		expect(fetch.mock.calls[0][0]).toBe(`${API_URL}/api${path}`);
 	});
 
+	it('searches skills', async () => {
+		const page = { items: [], total: 0, page: 1, page_size: 10 };
+		const fetch = server(page);
+		await expect(skills.searchSkills({ q: 'plano' })).resolves.toEqual(page);
+		expect(fetch.mock.calls[0][0]).toBe(`${API_URL}/api/skills/search?q=plano`);
+	});
+
 	it('searches agents', async () => {
 		const page = { items: [], total: 0, page: 1, page_size: 10 };
 		const fetch = server(page);

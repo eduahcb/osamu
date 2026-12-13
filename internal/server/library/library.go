@@ -39,8 +39,9 @@ type SkillInput struct {
 }
 
 type Skill struct {
-	ID      int64 `json:"id"`
-	Version int32 `json:"version"`
+	ID        int64     `json:"id"`
+	Version   int32     `json:"version"`
+	CreatedAt time.Time `json:"created_at"`
 	SkillInput
 }
 
@@ -67,13 +68,51 @@ func (s *Service) Skills(ctx context.Context) ([]Skill, error) {
 	}
 	out := make([]Skill, 0, len(rows))
 	for _, r := range rows {
-		skill := Skill{ID: r.ID, Version: r.Version, SkillInput: SkillInput{Name: r.Name, Description: r.Description, Body: r.Body}}
-		if err := json.Unmarshal(r.Refs, &skill.References); err != nil {
-			return nil, fmt.Errorf("skill %q references: %w", r.Name, err)
+		skill, err := skillFrom(r)
+		if err != nil {
+			return nil, err
 		}
 		out = append(out, skill)
 	}
 	return out, nil
+}
+
+// SearchSkills procura pelo nome, em ordem de nome. A página começa em 1.
+func (s *Service) SearchSkills(ctx context.Context, search string, page int) (board.Page[Skill], error) {
+	search, skip, err := board.PageArgs(search, page)
+	if err != nil {
+		return board.Page[Skill]{}, err
+	}
+	out := board.Page[Skill]{Items: []Skill{}, Page: page, PageSize: board.PerPage}
+	// Total e itens da mesma foto do banco.
+	err = s.store.InSnapshot(ctx, func(q *db.Queries) error {
+		if out.Total, err = q.CountSkills(ctx, search); err != nil {
+			return err
+		}
+		rows, err := q.SearchSkills(ctx, db.SearchSkillsParams{Search: search, PageSize: board.PerPage, Skip: skip})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			skill, err := skillFrom(db.ListSkillsRow(r))
+			if err != nil {
+				return err
+			}
+			out.Items = append(out.Items, skill)
+		}
+		return nil
+	})
+	return out, err
+}
+
+func skillFrom(r db.ListSkillsRow) (Skill, error) {
+	skill := Skill{ID: r.ID, Version: r.Version, CreatedAt: r.CreatedAt, SkillInput: SkillInput{
+		Name: r.Name, Description: r.Description, Body: r.Body,
+	}}
+	if err := json.Unmarshal(r.Refs, &skill.References); err != nil {
+		return Skill{}, fmt.Errorf("skill %q references: %w", r.Name, err)
+	}
+	return skill, nil
 }
 
 // SaveSkill cria a skill (id 0) ou grava uma versão nova dela.
@@ -99,7 +138,7 @@ func (s *Service) SaveSkill(ctx context.Context, id int64, in SkillInput) (Skill
 		v, err := q.CreateSkillVersion(ctx, db.CreateSkillVersionParams{
 			SkillID: item.ID, Description: in.Description, Body: in.Body, Refs: refs,
 		})
-		out.ID, out.Version = item.ID, v.Version
+		out.ID, out.Version, out.CreatedAt = item.ID, v.Version, item.CreatedAt
 		return err
 	})
 	return out, err

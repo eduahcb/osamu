@@ -204,38 +204,6 @@ label {
 	white-space: nowrap;
 }
 
-.list {
-	display: grid;
-	gap: var(--space-4);
-	margin: var(--space-6) var(--px);
-	padding: 0;
-	list-style: none;
-}
-
-.list li {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-3);
-	padding: var(--space-3) var(--space-4);
-	background: var(--color-surface);
-}
-
-.list li p {
-	margin: 0;
-	color: var(--color-text-muted);
-	font-size: var(--font-size-1);
-}
-
-.list span {
-	flex: 1;
-	min-width: 12rem;
-	overflow-wrap: anywhere;
-	color: var(--color-text-muted);
-	font-size: var(--font-size-1);
-}
-
 .stack {
 	max-width: 34rem;
 	display: grid;

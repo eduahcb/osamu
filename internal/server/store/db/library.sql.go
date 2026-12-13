@@ -22,6 +22,17 @@ func (q *Queries) CountAgents(ctx context.Context, search string) (int64, error)
 	return count, err
 }
 
+const countSkills = `-- name: CountSkills :one
+SELECT count(*) FROM skills WHERE name ILIKE '%' || $1::text || '%'
+`
+
+func (q *Queries) CountSkills(ctx context.Context, search string) (int64, error) {
+	row := q.db.QueryRow(ctx, countSkills, search)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAgent = `-- name: CreateAgent :one
 INSERT INTO agents (name) VALUES ($1) RETURNING id, name, created_at
 `
@@ -258,7 +269,7 @@ func (q *Queries) ListAgentsUsingSkill(ctx context.Context, skillID int64) ([]st
 }
 
 const listSkills = `-- name: ListSkills :many
-SELECT DISTINCT ON (s.name) s.id, s.name, v.version, v.description, v.body, v.refs
+SELECT DISTINCT ON (s.name) s.id, s.name, s.created_at, v.version, v.description, v.body, v.refs
 FROM skills s JOIN skill_versions v ON v.skill_id = s.id
 ORDER BY s.name, v.version DESC
 `
@@ -266,6 +277,7 @@ ORDER BY s.name, v.version DESC
 type ListSkillsRow struct {
 	ID          int64           `json:"id"`
 	Name        string          `json:"name"`
+	CreatedAt   time.Time       `json:"created_at"`
 	Version     int32           `json:"version"`
 	Description string          `json:"description"`
 	Body        string          `json:"body"`
@@ -285,6 +297,7 @@ func (q *Queries) ListSkills(ctx context.Context) ([]ListSkillsRow, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.CreatedAt,
 			&i.Version,
 			&i.Description,
 			&i.Body,
@@ -459,6 +472,60 @@ func (q *Queries) SearchAgents(ctx context.Context, arg SearchAgentsParams) ([]S
 			&i.Model,
 			&i.Tools,
 			&i.SkillIds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchSkills = `-- name: SearchSkills :many
+SELECT s.id, s.name, s.created_at, v.version, v.description, v.body, v.refs
+FROM skills s JOIN skill_versions v ON v.skill_id = s.id
+    AND v.version = (SELECT MAX(version) FROM skill_versions WHERE skill_id = s.id)
+WHERE s.name ILIKE '%' || $1::text || '%'
+ORDER BY s.name
+LIMIT $3 OFFSET $2
+`
+
+type SearchSkillsParams struct {
+	Search   string `json:"search"`
+	Skip     int32  `json:"skip"`
+	PageSize int32  `json:"page_size"`
+}
+
+type SearchSkillsRow struct {
+	ID          int64           `json:"id"`
+	Name        string          `json:"name"`
+	CreatedAt   time.Time       `json:"created_at"`
+	Version     int32           `json:"version"`
+	Description string          `json:"description"`
+	Body        string          `json:"body"`
+	Refs        json.RawMessage `json:"refs"`
+}
+
+// A última versão de cada skill; "search" já chega com os curingas escapados.
+func (q *Queries) SearchSkills(ctx context.Context, arg SearchSkillsParams) ([]SearchSkillsRow, error) {
+	rows, err := q.db.Query(ctx, searchSkills, arg.Search, arg.Skip, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchSkillsRow{}
+	for rows.Next() {
+		var i SearchSkillsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CreatedAt,
+			&i.Version,
+			&i.Description,
+			&i.Body,
+			&i.Refs,
 		); err != nil {
 			return nil, err
 		}
