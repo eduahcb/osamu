@@ -82,13 +82,13 @@ describe('writes', () => {
 	});
 
 	it('returns the board that was created', async () => {
-		server({ id: 1, name: 'b' });
-		await expect(boards.createBoard('b')).resolves.toEqual({ id: 1, name: 'b' });
+		const created = { id: 1, name: 'b', created_at: '2026-01-10T12:00:00Z' };
+		server(created);
+		await expect(boards.createBoard('b')).resolves.toEqual(created);
 	});
 });
 
 const reads: [string, () => Promise<unknown>, string][] = [
-	['boards', () => boards.listBoards(), '/boards'],
 	['repositories', () => repositories.listRepositories(), '/repositories'],
 	['skills', () => skills.listSkills(), '/skills'],
 	['agents', () => agents.listAgents(), '/agents'],
@@ -103,8 +103,19 @@ describe('reads', () => {
 		expect(fetch.mock.calls[0][0]).toBe(`${API_URL}/api${path}`);
 	});
 
+	it('lists boards with search and page', async () => {
+		const page = { items: [], total: 0, page: 2, page_size: 10 };
+		const fetch = server(page);
+		await expect(boards.listBoards({ q: 'loja', page: 2 })).resolves.toEqual(page);
+		expect(fetch.mock.calls[0][0]).toBe(`${API_URL}/api/boards?q=loja&page=2`);
+	});
+
 	it('loads a board view', async () => {
-		const view = { board: { id: 1, name: 'b' }, columns: [], runs: [] };
+		const view = {
+			board: { id: 1, name: 'b', created_at: '2026-01-10T12:00:00Z' },
+			columns: [],
+			runs: []
+		};
 		server(view);
 		await expect(boards.getBoard('1')).resolves.toEqual(view);
 	});
