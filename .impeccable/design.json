@@ -1,0 +1,113 @@
+{
+ "schemaVersion": 2,
+ "generatedAt": "2026-12-13T19:17:35.857655+00:00",
+ "title": "Design System: Osamu",
+ "extensions": {
+  "colorMeta": {
+   "verde-vez": {
+    "role": "primary",
+    "displayName": "Verde vez"
+   },
+   "vermelho-falha": {
+    "role": "secondary",
+    "displayName": "Vermelho falha"
+   },
+   "azul-andamento": {
+    "role": "secondary",
+    "displayName": "Azul andamento"
+   },
+   "grafite": {
+    "role": "neutral",
+    "displayName": "Grafite"
+   }
+  },
+  "shadows": [
+   {
+    "name": "moldura",
+    "value": "0 -3px C, 0 3px C, -3px 0 C, 3px 0 C",
+    "purpose": "Contorno em degrau"
+   }
+  ],
+  "breakpoints": [
+   {
+    "name": "menu",
+    "value": "48rem"
+   }
+  ]
+ },
+ "components": [
+  {
+   "name": "Botão principal",
+   "kind": "button",
+   "refersTo": "button-primary",
+   "description": "Ação principal da tela.",
+   "html": "<button class=\"ds-primary\">Approve</button>",
+   "css": ".ds-primary{box-shadow:0 -3px #a6f06c,0 3px #a6f06c,-3px 0 #a6f06c,3px 0 #a6f06c;border:0;border-radius:0;background:#a6f06c;color:#16181d;font:700 16px 'Pixelify Sans',sans-serif;padding:8px 16px;margin:3px}.ds-primary:hover{filter:brightness(1.12)}.ds-primary:focus-visible{outline:2px solid #a6f06c;outline-offset:5px}"
+  },
+  {
+   "name": "Botão",
+   "kind": "button",
+   "refersTo": "button",
+   "description": "Ação secundária.",
+   "html": "<button class=\"ds-button\">Cancel</button>",
+   "css": ".ds-button{box-shadow:0 -3px #262a33,0 3px #262a33,-3px 0 #262a33,3px 0 #262a33;border:0;border-radius:0;background:#262a33;color:#e6e8ec;font:700 16px 'Pixelify Sans',sans-serif;padding:8px 16px;margin:3px}"
+  },
+  {
+   "name": "Campo",
+   "kind": "input",
+   "refersTo": "input",
+   "description": "Campo de texto.",
+   "html": "<input class=\"ds-input\" placeholder=\"New card\">",
+   "css": ".ds-input{border:2px solid #6d7482;border-radius:0;background:#16181d;color:#e6e8ec;font:16px Chivo,sans-serif;padding:8px 12px}"
+  },
+  {
+   "name": "Card esperando",
+   "kind": "card",
+   "refersTo": "card-waiting",
+   "description": "Card que espera a sua aprovação.",
+   "html": "<div class=\"ds-card\"><b>Price filter on search</b><span>Awaiting approval</span></div>",
+   "css": ".ds-card{box-shadow:0 -3px #a6f06c,0 3px #a6f06c,-3px 0 #a6f06c,3px 0 #a6f06c;border:0;border-radius:0;background:#262d24;color:#e6e8ec;display:grid;gap:8px;padding:12px 16px;margin:3px;font:14px Chivo,sans-serif}.ds-card b{font:500 18px 'Pixelify Sans',sans-serif}"
+  },
+  {
+   "name": "Menu atual",
+   "kind": "nav",
+   "refersTo": "nav-current",
+   "description": "Item da página atual.",
+   "html": "<a class=\"ds-nav\">Boards</a>",
+   "css": ".ds-nav{display:block;background:#a6f06c;color:#16181d;font:500 17px 'Pixelify Sans',sans-serif;padding:8px 12px}"
+  }
+ ],
+ "narrative": {
+  "northStar": "Noturno",
+  "overview": "**Creative North Star: \"Noturno\"**\n\nUm jogo em pixel art visto à noite: grafite, um único verde e cantos em degrau. O pixel art mora na\nletra dos títulos, nos ícones e nas molduras; o texto que se lê continua em uma fonte comum, para quem\nnão programa também acompanhar.\n\nA tela tem um assunto: o que espera pela pessoa. Todo o resto é neutro para que isso apareça no\npróprio card, sem faixa de avisos.",
+  "keyCharacteristics": [
+   "Um acento só, com significado.",
+   "Sem cantos redondos e sem sombras de profundidade.",
+   "Estado sempre com ícone e palavra.",
+   "Tema escuro é o principal; o claro segue o sistema."
+  ],
+  "rules": [
+   {
+    "name": "Sua Vez",
+    "body": "O verde preenchido só marca ação principal, lugar atual ou o que espera por você. Não serve de enfeite.",
+    "section": "colors"
+   },
+   {
+    "name": "Pixel Só Onde Se Lê Pouco",
+    "body": "Pixelify e Silkscreen ficam em títulos, botões, navegação e códigos. Parágrafos, descrições, planos e campos usam Chivo.",
+    "section": "typography"
+   }
+  ],
+  "dos": [
+   "**Do** usar os tokens semânticos de `web/src/lib/styles/tokens.css`, nunca a cor direta.",
+   "**Do** dar a cada estado um ícone e uma palavra, além da cor.",
+   "**Do** manter claro e escuro quando criar um componente."
+  ],
+  "donts": [
+   "**Don't** colocar faixa de avisos no topo do quadro: o que espera aparece no card.",
+   "**Don't** usar cantos redondos, gradientes ou sombras de profundidade.",
+   "**Don't** escrever parágrafos em fonte de pixel.",
+   "**Don't** usar caracteres como `×` ou `→` no lugar de ícones."
+  ]
+ }
+}

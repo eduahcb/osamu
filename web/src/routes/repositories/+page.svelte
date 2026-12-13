@@ -44,7 +44,7 @@
 
 	<ul class="list">
 		{#each data.repositories as repository (repository.id)}
-			<li>
+			<li class="frame">
 				<strong>{repository.name}</strong>
 				<span>{repository.path}</span>
 				<button

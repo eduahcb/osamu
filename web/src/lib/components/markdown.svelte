@@ -27,7 +27,6 @@
 	.markdown :global(pre) {
 		overflow-x: auto;
 		padding: var(--space-2);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-1);
+		background: var(--color-raised);
 	}
 </style>

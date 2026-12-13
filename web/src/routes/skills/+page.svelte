@@ -35,7 +35,7 @@
 
 	<ul class="list">
 		{#each data.skills as skill (skill.id)}
-			<li>
+			<li class="frame">
 				<div>
 					<strong>{skill.name}</strong> <small>v{skill.version}</small>
 					<p>{skill.description}</p>

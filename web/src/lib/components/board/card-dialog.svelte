@@ -4,6 +4,7 @@
 	import * as cardsApi from '#lib/api/cards.ts';
 	import type { CardChanges } from '#lib/api/cards.ts';
 	import * as runsApi from '#lib/api/runs.ts';
+	import Icon from '#lib/components/icon.svelte';
 	import type { Artifact, Card, Repository, Run } from '#lib/types.ts';
 	import ArtifactView from './artifact-view.svelte';
 	import PullRequest from './pull-request.svelte';
@@ -17,6 +18,9 @@
 		/** Lido do quadro, para aparecer assim que o PR for aberto. */
 		prUrl: string;
 		repositories: Repository[];
+		/** Onde o card está e para onde a aprovação o leva. */
+		column: string;
+		next: string | undefined;
 		onclose: () => void;
 		onsave: (changes: CardChanges) => Promise<void>;
 		ondelete: () => Promise<void>;
@@ -24,7 +28,18 @@
 		onchanged: () => Promise<void>;
 	}
 
-	let { card, run, prUrl, repositories, onclose, onsave, ondelete, onchanged }: Props = $props();
+	let {
+		card,
+		run,
+		prUrl,
+		repositories,
+		column,
+		next,
+		onclose,
+		onsave,
+		ondelete,
+		onchanged
+	}: Props = $props();
 
 	// O formulário começa com os valores do card e depois segue o que você digita.
 	let title = $state(untrack(() => card.title));
@@ -39,6 +54,7 @@
 	// Há o que publicar se alguma execução do card gerou commit.
 	let committed = $state(false);
 	let error = $state('');
+	let repository = $derived(repositories.find((r) => r.id === card.repository_id)?.name);
 
 	// Recarrega os documentos quando a execução muda de estado.
 	let version = $derived(`${run?.id}:${run?.status}`);
@@ -103,26 +119,25 @@
 	}
 </script>
 
-<dialog class="modal" {@attach open} {onclose} aria-label="Card #{card.id}">
+<dialog class="modal card" {@attach open} {onclose} aria-label="Card #{card.id}">
 	<header>
-		<h2>Card #{card.id}</h2>
-		{#if run}<RunBadge {run} />{/if}
+		<div class="heading">
+			<h2>{card.title}</h2>
+			<p class="meta">
+				<span class="code">#{card.id}</span>
+				<span>{repository}</span>
+				<span>{column}</span>
+				<span>branch osamu/card-{card.id}</span>
+				{#if run}<RunBadge {run} />{/if}
+			</p>
+		</div>
 		{#if run && busy}
 			<button type="button" onclick={() => act(() => runsApi.cancelRun(run.id))}>Cancel run</button>
 		{/if}
-		<button type="button" onclick={onclose}>Close</button>
+		<button type="button" class="icon" aria-label="Close" onclick={onclose}>
+			<Icon name="close" size={24} />
+		</button>
 	</header>
-
-	{#if error}<p class="error" role="alert">{error}</p>{/if}
-
-	{#if run && pending}
-		{#key run.id}
-			<ReviewBar
-				onapprove={() => act(() => runsApi.approveRun(run.id))}
-				onreject={(comment: string) => act(() => runsApi.requestChanges(run.id, comment))}
-			/>
-		{/key}
-	{/if}
 
 	<div class="tabs" role="tablist">
 		{#each tabs as name (name)}
@@ -132,89 +147,140 @@
 		{/each}
 	</div>
 
-	{#if current}
-		{@const artifact = current}
-		{#key artifact.id}
-			<ArtifactView
-				{artifact}
-				disabled={busy}
-				onsave={(content: string) => {
-					chosen = artifact.name; // continua nesta aba depois de salvar
-					return act(() => artifactsApi.saveArtifact(card.id, artifact.name, content));
-				}}
+	<div class="body">
+		{#if error}<p class="error" role="alert">{error}</p>{/if}
+
+		{#if current}
+			{@const artifact = current}
+			{#key artifact.id}
+				<ArtifactView
+					{artifact}
+					disabled={busy}
+					onsave={(content: string) => {
+						chosen = artifact.name; // continua nesta aba depois de salvar
+						return act(() => artifactsApi.saveArtifact(card.id, artifact.name, content));
+					}}
+				/>
+			{/key}
+		{:else if tab === 'Pull request'}
+			<PullRequest
+				branch="osamu/card-{card.id}"
+				url={prUrl}
+				{run}
+				onpublish={() => act(() => cardsApi.publishCard(card.id))}
+			/>
+		{:else if tab === 'Log' && run}
+			{#if run.context.agent}
+				{@const used = [run.context.agent, ...(run.context.skills ?? [])]}
+				<p>Agent {used.map((item) => `${item.name} v${item.version}`).join(' · ')}</p>
+			{/if}
+			{#if run.commit_hash}
+				<p>Commit <code>{run.commit_hash}</code> on branch <code>osamu/card-{card.id}</code></p>
+			{/if}
+			{#if run.error}<p class="error">{run.error}</p>{/if}
+			{#key run.id}
+				<RunLog runId={run.id} />
+			{/key}
+		{:else}
+			<form onsubmit={save}>
+				<label>Title <input bind:value={title} /></label>
+				<label>
+					Repository
+					<select bind:value={repositoryId}>
+						{#each repositories as repository (repository.id)}
+							<option value={repository.id}>{repository.name}</option>
+						{/each}
+					</select>
+				</label>
+				<label>Description <textarea bind:value={description} rows="8"></textarea></label>
+				<div class="actions">
+					<button type="button" class="danger" disabled={busy} onclick={remove}>Delete</button>
+					<button class="primary" disabled={busy}>Save</button>
+				</div>
+			</form>
+		{/if}
+	</div>
+
+	{#if run && pending}
+		{#key run.id}
+			<ReviewBar
+				{next}
+				onapprove={() => act(() => runsApi.approveRun(run.id))}
+				onreject={(comment: string) => act(() => runsApi.requestChanges(run.id, comment))}
 			/>
 		{/key}
-	{:else if tab === 'Pull request'}
-		<PullRequest
-			branch="osamu/card-{card.id}"
-			url={prUrl}
-			{run}
-			onpublish={() => act(() => cardsApi.publishCard(card.id))}
-		/>
-	{:else if tab === 'Log' && run}
-		{#if run.context.agent}
-			{@const used = [run.context.agent, ...(run.context.skills ?? [])]}
-			<p>Agent {used.map((item) => `${item.name} v${item.version}`).join(' · ')}</p>
-		{/if}
-		{#if run.commit_hash}
-			<p>Commit <code>{run.commit_hash}</code> on branch <code>osamu/card-{card.id}</code></p>
-		{/if}
-		{#if run.error}<p class="error">{run.error}</p>{/if}
-		{#key run.id}
-			<RunLog runId={run.id} />
-		{/key}
-	{:else}
-		<form onsubmit={save}>
-			<label>Title <input bind:value={title} /></label>
-			<label>
-				Repository
-				<select bind:value={repositoryId}>
-					{#each repositories as repository (repository.id)}
-						<option value={repository.id}>{repository.name}</option>
-					{/each}
-				</select>
-			</label>
-			<label>Description <textarea bind:value={description} rows="8"></textarea></label>
-			<div class="actions">
-				<button type="button" class="danger" disabled={busy} onclick={remove}>Delete</button>
-				<button class="primary" disabled={busy}>Save</button>
-			</div>
-		</form>
 	{/if}
 </dialog>
 
 <style>
+	.card {
+		width: min(56rem, 94vw);
+		height: min(44rem, 90vh);
+		padding: 0;
+	}
+
+	/* só quando aberto: display em um dialog fechado o mostraria */
+	.card[open] {
+		display: flex;
+		flex-direction: column;
+	}
+
 	header {
 		display: flex;
-		align-items: center;
+		align-items: start;
 		gap: var(--space-3);
+		padding: var(--space-4) var(--space-6) 0;
+	}
+
+	.heading {
+		flex: 1;
+		min-width: 0;
 	}
 
 	h2 {
-		margin-right: auto;
+		overflow-wrap: anywhere;
+	}
+
+	.meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-1) var(--space-4);
+		margin: var(--space-1) 0 0;
+		color: var(--color-text-muted);
+		font-size: var(--font-size-1);
 	}
 
 	.tabs {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-1);
-		margin: var(--space-3) 0;
-		border-bottom: 1px solid var(--color-border);
+		padding: var(--space-4) var(--space-6) 0;
+		border-bottom: var(--px) solid var(--color-border);
 	}
 
 	.tabs button {
-		border-color: transparent;
-		border-bottom-width: 2px;
-		border-radius: 0;
+		--frame: transparent;
+		margin: 0;
 		background: transparent;
+		color: var(--color-text-muted);
+		font-weight: 500;
 	}
 
 	.tabs button[aria-selected='true'] {
-		border-bottom-color: var(--color-accent);
-		font-weight: 600;
+		background: var(--color-accent);
+		color: var(--color-on-accent);
 	}
 
-	p {
+	.body {
+		flex: 1;
+		min-height: 0;
+		overflow: auto;
+		padding: var(--space-4) var(--space-6);
+		background: var(--color-bg);
+	}
+
+	.body p {
 		overflow-wrap: anywhere;
 	}
 </style>

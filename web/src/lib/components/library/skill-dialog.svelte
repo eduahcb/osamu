@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import Icon from '#lib/components/icon.svelte';
 	import { parseSkillMarkdown } from '#lib/skill-markdown.ts';
 	import type { Skill, SkillInput } from '#lib/types.ts';
 
@@ -77,7 +78,7 @@
 						aria-label="Remove reference {reference.name}"
 						onclick={() => references.splice(index, 1)}
 					>
-						×
+						<Icon name="trash" />
 					</button>
 					<textarea bind:value={reference.content} rows="4" aria-label="Reference content"
 					></textarea>
@@ -105,8 +106,7 @@
 	}
 
 	fieldset {
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-1);
+		border: 2px solid var(--color-border);
 	}
 
 	.reference {
@@ -115,9 +115,5 @@
 
 	.reference textarea {
 		grid-column: 1 / -1;
-	}
-
-	small {
-		color: var(--color-text-muted);
 	}
 </style>

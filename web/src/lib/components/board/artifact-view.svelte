@@ -39,7 +39,7 @@
 		</div>
 	</form>
 {:else}
-	<Markdown source={artifact.content} />
+	<div class="document"><Markdown source={artifact.content} /></div>
 	<div class="actions">
 		<small>v{artifact.version}{artifact.run_id === null ? ', edited by you' : ''}</small>
 		<button type="button" {disabled} onclick={() => (editing = true)}>Edit</button>
@@ -47,6 +47,11 @@
 {/if}
 
 <style>
+	.document {
+		max-width: 70ch;
+		margin-bottom: var(--space-4);
+	}
+
 	small {
 		margin-right: auto;
 		color: var(--color-text-muted);

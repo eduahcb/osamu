@@ -39,13 +39,9 @@
 
 <style>
 	ol {
-		max-height: 16rem;
 		margin: 0;
-		padding: var(--space-2);
-		overflow-y: auto;
+		padding: 0;
 		list-style: none;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-1);
 		font-family: ui-monospace, monospace;
 		font-size: var(--font-size-1);
 	}

@@ -9,6 +9,9 @@ export const RunSchema = v.object({
 	kind: v.picklist(['agent', 'publish']),
 	status: v.picklist(['queued', 'running', 'succeeded', 'failed', 'canceled']),
 	error: v.string(),
+	created_at: v.string(),
+	started_at: v.nullable(v.string()),
+	finished_at: v.nullable(v.string()),
 	commit_hash: v.string(),
 	review: v.picklist(['', 'pending', 'approved', 'rejected']),
 	// Vazio até o runner pegar a execução.
