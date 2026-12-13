@@ -48,7 +48,7 @@
 
 <div class="shell">
 	<header>
-		<span class="logo display">Osamu</span>
+		<a class="logo display" href={resolve('/')}>Osamu</a>
 		<nav>
 			{#each links as [path, label, icon] (path)}
 				<a href={resolve(path)} aria-current={current(path) ? 'page' : undefined}>
@@ -92,7 +92,9 @@
 	}
 
 	.logo {
+		align-self: start;
 		padding: 0 var(--space-2);
+		text-decoration: none;
 		color: var(--color-accent);
 		font-size: var(--font-size-4);
 		font-weight: 700;
@@ -103,7 +105,7 @@
 		gap: var(--space-1);
 	}
 
-	a {
+	nav a {
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
@@ -116,11 +118,11 @@
 		text-decoration: none;
 	}
 
-	a:hover {
+	nav a:hover {
 		color: var(--color-text);
 	}
 
-	a[aria-current='page'] {
+	nav a[aria-current='page'] {
 		background: var(--color-accent);
 		color: var(--color-on-accent);
 	}
