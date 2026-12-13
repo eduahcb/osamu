@@ -8,8 +8,10 @@
 	import DataTable from '#lib/components/data-table.svelte';
 	import Icon from '#lib/components/icon.svelte';
 	import Pagination from '#lib/components/pagination.svelte';
+	import Snackbar from '#lib/components/snackbar.svelte';
+	import { dismissed } from '#lib/dismissed.ts';
 	import SetupSteps from '#lib/components/setup-steps.svelte';
-	import { setupSteps } from '#lib/setup.ts';
+	import { nextWarning, setupSteps } from '#lib/setup.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -22,6 +24,20 @@
 			agent: data.agents.length,
 			board: data.hasBoards ? 1 : 0
 		})
+	);
+
+	// Com quadros, o que ainda falta vira um aviso; sem quadros, os passos já dizem.
+	let warning = $derived(
+		data.hasBoards
+			? nextWarning(
+					{
+						repository: data.repositories.length,
+						agent: data.agents.length,
+						skill: data.skills.length
+					},
+					dismissed
+				)
+			: undefined
 	);
 
 	const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
@@ -104,11 +120,22 @@
 	{/if}
 </main>
 
+<Snackbar message={warning?.message} ondismiss={() => warning && dismissed.add(warning.id)}>
+	{#snippet action()}
+		{#if warning}<a href={resolve(warning.path)}>{warning.action}</a>{/if}
+	{/snippet}
+</Snackbar>
+
 {#if creating}
 	<NewBoardDialog onclose={() => (creating = false)} oncreate={create} />
 {/if}
 
 <style>
+	/* a snackbar não cobre a paginação */
+	main {
+		padding-bottom: 8rem;
+	}
+
 	header {
 		display: flex;
 		flex-wrap: wrap;

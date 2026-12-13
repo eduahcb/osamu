@@ -33,3 +33,38 @@ export function setupSteps(counts: Counts): Step[] {
 		return { id, title, detail, state, count };
 	});
 }
+
+export interface Warning {
+	id: 'repository' | 'agent' | 'skill';
+	message: string;
+	action: string;
+	path: '/repositories' | '/agents' | '/skills';
+}
+
+// Na ordem de importância: sem repositório não há card; sem agente nada roda.
+const warnings: Warning[] = [
+	{
+		id: 'repository',
+		message: 'No repository yet: cards need one.',
+		action: 'Add repository',
+		path: '/repositories'
+	},
+	{
+		id: 'agent',
+		message: 'No agent yet: columns cannot run anything.',
+		action: 'Create agent',
+		path: '/agents'
+	},
+	{
+		id: 'skill',
+		message: 'No skill yet: agents work better with one.',
+		action: 'Write a skill',
+		path: '/skills'
+	}
+];
+
+/** O primeiro aviso que ainda vale e que você não fechou. */
+export const nextWarning = (
+	counts: Record<Warning['id'], number>,
+	dismissed: ReadonlySet<string>
+) => warnings.find((warning) => counts[warning.id] === 0 && !dismissed.has(warning.id));
