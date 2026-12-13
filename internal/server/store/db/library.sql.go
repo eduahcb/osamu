@@ -8,7 +8,30 @@ package db
 import (
 	"context"
 	"encoding/json"
+	"time"
 )
+
+const countAgents = `-- name: CountAgents :one
+SELECT count(*) FROM agents WHERE name ILIKE '%' || $1::text || '%'
+`
+
+func (q *Queries) CountAgents(ctx context.Context, search string) (int64, error) {
+	row := q.db.QueryRow(ctx, countAgents, search)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countSkills = `-- name: CountSkills :one
+SELECT count(*) FROM skills WHERE name ILIKE '%' || $1::text || '%'
+`
+
+func (q *Queries) CountSkills(ctx context.Context, search string) (int64, error) {
+	row := q.db.QueryRow(ctx, countSkills, search)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
 
 const createAgent = `-- name: CreateAgent :one
 INSERT INTO agents (name) VALUES ($1) RETURNING id, name, created_at
@@ -22,17 +45,18 @@ func (q *Queries) CreateAgent(ctx context.Context, name string) (Agent, error) {
 }
 
 const createAgentVersion = `-- name: CreateAgentVersion :one
-INSERT INTO agent_versions (agent_id, version, instructions, model, tools, skill_ids)
+INSERT INTO agent_versions (agent_id, version, description, instructions, model, tools, skill_ids)
 VALUES (
     $1,
     (SELECT COALESCE(MAX(version), 0) + 1 FROM agent_versions WHERE agent_id = $1),
-    $2, $3, $4, $5
+    $2, $3, $4, $5, $6
 )
-RETURNING id, agent_id, version, instructions, model, tools, skill_ids, created_at
+RETURNING id, agent_id, version, instructions, model, tools, skill_ids, created_at, description
 `
 
 type CreateAgentVersionParams struct {
 	AgentID      int64    `json:"agent_id"`
+	Description  string   `json:"description"`
 	Instructions string   `json:"instructions"`
 	Model        string   `json:"model"`
 	Tools        []string `json:"tools"`
@@ -42,6 +66,7 @@ type CreateAgentVersionParams struct {
 func (q *Queries) CreateAgentVersion(ctx context.Context, arg CreateAgentVersionParams) (AgentVersion, error) {
 	row := q.db.QueryRow(ctx, createAgentVersion,
 		arg.AgentID,
+		arg.Description,
 		arg.Instructions,
 		arg.Model,
 		arg.Tools,
@@ -57,6 +82,7 @@ func (q *Queries) CreateAgentVersion(ctx context.Context, arg CreateAgentVersion
 		&i.Tools,
 		&i.SkillIds,
 		&i.CreatedAt,
+		&i.Description,
 	)
 	return i, err
 }
@@ -166,19 +192,21 @@ func (q *Queries) GetAgent(ctx context.Context, id int64) (GetAgentRow, error) {
 }
 
 const listAgents = `-- name: ListAgents :many
-SELECT DISTINCT ON (a.name) a.id, a.name, v.version, v.instructions, v.model, v.tools, v.skill_ids
+SELECT DISTINCT ON (a.name) a.id, a.name, a.created_at, v.version, v.description, v.instructions, v.model, v.tools, v.skill_ids
 FROM agents a JOIN agent_versions v ON v.agent_id = a.id
 ORDER BY a.name, v.version DESC
 `
 
 type ListAgentsRow struct {
-	ID           int64    `json:"id"`
-	Name         string   `json:"name"`
-	Version      int32    `json:"version"`
-	Instructions string   `json:"instructions"`
-	Model        string   `json:"model"`
-	Tools        []string `json:"tools"`
-	SkillIds     []int64  `json:"skill_ids"`
+	ID           int64     `json:"id"`
+	Name         string    `json:"name"`
+	CreatedAt    time.Time `json:"created_at"`
+	Version      int32     `json:"version"`
+	Description  string    `json:"description"`
+	Instructions string    `json:"instructions"`
+	Model        string    `json:"model"`
+	Tools        []string  `json:"tools"`
+	SkillIds     []int64   `json:"skill_ids"`
 }
 
 func (q *Queries) ListAgents(ctx context.Context) ([]ListAgentsRow, error) {
@@ -193,7 +221,9 @@ func (q *Queries) ListAgents(ctx context.Context) ([]ListAgentsRow, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.CreatedAt,
 			&i.Version,
+			&i.Description,
 			&i.Instructions,
 			&i.Model,
 			&i.Tools,
@@ -239,7 +269,7 @@ func (q *Queries) ListAgentsUsingSkill(ctx context.Context, skillID int64) ([]st
 }
 
 const listSkills = `-- name: ListSkills :many
-SELECT DISTINCT ON (s.name) s.id, s.name, v.version, v.description, v.body, v.refs
+SELECT DISTINCT ON (s.name) s.id, s.name, s.created_at, v.version, v.description, v.body, v.refs
 FROM skills s JOIN skill_versions v ON v.skill_id = s.id
 ORDER BY s.name, v.version DESC
 `
@@ -247,6 +277,7 @@ ORDER BY s.name, v.version DESC
 type ListSkillsRow struct {
 	ID          int64           `json:"id"`
 	Name        string          `json:"name"`
+	CreatedAt   time.Time       `json:"created_at"`
 	Version     int32           `json:"version"`
 	Description string          `json:"description"`
 	Body        string          `json:"body"`
@@ -266,6 +297,7 @@ func (q *Queries) ListSkills(ctx context.Context) ([]ListSkillsRow, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.CreatedAt,
 			&i.Version,
 			&i.Description,
 			&i.Body,
@@ -391,4 +423,116 @@ func (q *Queries) RenameSkill(ctx context.Context, arg RenameSkillParams) (Skill
 	var i Skill
 	err := row.Scan(&i.ID, &i.Name, &i.CreatedAt)
 	return i, err
+}
+
+const searchAgents = `-- name: SearchAgents :many
+SELECT a.id, a.name, a.created_at, v.version, v.description, v.instructions, v.model, v.tools, v.skill_ids
+FROM agents a JOIN agent_versions v ON v.agent_id = a.id
+    AND v.version = (SELECT MAX(version) FROM agent_versions WHERE agent_id = a.id)
+WHERE a.name ILIKE '%' || $1::text || '%'
+ORDER BY a.name
+LIMIT $3 OFFSET $2
+`
+
+type SearchAgentsParams struct {
+	Search   string `json:"search"`
+	Skip     int32  `json:"skip"`
+	PageSize int32  `json:"page_size"`
+}
+
+type SearchAgentsRow struct {
+	ID           int64     `json:"id"`
+	Name         string    `json:"name"`
+	CreatedAt    time.Time `json:"created_at"`
+	Version      int32     `json:"version"`
+	Description  string    `json:"description"`
+	Instructions string    `json:"instructions"`
+	Model        string    `json:"model"`
+	Tools        []string  `json:"tools"`
+	SkillIds     []int64   `json:"skill_ids"`
+}
+
+// A última versão de cada agente; "search" já chega com os curingas escapados.
+func (q *Queries) SearchAgents(ctx context.Context, arg SearchAgentsParams) ([]SearchAgentsRow, error) {
+	rows, err := q.db.Query(ctx, searchAgents, arg.Search, arg.Skip, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchAgentsRow{}
+	for rows.Next() {
+		var i SearchAgentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CreatedAt,
+			&i.Version,
+			&i.Description,
+			&i.Instructions,
+			&i.Model,
+			&i.Tools,
+			&i.SkillIds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchSkills = `-- name: SearchSkills :many
+SELECT s.id, s.name, s.created_at, v.version, v.description, v.body, v.refs
+FROM skills s JOIN skill_versions v ON v.skill_id = s.id
+    AND v.version = (SELECT MAX(version) FROM skill_versions WHERE skill_id = s.id)
+WHERE s.name ILIKE '%' || $1::text || '%'
+ORDER BY s.name
+LIMIT $3 OFFSET $2
+`
+
+type SearchSkillsParams struct {
+	Search   string `json:"search"`
+	Skip     int32  `json:"skip"`
+	PageSize int32  `json:"page_size"`
+}
+
+type SearchSkillsRow struct {
+	ID          int64           `json:"id"`
+	Name        string          `json:"name"`
+	CreatedAt   time.Time       `json:"created_at"`
+	Version     int32           `json:"version"`
+	Description string          `json:"description"`
+	Body        string          `json:"body"`
+	Refs        json.RawMessage `json:"refs"`
+}
+
+// A última versão de cada skill; "search" já chega com os curingas escapados.
+func (q *Queries) SearchSkills(ctx context.Context, arg SearchSkillsParams) ([]SearchSkillsRow, error) {
+	rows, err := q.db.Query(ctx, searchSkills, arg.Search, arg.Skip, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchSkillsRow{}
+	for rows.Next() {
+		var i SearchSkillsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CreatedAt,
+			&i.Version,
+			&i.Description,
+			&i.Body,
+			&i.Refs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

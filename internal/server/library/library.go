@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -38,13 +39,15 @@ type SkillInput struct {
 }
 
 type Skill struct {
-	ID      int64 `json:"id"`
-	Version int32 `json:"version"`
+	ID        int64     `json:"id"`
+	Version   int32     `json:"version"`
+	CreatedAt time.Time `json:"created_at"`
 	SkillInput
 }
 
 type AgentInput struct {
 	Name         string   `json:"name"`
+	Description  string   `json:"description"` // para as pessoas; o modelo não a recebe
 	Instructions string   `json:"instructions"`
 	Model        string   `json:"model"` // vazio usa o padrão do runner
 	Tools        []string `json:"tools"`
@@ -52,8 +55,9 @@ type AgentInput struct {
 }
 
 type Agent struct {
-	ID      int64 `json:"id"`
-	Version int32 `json:"version"`
+	ID        int64     `json:"id"`
+	Version   int32     `json:"version"`
+	CreatedAt time.Time `json:"created_at"`
 	AgentInput
 }
 
@@ -64,13 +68,51 @@ func (s *Service) Skills(ctx context.Context) ([]Skill, error) {
 	}
 	out := make([]Skill, 0, len(rows))
 	for _, r := range rows {
-		skill := Skill{ID: r.ID, Version: r.Version, SkillInput: SkillInput{Name: r.Name, Description: r.Description, Body: r.Body}}
-		if err := json.Unmarshal(r.Refs, &skill.References); err != nil {
-			return nil, fmt.Errorf("skill %q references: %w", r.Name, err)
+		skill, err := skillFrom(r)
+		if err != nil {
+			return nil, err
 		}
 		out = append(out, skill)
 	}
 	return out, nil
+}
+
+// SearchSkills procura pelo nome, em ordem de nome. A página começa em 1.
+func (s *Service) SearchSkills(ctx context.Context, search string, page int) (board.Page[Skill], error) {
+	search, skip, err := board.PageArgs(search, page)
+	if err != nil {
+		return board.Page[Skill]{}, err
+	}
+	out := board.Page[Skill]{Items: []Skill{}, Page: page, PageSize: board.PerPage}
+	// Total e itens da mesma foto do banco.
+	err = s.store.InSnapshot(ctx, func(q *db.Queries) error {
+		if out.Total, err = q.CountSkills(ctx, search); err != nil {
+			return err
+		}
+		rows, err := q.SearchSkills(ctx, db.SearchSkillsParams{Search: search, PageSize: board.PerPage, Skip: skip})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			skill, err := skillFrom(db.ListSkillsRow(r))
+			if err != nil {
+				return err
+			}
+			out.Items = append(out.Items, skill)
+		}
+		return nil
+	})
+	return out, err
+}
+
+func skillFrom(r db.ListSkillsRow) (Skill, error) {
+	skill := Skill{ID: r.ID, Version: r.Version, CreatedAt: r.CreatedAt, SkillInput: SkillInput{
+		Name: r.Name, Description: r.Description, Body: r.Body,
+	}}
+	if err := json.Unmarshal(r.Refs, &skill.References); err != nil {
+		return Skill{}, fmt.Errorf("skill %q references: %w", r.Name, err)
+	}
+	return skill, nil
 }
 
 // SaveSkill cria a skill (id 0) ou grava uma versão nova dela.
@@ -96,7 +138,7 @@ func (s *Service) SaveSkill(ctx context.Context, id int64, in SkillInput) (Skill
 		v, err := q.CreateSkillVersion(ctx, db.CreateSkillVersionParams{
 			SkillID: item.ID, Description: in.Description, Body: in.Body, Refs: refs,
 		})
-		out.ID, out.Version = item.ID, v.Version
+		out.ID, out.Version, out.CreatedAt = item.ID, v.Version, item.CreatedAt
 		return err
 	})
 	return out, err
@@ -126,11 +168,37 @@ func (s *Service) Agents(ctx context.Context) ([]Agent, error) {
 	}
 	out := make([]Agent, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Agent{ID: r.ID, Version: r.Version, AgentInput: AgentInput{
-			Name: r.Name, Instructions: r.Instructions, Model: r.Model, Tools: r.Tools, SkillIDs: r.SkillIds,
-		}})
+		out = append(out, agentFrom(r))
 	}
 	return out, nil
+}
+
+// SearchAgents procura pelo nome, em ordem de nome. A página começa em 1.
+func (s *Service) SearchAgents(ctx context.Context, search string, page int) (board.Page[Agent], error) {
+	search, skip, err := board.PageArgs(search, page)
+	if err != nil {
+		return board.Page[Agent]{}, err
+	}
+	out := board.Page[Agent]{Items: []Agent{}, Page: page, PageSize: board.PerPage}
+	// Total e itens da mesma foto do banco.
+	err = s.store.InSnapshot(ctx, func(q *db.Queries) error {
+		if out.Total, err = q.CountAgents(ctx, search); err != nil {
+			return err
+		}
+		rows, err := q.SearchAgents(ctx, db.SearchAgentsParams{Search: search, PageSize: board.PerPage, Skip: skip})
+		for _, r := range rows {
+			out.Items = append(out.Items, agentFrom(db.ListAgentsRow(r)))
+		}
+		return err
+	})
+	return out, err
+}
+
+func agentFrom(r db.ListAgentsRow) Agent {
+	return Agent{ID: r.ID, Version: r.Version, CreatedAt: r.CreatedAt, AgentInput: AgentInput{
+		Name: r.Name, Description: r.Description, Instructions: r.Instructions,
+		Model: r.Model, Tools: r.Tools, SkillIDs: r.SkillIds,
+	}}
 }
 
 // SaveAgent cria o agente (id 0) ou grava uma versão nova dele.
@@ -157,9 +225,9 @@ func (s *Service) SaveAgent(ctx context.Context, id int64, in AgentInput) (Agent
 			return translate(err, "agent")
 		}
 		v, err := q.CreateAgentVersion(ctx, db.CreateAgentVersionParams{
-			AgentID: item.ID, Instructions: in.Instructions, Model: in.Model, Tools: in.Tools, SkillIds: in.SkillIDs,
+			AgentID: item.ID, Description: in.Description, Instructions: in.Instructions, Model: in.Model, Tools: in.Tools, SkillIds: in.SkillIDs,
 		})
-		out.ID, out.Version = item.ID, v.Version
+		out.ID, out.Version, out.CreatedAt = item.ID, v.Version, item.CreatedAt
 		return err
 	})
 	return out, err
@@ -197,6 +265,7 @@ func (in *SkillInput) validate() error {
 
 func (in *AgentInput) validate() error {
 	in.Name, in.Instructions, in.Model = strings.TrimSpace(in.Name), strings.TrimSpace(in.Instructions), strings.TrimSpace(in.Model)
+	in.Description = strings.TrimSpace(in.Description)
 	if in.SkillIDs == nil {
 		in.SkillIDs = []int64{}
 	}

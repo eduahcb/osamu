@@ -342,6 +342,12 @@ Sem nenhum repositório, a tela convida a conectar o GitHub (ainda sem conexão 
 adicionar uma pasta local. Depois, é uma tabela com busca por nome ou pasta. **Remove** pede
 confirmação e só faz o Osamu esquecer o repositório: a pasta não é tocada.
 
+## Telas de agentes e skills
+
+Tabela com nome e descrição, versão, modelo e data, com busca por nome. A descrição é só para você
+achar o agente: o modelo não a recebe. A tela de skills é igual, sem o modelo. Na API:
+`GET /api/agents/search?q=&page=` e `GET /api/skills/search?q=&page=`.
+
 ## Testes
 
 | Comando | O que roda |

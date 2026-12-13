@@ -1,8 +1,20 @@
 -- name: ListSkills :many
 -- A última versão de cada skill.
-SELECT DISTINCT ON (s.name) s.id, s.name, v.version, v.description, v.body, v.refs
+SELECT DISTINCT ON (s.name) s.id, s.name, s.created_at, v.version, v.description, v.body, v.refs
 FROM skills s JOIN skill_versions v ON v.skill_id = s.id
 ORDER BY s.name, v.version DESC;
+
+-- name: SearchSkills :many
+-- A última versão de cada skill; "search" já chega com os curingas escapados.
+SELECT s.id, s.name, s.created_at, v.version, v.description, v.body, v.refs
+FROM skills s JOIN skill_versions v ON v.skill_id = s.id
+    AND v.version = (SELECT MAX(version) FROM skill_versions WHERE skill_id = s.id)
+WHERE s.name ILIKE '%' || sqlc.arg(search)::text || '%'
+ORDER BY s.name
+LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(skip);
+
+-- name: CountSkills :one
+SELECT count(*) FROM skills WHERE name ILIKE '%' || sqlc.arg(search)::text || '%';
 
 -- name: ListSkillsByID :many
 SELECT DISTINCT ON (s.id) s.id, s.name, v.version, v.description, v.body, v.refs
@@ -45,9 +57,21 @@ WHERE @skill_id::bigint = ANY (latest.skill_ids);
 DELETE FROM skills WHERE id = $1;
 
 -- name: ListAgents :many
-SELECT DISTINCT ON (a.name) a.id, a.name, v.version, v.instructions, v.model, v.tools, v.skill_ids
+SELECT DISTINCT ON (a.name) a.id, a.name, a.created_at, v.version, v.description, v.instructions, v.model, v.tools, v.skill_ids
 FROM agents a JOIN agent_versions v ON v.agent_id = a.id
 ORDER BY a.name, v.version DESC;
+
+-- name: SearchAgents :many
+-- A última versão de cada agente; "search" já chega com os curingas escapados.
+SELECT a.id, a.name, a.created_at, v.version, v.description, v.instructions, v.model, v.tools, v.skill_ids
+FROM agents a JOIN agent_versions v ON v.agent_id = a.id
+    AND v.version = (SELECT MAX(version) FROM agent_versions WHERE agent_id = a.id)
+WHERE a.name ILIKE '%' || sqlc.arg(search)::text || '%'
+ORDER BY a.name
+LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(skip);
+
+-- name: CountAgents :one
+SELECT count(*) FROM agents WHERE name ILIKE '%' || sqlc.arg(search)::text || '%';
 
 -- name: GetAgent :one
 SELECT a.id, a.name, v.version, v.instructions, v.model, v.tools, v.skill_ids
@@ -62,11 +86,11 @@ INSERT INTO agents (name) VALUES ($1) RETURNING *;
 UPDATE agents SET name = $2 WHERE id = $1 RETURNING *;
 
 -- name: CreateAgentVersion :one
-INSERT INTO agent_versions (agent_id, version, instructions, model, tools, skill_ids)
+INSERT INTO agent_versions (agent_id, version, description, instructions, model, tools, skill_ids)
 VALUES (
     @agent_id,
     (SELECT COALESCE(MAX(version), 0) + 1 FROM agent_versions WHERE agent_id = @agent_id),
-    @instructions, @model, @tools, @skill_ids
+    @description, @instructions, @model, @tools, @skill_ids
 )
 RETURNING *;
 

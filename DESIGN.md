@@ -216,6 +216,11 @@ Dentro de uma moldura de superfície, cabeçalho em cinza com divisória de 3px,
 Quando a lista ainda não tem nada e há um próximo passo claro: uma caixa centrada com ícone, uma frase,
 a ação principal e a alternativa em botão sem moldura. Remover sempre pede confirmação em um diálogo.
 
+### Listas
+
+Boards, repositórios, agentes e skills têm a mesma estrutura: título e botão, linha de busca, tabela e
+paginação. Quando há descrição, ela vem abaixo do nome, em uma linha, cortada com "…".
+
 ### Snackbar
 
 No canto inferior direito, em elevado com moldura de borda forte: ícone, uma frase, o link que resolve

@@ -12,6 +12,16 @@ func (h *handler) listSkills(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, out, err)
 }
 
+func (h *handler) searchSkills(w http.ResponseWriter, r *http.Request) {
+	page, err := pageParam(r)
+	if err != nil {
+		reply(w, 0, nil, err)
+		return
+	}
+	out, err := h.library.SearchSkills(r.Context(), r.URL.Query().Get("q"), page)
+	reply(w, http.StatusOK, out, err)
+}
+
 func (h *handler) createSkill(w http.ResponseWriter, r *http.Request) {
 	var in library.SkillInput
 	if err := decode(w, r, &in); err != nil {
@@ -34,6 +44,16 @@ func (h *handler) updateSkill(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) listAgents(w http.ResponseWriter, r *http.Request) {
 	out, err := h.library.Agents(r.Context())
+	reply(w, http.StatusOK, out, err)
+}
+
+func (h *handler) searchAgents(w http.ResponseWriter, r *http.Request) {
+	page, err := pageParam(r)
+	if err != nil {
+		reply(w, 0, nil, err)
+		return
+	}
+	out, err := h.library.SearchAgents(r.Context(), r.URL.Query().Get("q"), page)
 	reply(w, http.StatusOK, out, err)
 }
 

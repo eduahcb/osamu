@@ -21,7 +21,14 @@ function server(body: unknown) {
 }
 
 const skill = { name: 's', description: 'd', body: 'b', references: [] };
-const agent = { name: 'a', instructions: 'i', model: '', tools: ['read'], skill_ids: [] };
+const agent = {
+	name: 'a',
+	description: 'd',
+	instructions: 'i',
+	model: '',
+	tools: ['read'],
+	skill_ids: []
+};
 const config = { agent_id: 1, produces: 'Plano', advance: 'auto' as const };
 
 const writes: [string, () => Promise<unknown>, string, string, unknown?][] = [
@@ -101,6 +108,20 @@ describe('reads', () => {
 		const fetch = server([]);
 		await expect(call()).resolves.toEqual([]);
 		expect(fetch.mock.calls[0][0]).toBe(`${API_URL}/api${path}`);
+	});
+
+	it('searches skills', async () => {
+		const page = { items: [], total: 0, page: 1, page_size: 10 };
+		const fetch = server(page);
+		await expect(skills.searchSkills({ q: 'plano' })).resolves.toEqual(page);
+		expect(fetch.mock.calls[0][0]).toBe(`${API_URL}/api/skills/search?q=plano`);
+	});
+
+	it('searches agents', async () => {
+		const page = { items: [], total: 0, page: 1, page_size: 10 };
+		const fetch = server(page);
+		await expect(agents.searchAgents({ page: 2 })).resolves.toEqual(page);
+		expect(fetch.mock.calls[0][0]).toBe(`${API_URL}/api/agents/search?page=2`);
 	});
 
 	it('searches repositories', async () => {
