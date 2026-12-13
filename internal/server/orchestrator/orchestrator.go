@@ -156,11 +156,16 @@ func (o *Orchestrator) claim(ctx context.Context) (*protocol.Job, error) {
 	var job *protocol.Job
 	err := o.store.InTx(ctx, func(q *db.Queries) error {
 		for {
-			id, err := q.ClaimRun(ctx)
+			claimed, err := q.ClaimRun(ctx)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil
 			}
 			if err != nil {
+				return err
+			}
+			id := claimed.ID
+			if claimed.Kind == protocol.KindPublish {
+				job, err = buildPublishJob(ctx, q, id)
 				return err
 			}
 			row, err := q.GetJob(ctx, id)
@@ -238,7 +243,7 @@ func (o *Orchestrator) finish(ctx context.Context, runID int64, done protocol.Do
 	}
 	err := o.boards.FinishRun(ctx, runID, board.Outcome{
 		Status: status, Error: done.Error, Result: done.Result, Commit: done.Commit,
-		Turns: done.Turns, Tokens: done.Tokens, Artifact: artifact,
+		Turns: done.Turns, Tokens: done.Tokens, Artifact: artifact, PRURL: done.PRURL,
 	})
 	if err != nil {
 		slog.Error("finish run", "run", runID, "error", err)

@@ -303,6 +303,20 @@ Claude Code as skills vão inteiras no texto, porque não temos como lhe dar a f
 
 Para estudar: `server/library`, `server/orchestrator/job.go`, `agentruntime/skills.go`.
 
+## Pull request
+
+Quando o card tem um commit, o diálogo ganha a aba **Pull request**. O botão envia a branch
+`osamu/card-<número>` ao `origin` do repositório do card e abre o PR com o
+[`gh`](https://cli.github.com), usando o seu login (`gh auth login`). O Osamu não guarda token, e
+nada é enviado sem o clique. Se já houver um PR aberto, o envio só o atualiza.
+
+Ele recusa publicar quando:
+
+- a branch leva um commit que não está no `origin` e não foi feito para o card (a branch nasce do
+  seu `HEAD`, então um trabalho local seu iria junto);
+- há mudanças em `.github/`, porque um workflow escrito pelo agente rodaria com os segredos do
+  repositório.
+
 ## Testes
 
 | Comando | O que roda |

@@ -6,6 +6,7 @@ const Used = v.object({ name: v.string(), version: v.number() });
 export const RunSchema = v.object({
 	id: v.number(),
 	card_id: v.number(),
+	kind: v.picklist(['agent', 'publish']),
 	status: v.picklist(['queued', 'running', 'succeeded', 'failed', 'canceled']),
 	error: v.string(),
 	commit_hash: v.string(),
@@ -29,6 +30,9 @@ const StateSchema = v.object({ runner_connected: v.boolean() });
 
 export type Run = v.InferOutput<typeof RunSchema>;
 export type RunEvent = v.InferOutput<typeof RunEventSchema>;
+
+/** Da mais nova para a mais antiga. */
+export const listRuns = (cardId: number) => http.get(`/cards/${cardId}/runs`, v.array(RunSchema));
 
 export const cancelRun = (id: number) => http.post(`/runs/${id}/cancel`, {});
 export const approveRun = (id: number) => http.post(`/runs/${id}/approve`, {});

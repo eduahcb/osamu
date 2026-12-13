@@ -121,6 +121,7 @@
 	<CardDialog
 		{card}
 		run={runs.get(card.id)}
+		prUrl={columns.flatMap((c) => c.cards).find((c) => c.id === card.id)?.pr_url ?? ''}
 		onchanged={() => invalidate('app:board')}
 		repositories={data.repositories}
 		onclose={() => (selected = null)}

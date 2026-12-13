@@ -22,7 +22,10 @@ type Worktree struct {
 // escrito por ele seria executado na sua máquina no momento do commit.
 func git(ctx context.Context, dir string, args ...string) (string, error) {
 	args = append([]string{"-C", dir, "-c", "core.hooksPath=" + os.DevNull}, args...)
-	out, err := exec.CommandContext(ctx, "git", args...).CombinedOutput()
+	cmd := exec.CommandContext(ctx, "git", args...)
+	// Sem isto, um push sem credencial ficaria esperando você digitar a senha.
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	out, err := cmd.CombinedOutput()
 	text := strings.TrimSpace(string(out))
 	if err != nil {
 		return text, fmt.Errorf("git %s: %w: %s", args[4], err, text)

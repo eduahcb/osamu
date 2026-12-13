@@ -37,7 +37,7 @@ VALUES (
     $1, $2, $3, $4, $5,
     (SELECT COALESCE(MAX(position) + 1, 0) FROM cards WHERE column_id = $2)
 )
-RETURNING id, board_id, column_id, repository_id, title, description, position, created_at, updated_at
+RETURNING id, board_id, column_id, repository_id, title, description, position, created_at, updated_at, pr_url
 `
 
 type CreateCardParams struct {
@@ -67,6 +67,7 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 		&i.Position,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PrUrl,
 	)
 	return i, err
 }
@@ -170,7 +171,7 @@ func (q *Queries) GetBoard(ctx context.Context, id int64) (Board, error) {
 }
 
 const getCard = `-- name: GetCard :one
-SELECT id, board_id, column_id, repository_id, title, description, position, created_at, updated_at FROM cards WHERE id = $1
+SELECT id, board_id, column_id, repository_id, title, description, position, created_at, updated_at, pr_url FROM cards WHERE id = $1
 `
 
 func (q *Queries) GetCard(ctx context.Context, id int64) (Card, error) {
@@ -186,6 +187,7 @@ func (q *Queries) GetCard(ctx context.Context, id int64) (Card, error) {
 		&i.Position,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PrUrl,
 	)
 	return i, err
 }
@@ -259,7 +261,7 @@ func (q *Queries) ListCardIDs(ctx context.Context, columnID int64) ([]int64, err
 }
 
 const listCards = `-- name: ListCards :many
-SELECT id, board_id, column_id, repository_id, title, description, position, created_at, updated_at FROM cards WHERE board_id = $1 ORDER BY column_id, position, id
+SELECT id, board_id, column_id, repository_id, title, description, position, created_at, updated_at, pr_url FROM cards WHERE board_id = $1 ORDER BY column_id, position, id
 `
 
 func (q *Queries) ListCards(ctx context.Context, boardID int64) ([]Card, error) {
@@ -281,6 +283,7 @@ func (q *Queries) ListCards(ctx context.Context, boardID int64) ([]Card, error) 
 			&i.Position,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PrUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -435,7 +438,7 @@ func (q *Queries) SetColumnPosition(ctx context.Context, arg SetColumnPositionPa
 
 const updateCard = `-- name: UpdateCard :one
 UPDATE cards SET title = $2, description = $3, repository_id = $4, updated_at = now()
-WHERE id = $1 RETURNING id, board_id, column_id, repository_id, title, description, position, created_at, updated_at
+WHERE id = $1 RETURNING id, board_id, column_id, repository_id, title, description, position, created_at, updated_at, pr_url
 `
 
 type UpdateCardParams struct {
@@ -463,6 +466,7 @@ func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (Card, e
 		&i.Position,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PrUrl,
 	)
 	return i, err
 }

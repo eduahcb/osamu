@@ -43,6 +43,7 @@ const writes: [string, () => Promise<unknown>, string, string, unknown?][] = [
 		{ title: 't', repository_id: 9 }
 	],
 	['update card', () => cards.updateCard(5, { title: 'x' }), 'PATCH', '/cards/5', { title: 'x' }],
+	['publish card', () => cards.publishCard(5), 'POST', '/cards/5/publish', {}],
 	['delete card', () => cards.deleteCard(5), 'DELETE', '/cards/5'],
 	['cancel run', () => runs.cancelRun(6), 'POST', '/runs/6/cancel', {}],
 	['approve run', () => runs.approveRun(6), 'POST', '/runs/6/approve', {}],
@@ -91,7 +92,8 @@ const reads: [string, () => Promise<unknown>, string][] = [
 	['repositories', () => repositories.listRepositories(), '/repositories'],
 	['skills', () => skills.listSkills(), '/skills'],
 	['agents', () => agents.listAgents(), '/agents'],
-	['artifacts', () => artifacts.listArtifacts(5), '/cards/5/artifacts']
+	['artifacts', () => artifacts.listArtifacts(5), '/cards/5/artifacts'],
+	['runs', () => runs.listRuns(5), '/cards/5/runs']
 ];
 
 describe('reads', () => {

@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import * as artifactsApi from '#lib/api/artifacts.ts';
+	import * as cardsApi from '#lib/api/cards.ts';
 	import type { CardChanges } from '#lib/api/cards.ts';
 	import * as runsApi from '#lib/api/runs.ts';
 	import type { Artifact, Card, Repository, Run } from '#lib/types.ts';
 	import ArtifactView from './artifact-view.svelte';
+	import PullRequest from './pull-request.svelte';
 	import ReviewBar from './review-bar.svelte';
 	import RunBadge from './run-badge.svelte';
 	import RunLog from './run-log.svelte';
@@ -12,6 +14,8 @@
 	interface Props {
 		card: Card;
 		run: Run | undefined;
+		/** Lido do quadro, para aparecer assim que o PR for aberto. */
+		prUrl: string;
 		repositories: Repository[];
 		onclose: () => void;
 		onsave: (changes: CardChanges) => Promise<void>;
@@ -20,7 +24,7 @@
 		onchanged: () => Promise<void>;
 	}
 
-	let { card, run, repositories, onclose, onsave, ondelete, onchanged }: Props = $props();
+	let { card, run, prUrl, repositories, onclose, onsave, ondelete, onchanged }: Props = $props();
 
 	// O formulário começa com os valores do card e depois segue o que você digita.
 	let title = $state(untrack(() => card.title));
@@ -32,6 +36,8 @@
 	let pending = $derived(run?.review === 'pending');
 
 	let artifacts = $state<Artifact[]>([]);
+	// Há o que publicar se alguma execução do card gerou commit.
+	let committed = $state(false);
 	let error = $state('');
 
 	// Recarrega os documentos quando a execução muda de estado.
@@ -45,12 +51,22 @@
 	let chosen = $state<string>();
 	let latest = $derived(artifacts.toSorted((a, b) => b.id - a.id)[0]);
 	let tab = $derived(chosen ?? (pending && latest ? latest.name : 'Details'));
-	let tabs = $derived(['Details', ...artifacts.map((a) => a.name), ...(run ? ['Log'] : [])]);
+	let tabs = $derived([
+		'Details',
+		...artifacts.map((a) => a.name),
+		...(run ? ['Log'] : []),
+		...(committed ? ['Pull request'] : [])
+	]);
 	let current = $derived(artifacts.find((a) => a.name === tab));
 
 	async function reload() {
 		try {
-			artifacts = await artifactsApi.listArtifacts(card.id);
+			const [documents, runs] = await Promise.all([
+				artifactsApi.listArtifacts(card.id),
+				runsApi.listRuns(card.id)
+			]);
+			artifacts = documents;
+			committed = runs.some((r) => r.commit_hash !== '');
 		} catch (cause) {
 			report(cause);
 		}
@@ -128,6 +144,13 @@
 				}}
 			/>
 		{/key}
+	{:else if tab === 'Pull request'}
+		<PullRequest
+			branch="osamu/card-{card.id}"
+			url={prUrl}
+			{run}
+			onpublish={() => act(() => cardsApi.publishCard(card.id))}
+		/>
 	{:else if tab === 'Log' && run}
 		{#if run.context.agent}
 			{@const used = [run.context.agent, ...(run.context.skills ?? [])]}

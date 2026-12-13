@@ -17,12 +17,17 @@ type Worker struct {
 	Home         string // onde ficam os worktrees
 	DefaultModel string
 	Timeout      time.Duration
+	GH           string // o "gh" do GitHub; vazio usa o do PATH
 }
 
 // Run nunca devolve erro: a falha vai dentro do Done, para chegar ao server.
 func (w Worker) Run(ctx context.Context, job protocol.Job, emit func(protocol.Event)) protocol.Done {
 	ctx, cancel := context.WithTimeout(ctx, w.Timeout)
 	defer cancel()
+
+	if job.Kind == protocol.KindPublish {
+		return w.publish(ctx, job, emit)
+	}
 
 	tree, err := worktree.Prepare(ctx, w.Home, job.RepoPath, job.CardID)
 	if err != nil {

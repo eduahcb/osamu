@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"osamu/internal/protocol"
 	"osamu/internal/server/store/db"
 )
 
@@ -16,6 +17,7 @@ type Outcome struct {
 	Status, Error, Result, Commit string
 	Turns, Tokens                 int
 	Artifact                      string // conteúdo do documento da etapa, se houver
+	PRURL                         string // endereço do PR, quando a execução publicou
 }
 
 // FinishRun grava o fim da execução e aplica as regras da coluna: guardar o
@@ -31,8 +33,14 @@ func (s *Service) FinishRun(ctx context.Context, runID int64, out Outcome) error
 			ID: runID, Status: out.Status, Error: out.Error, Result: out.Result,
 			CommitHash: out.Commit, Turns: int32(out.Turns), Tokens: int32(out.Tokens),
 		})
-		if err != nil || n == 0 || out.Status != "succeeded" || run.ColumnID == nil {
+		if err != nil || n == 0 || out.Status != "succeeded" {
 			return err
+		}
+		if run.Kind == protocol.KindPublish {
+			return q.SetCardPR(ctx, db.SetCardPRParams{ID: card.ID, PrUrl: out.PRURL})
+		}
+		if run.ColumnID == nil {
+			return nil
 		}
 		col, err := q.GetColumn(ctx, *run.ColumnID)
 		if err != nil {
@@ -159,4 +167,31 @@ func (s *Service) EditArtifact(ctx context.Context, cardID int64, name, content 
 		return err
 	})
 	return out, err
+}
+
+// Publish coloca na fila o envio da branch do card e a abertura do PR.
+func (s *Service) Publish(ctx context.Context, cardID int64) error {
+	err := s.withCard(ctx, cardID, func(q *db.Queries, _ db.Card) error {
+		if err := ensureIdle(ctx, q, cardID); err != nil {
+			return err
+		}
+		committed, err := q.HasCommit(ctx, cardID)
+		if err != nil {
+			return err
+		}
+		if !committed {
+			return fmt.Errorf("%w: the card has no commit to publish", ErrConflict)
+		}
+		pending, err := q.HasPendingReview(ctx, cardID)
+		if err != nil {
+			return err
+		}
+		if pending {
+			return fmt.Errorf("%w: approve or reject the pending run first", ErrConflict)
+		}
+		_, err = q.CreatePublishRun(ctx, cardID)
+		return err
+	})
+	s.wakeIf(err == nil)
+	return err
 }

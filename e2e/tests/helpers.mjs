@@ -1,6 +1,6 @@
 import { expect, test as base } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,20 +37,32 @@ export const test = base.extend({
 		git('config', 'user.name', 'e2e');
 		git('config', 'user.email', 'e2e@example.com');
 		git('commit', '-q', '--allow-empty', '-m', 'inicial');
+		// O "GitHub" do teste é um repositório local.
+		const origin = mkdtempSync(join(tmpdir(), 'osamu-origin-'));
+		execFileSync('git', ['-C', origin, 'init', '-q', '--bare']);
+		git('remote', 'add', 'origin', origin);
+		git('push', '-q', 'origin', 'HEAD:main');
 		const name = path.split('-').at(-1);
-		await use(await api('POST', '/repositories', { name, path }));
+		await use({ ...(await api('POST', '/repositories', { name, path })), origin });
+		rmSync(origin, { recursive: true, force: true });
 		rmSync(path, { recursive: true, force: true });
 	},
 	// Liga o runner quando o teste pedir, e o desliga no fim.
 	startRunner: async ({}, use) => {
 		const home = mkdtempSync(join(tmpdir(), 'osamu-home-'));
 		let runner;
+		// Um "gh" de mentira: nenhum teste fala com o GitHub.
+		writeFileSync(
+			join(home, 'gh'),
+			'#!/bin/sh\n[ "$2" = create ] && echo https://github.example/pull/1\nexit 0\n',
+			{ mode: 0o700 }
+		);
 		await use(() => {
 			runner = spawn(`${e2e}.bin/runner`, ['--connect'], {
 				cwd: `${e2e}.tmp`,
 				stdio: 'ignore',
 				env: {
-					PATH: process.env.PATH,
+					PATH: `${home}:${process.env.PATH}`,
 					HOME: home,
 					OSAMU_HOME: home,
 					OSAMU_BASE_URL: 'http://127.0.0.1:5198',

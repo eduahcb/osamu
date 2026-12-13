@@ -63,6 +63,7 @@ type Card struct {
 	Position     int32     `json:"position"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
+	PrUrl        string    `json:"pr_url"`
 }
 
 type Repository struct {
@@ -88,6 +89,7 @@ type Run struct {
 	Context    json.RawMessage `json:"context"`
 	Review     string          `json:"review"`
 	Feedback   string          `json:"feedback"`
+	Kind       string          `json:"kind"`
 }
 
 type RunEvent struct {

@@ -106,4 +106,13 @@ func TestApprovalAndAutoAdvance(t *testing.T) {
 	if got := columnOfCard(); got != review.ID {
 		t.Errorf("coluna = %d, quero Review (%d)", got, review.ID)
 	}
+
+	// Publicar entra na mesma fila. Sem "origin" no repositório, falha com um motivo claro.
+	s.call("POST", fmt.Sprintf("/api/cards/%d/publish", card.ID), `{}`, 204, nil)
+	var runs []run
+	s.call("GET", fmt.Sprintf("/api/cards/%d/runs", card.ID), "", 200, &runs)
+	failed := s.waitNewRun(card.ID, runs[1].ID, "failed")
+	if !strings.Contains(failed.Error, "origin") {
+		t.Errorf("erro = %q", failed.Error)
+	}
 }

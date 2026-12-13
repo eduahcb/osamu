@@ -253,3 +253,11 @@ func (h *handler) reviewed(w http.ResponseWriter, err error) {
 	}
 	reply(w, http.StatusNoContent, nil, err)
 }
+
+func (h *handler) publishCard(w http.ResponseWriter, r *http.Request) {
+	id, ok := idAndBody(w, r, &struct{}{})
+	if !ok {
+		return
+	}
+	h.reviewed(w, h.board.Publish(r.Context(), id))
+}

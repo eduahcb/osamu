@@ -105,7 +105,7 @@
 			<li animate:flip={{ duration: flipDurationMs }}>
 				<div class="summary">
 					<span class="title">{card.title}</span>
-					<small>#{card.id} · {names.get(card.repository_id)}</small>
+					<small>#{card.id} · {names.get(card.repository_id)}{card.pr_url ? ' · PR' : ''}</small>
 					{#if run}<RunBadge {run} />{/if}
 				</div>
 				<button onclick={() => onopen(card)}>Open</button>

@@ -27,19 +27,24 @@ UPDATE runs SET status = 'running', started_at = now()
 WHERE id = (
     SELECT id FROM runs WHERE status = 'queued' ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1
 )
-RETURNING id
+RETURNING id, kind
 `
 
+type ClaimRunRow struct {
+	ID   int64  `json:"id"`
+	Kind string `json:"kind"`
+}
+
 // Pega o próximo da fila. SKIP LOCKED faz dois consumidores nunca pegarem o mesmo.
-func (q *Queries) ClaimRun(ctx context.Context) (int64, error) {
+func (q *Queries) ClaimRun(ctx context.Context) (ClaimRunRow, error) {
 	row := q.db.QueryRow(ctx, claimRun)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
+	var i ClaimRunRow
+	err := row.Scan(&i.ID, &i.Kind)
+	return i, err
 }
 
 const createRun = `-- name: CreateRun :one
-INSERT INTO runs (card_id, column_id, feedback) VALUES ($1, $2::bigint, $3) RETURNING id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback
+INSERT INTO runs (card_id, column_id, feedback) VALUES ($1, $2::bigint, $3) RETURNING id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback, kind
 `
 
 type CreateRunParams struct {
@@ -67,6 +72,7 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (Run, erro
 		&i.Context,
 		&i.Review,
 		&i.Feedback,
+		&i.Kind,
 	)
 	return i, err
 }
@@ -191,7 +197,7 @@ func (q *Queries) HasActiveRun(ctx context.Context, cardID int64) (bool, error) 
 }
 
 const listCardRuns = `-- name: ListCardRuns :many
-SELECT id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback FROM runs WHERE card_id = $1 ORDER BY id DESC
+SELECT id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback, kind FROM runs WHERE card_id = $1 ORDER BY id DESC
 `
 
 func (q *Queries) ListCardRuns(ctx context.Context, cardID int64) ([]Run, error) {
@@ -219,6 +225,7 @@ func (q *Queries) ListCardRuns(ctx context.Context, cardID int64) ([]Run, error)
 			&i.Context,
 			&i.Review,
 			&i.Feedback,
+			&i.Kind,
 		); err != nil {
 			return nil, err
 		}
@@ -231,7 +238,7 @@ func (q *Queries) ListCardRuns(ctx context.Context, cardID int64) ([]Run, error)
 }
 
 const listLatestRuns = `-- name: ListLatestRuns :many
-SELECT DISTINCT ON (r.card_id) r.id, r.card_id, r.column_id, r.status, r.error, r.result, r.commit_hash, r.turns, r.tokens, r.created_at, r.started_at, r.finished_at, r.context, r.review, r.feedback
+SELECT DISTINCT ON (r.card_id) r.id, r.card_id, r.column_id, r.status, r.error, r.result, r.commit_hash, r.turns, r.tokens, r.created_at, r.started_at, r.finished_at, r.context, r.review, r.feedback, r.kind
 FROM runs r
 JOIN cards c ON c.id = r.card_id
 WHERE c.board_id = $1
@@ -264,6 +271,7 @@ func (q *Queries) ListLatestRuns(ctx context.Context, boardID int64) ([]Run, err
 			&i.Context,
 			&i.Review,
 			&i.Feedback,
+			&i.Kind,
 		); err != nil {
 			return nil, err
 		}

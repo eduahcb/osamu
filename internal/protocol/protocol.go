@@ -17,9 +17,12 @@ type Message struct {
 	Done  *Done  `json:"done,omitempty"`
 }
 
+const KindPublish = "publish" // enviar a branch e abrir o PR; vazio é rodar o agente
+
 // Job leva tudo o que o runner precisa: ele não consulta o banco.
 type Job struct {
 	RunID        int64    `json:"run_id"`
+	Kind         string   `json:"kind,omitempty"`
 	CardID       int64    `json:"card_id"`
 	RepoPath     string   `json:"repo_path"`
 	Title        string   `json:"title"`
@@ -64,6 +67,7 @@ type Done struct {
 	Error  string `json:"error,omitempty"`
 	Result string `json:"result,omitempty"`
 	Commit string `json:"commit,omitempty"` // vazio se nada mudou
+	PRURL  string `json:"pr_url,omitempty"`
 	Turns  int    `json:"turns"`
 	Tokens int    `json:"tokens"`
 

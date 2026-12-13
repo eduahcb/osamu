@@ -13,7 +13,7 @@ UPDATE runs SET status = 'running', started_at = now()
 WHERE id = (
     SELECT id FROM runs WHERE status = 'queued' ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1
 )
-RETURNING id;
+RETURNING id, kind;
 
 -- name: GetJob :one
 -- Não devolve linha se a coluna deixou de ter agente depois de o card entrar na fila.

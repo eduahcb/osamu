@@ -73,7 +73,7 @@ func (q *Queries) CreateArtifact(ctx context.Context, arg CreateArtifactParams) 
 }
 
 const getRun = `-- name: GetRun :one
-SELECT id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback FROM runs WHERE id = $1
+SELECT id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback, kind FROM runs WHERE id = $1
 `
 
 func (q *Queries) GetRun(ctx context.Context, id int64) (Run, error) {
@@ -95,6 +95,7 @@ func (q *Queries) GetRun(ctx context.Context, id int64) (Run, error) {
 		&i.Context,
 		&i.Review,
 		&i.Feedback,
+		&i.Kind,
 	)
 	return i, err
 }

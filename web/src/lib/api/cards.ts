@@ -6,7 +6,9 @@ export const CardSchema = v.object({
 	column_id: v.number(),
 	repository_id: v.number(),
 	title: v.string(),
-	description: v.string()
+	description: v.string(),
+	/** Vazio enquanto não houver PR. */
+	pr_url: v.string()
 });
 
 export type Card = v.InferOutput<typeof CardSchema>;
@@ -20,5 +22,8 @@ export const updateCard = (id: number, changes: CardChanges) => http.patch(`/car
 
 export const moveCard = (id: number, columnId: number, position: number) =>
 	http.post(`/cards/${id}/move`, { column_id: columnId, position });
+
+/** Coloca na fila o envio da branch do card e a abertura do PR. */
+export const publishCard = (id: number) => http.post(`/cards/${id}/publish`, {});
 
 export const deleteCard = (id: number) => http.delete(`/cards/${id}`);

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { api, expect, test } from './helpers.mjs';
 
 async function board(name, columns) {
@@ -103,4 +104,36 @@ test('reordenar colunas', async ({ page }) => {
 	// A ordem é do server: continua depois de recarregar.
 	await page.reload();
 	await expect.poll(names).toEqual(['To Do', 'Doing', 'Review']);
+});
+
+test('abrir o pull request do card', async ({ page, repository, startRunner }) => {
+	const dev = await agent('publicador', ['read', 'edit']);
+	const { id, ids } = await board('publicar', ['Doing']);
+	await api('PUT', `/columns/${ids.Doing}/agent`, {
+		agent_id: dev.id,
+		produces: '',
+		advance: 'manual'
+	});
+	startRunner();
+	const card = await api('POST', `/columns/${ids.Doing}/cards`, {
+		title: 'publicar',
+		repository_id: repository.id
+	});
+	const branches = () =>
+		execFileSync('git', ['-C', repository.origin, 'branch', '--list', 'osamu/*']).toString().trim();
+
+	await page.goto(`/boards/${id}`);
+	await expect(page.getByText('Success')).toBeVisible();
+	// Terminar o trabalho não publica nada: só o botão publica.
+	expect(branches()).toBe('');
+
+	await page.getByRole('button', { name: 'Open' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('tab', { name: 'Pull request' }).click();
+	await dialog.getByRole('button', { name: 'Open pull request' }).click();
+	await expect(dialog.getByRole('link', { name: 'View pull request' })).toHaveAttribute(
+		'href',
+		'https://github.example/pull/1'
+	);
+	expect(branches()).toBe(`osamu/card-${card.id}`);
 });

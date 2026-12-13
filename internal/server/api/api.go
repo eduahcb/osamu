@@ -30,6 +30,7 @@ func New(app context.Context, b *board.Service, lib *library.Service, o *orchest
 
 	mux.Handle("GET /api/runner/ws", runner)
 	mux.HandleFunc("PUT /api/columns/{id}/agent", h.setColumnAgent)
+	mux.HandleFunc("POST /api/cards/{id}/publish", h.publishCard)
 	mux.HandleFunc("GET /api/cards/{id}/artifacts", h.listArtifacts)
 	mux.HandleFunc("PUT /api/cards/{id}/artifacts/{name}", h.editArtifact)
 	mux.HandleFunc("POST /api/runs/{id}/approve", h.approveRun)
