@@ -102,7 +102,7 @@ próprio card, sem faixa de avisos.
 - Um acento só, com significado.
 - Sem cantos redondos e sem sombras de profundidade.
 - Estado sempre com ícone e palavra.
-- Tema escuro é o principal; o claro segue o sistema.
+- Tema escuro por padrão; o claro é uma escolha no menu, salva no navegador.
 
 ## Colors
 
@@ -193,7 +193,8 @@ inteiro abre com o clique; pelo teclado, o título é o botão.
 
 ### Navigation
 
-Ícone e nome. A página atual é um bloco verde. O estado do runner fica no rodapé do menu.
+Ícone e nome. A página atual é um bloco verde. A troca de tema e o estado do runner ficam no rodapé do
+menu.
 
 ### Card dialog
 

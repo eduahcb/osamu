@@ -30,3 +30,18 @@ test('cadastrar skill e agente', async ({ page, problems }, testInfo) => {
 	// A recusa (409) aparece no console do navegador; é o esperado aqui.
 	problems.length = 0;
 });
+
+test('tema escuro por padrão, e o claro fica salvo', async ({ page }) => {
+	const theme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+
+	// Mesmo com o sistema no claro, o padrão é o escuro.
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.goto('/');
+	expect(await theme()).toBe('dark');
+
+	await page.getByRole('button', { name: 'Light theme' }).click();
+	expect(await theme()).toBe('light');
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Dark theme' })).toBeVisible();
+	expect(await theme()).toBe('light');
+});

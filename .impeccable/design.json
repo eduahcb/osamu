@@ -84,7 +84,7 @@
    "Um acento só, com significado.",
    "Sem cantos redondos e sem sombras de profundidade.",
    "Estado sempre com ícone e palavra.",
-   "Tema escuro é o principal; o claro segue o sistema."
+   "Tema escuro por padrão; o claro é uma escolha no menu, salva no navegador."
   ],
   "rules": [
    {

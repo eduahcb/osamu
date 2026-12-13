@@ -45,8 +45,24 @@
 	--font-label: 'Silkscreen', ui-monospace, monospace;
 	--font-body: 'Chivo', system-ui, sans-serif;
 
-	/* semântica: claro */
-	color-scheme: light dark;
+	/* semântica: escuro, o padrão */
+	color-scheme: dark;
+	--color-bg: var(--slate-900);
+	--color-surface: var(--slate-850);
+	--color-raised: var(--slate-800);
+	--color-border: var(--slate-700);
+	--color-border-strong: var(--slate-500);
+	--color-text: var(--mist-100);
+	--color-text-muted: var(--slate-400);
+	--color-accent: var(--green-300);
+	--color-on-accent: var(--slate-900);
+	--color-accent-wash: var(--green-wash-dark);
+	--color-danger: var(--red-300);
+	--color-info: var(--blue-300);
+}
+
+:root[data-theme='light'] {
+	color-scheme: light;
 	--color-bg: var(--paper-50);
 	--color-surface: var(--white);
 	--color-raised: var(--paper-100);
@@ -59,21 +75,4 @@
 	--color-accent-wash: var(--green-wash-light);
 	--color-danger: var(--red-700);
 	--color-info: var(--blue-700);
-}
-
-@media (prefers-color-scheme: dark) {
-	:root {
-		--color-bg: var(--slate-900);
-		--color-surface: var(--slate-850);
-		--color-raised: var(--slate-800);
-		--color-border: var(--slate-700);
-		--color-border-strong: var(--slate-500);
-		--color-text: var(--mist-100);
-		--color-text-muted: var(--slate-400);
-		--color-accent: var(--green-300);
-		--color-on-accent: var(--slate-900);
-		--color-accent-wash: var(--green-wash-dark);
-		--color-danger: var(--red-300);
-		--color-info: var(--blue-300);
-	}
 }

@@ -71,4 +71,4 @@ inventar nenhum.
 
 - WCAG 2.2 nível AA.
 - Tudo utilizável por teclado e com leitor de tela, inclusive mover cards.
-- Temas claro e escuro, seguindo o sistema.
+- Tema escuro por padrão, com opção de tema claro.

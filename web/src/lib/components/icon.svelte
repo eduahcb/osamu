@@ -4,6 +4,7 @@
 	import arrowUp from 'pixelarticons/svg/arrow-up.svg?raw';
 	import arrowRight from 'pixelarticons/svg/arrow-right.svg?raw';
 	import board from 'pixelarticons/svg/layout.svg?raw';
+	import moon from 'pixelarticons/svg/moon.svg?raw';
 	import skill from 'pixelarticons/svg/book-open.svg?raw';
 	import repository from 'pixelarticons/svg/git-branch.svg?raw';
 	import agent from 'pixelarticons/svg/robot.svg?raw';
@@ -13,6 +14,7 @@
 	import hand from 'pixelarticons/svg/hand.svg?raw';
 	import loader from 'pixelarticons/svg/loader.svg?raw';
 	import plus from 'pixelarticons/svg/plus.svg?raw';
+	import sun from 'pixelarticons/svg/sun.svg?raw';
 	import pr from 'pixelarticons/svg/git-pull-request.svg?raw';
 	import trash from 'pixelarticons/svg/trash.svg?raw';
 	import user from 'pixelarticons/svg/user.svg?raw';
@@ -30,10 +32,12 @@
 		close,
 		hand,
 		loader,
+		moon,
 		plus,
 		pr,
 		repository,
 		skill,
+		sun,
 		trash,
 		user,
 		warning,

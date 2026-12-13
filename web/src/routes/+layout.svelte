@@ -18,6 +18,18 @@
 	let runner = $state<boolean>();
 	$effect(() => streamState((state) => (runner = state.runner_connected)));
 
+	// Escuro por padrão; o claro é uma escolha sua, guardada no navegador.
+	let light = $state(document.documentElement.dataset.theme === 'light');
+	function toggleTheme() {
+		light = !light;
+		document.documentElement.dataset.theme = light ? 'light' : 'dark';
+		try {
+			localStorage.setItem('theme', light ? 'light' : 'dark');
+		} catch {
+			// sem armazenamento, a escolha vale só até recarregar
+		}
+	}
+
 	const links = [
 		['/', 'Boards', 'board'],
 		['/repositories', 'Repositories', 'repository'],
@@ -44,11 +56,16 @@
 				</a>
 			{/each}
 		</nav>
-		{#if runner !== undefined}
-			<span class="runner" class:off={!runner}>
-				<Icon name={runner ? 'zap' : 'warning'} />{runner ? 'Runner connected' : 'Runner offline'}
-			</span>
-		{/if}
+		<div class="footer">
+			<button type="button" class="icon theme" onclick={toggleTheme}>
+				<Icon name={light ? 'moon' : 'sun'} />{light ? 'Dark theme' : 'Light theme'}
+			</button>
+			{#if runner !== undefined}
+				<span class="runner" class:off={!runner}>
+					<Icon name={runner ? 'zap' : 'warning'} />{runner ? 'Runner connected' : 'Runner offline'}
+				</span>
+			{/if}
+		</div>
 	</header>
 
 	<div class="content">
@@ -108,11 +125,22 @@
 		color: var(--color-on-accent);
 	}
 
+	.footer {
+		display: grid;
+		justify-items: start;
+		gap: var(--space-3);
+		margin-top: auto;
+	}
+
+	.theme {
+		color: var(--color-text-muted);
+		font-weight: 500;
+	}
+
 	.runner {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		margin-top: auto;
 		padding: 0 var(--space-2);
 		color: var(--color-text-muted);
 		font-size: var(--font-size-1);
@@ -144,7 +172,10 @@
 			flex-wrap: wrap;
 		}
 
-		.runner {
+		.footer {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
 			margin: 0;
 		}
 	}
