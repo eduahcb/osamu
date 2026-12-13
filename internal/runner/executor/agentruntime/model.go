@@ -31,7 +31,8 @@ type reply struct {
 	Raw       json.RawMessage
 	Text      string
 	ToolCalls []toolCall
-	Tokens    int
+	// Entrada e saída; a saída inclui o que o provedor cobra e não separa (raciocínio).
+	InputTokens, OutputTokens int
 }
 
 func (c Client) do(ctx context.Context, method, path string, body any, out any) error {
@@ -82,7 +83,9 @@ func (c Client) chat(ctx context.Context, model string, messages []any, tools []
 			Message json.RawMessage `json:"message"`
 		} `json:"choices"`
 		Usage struct {
-			TotalTokens int `json:"total_tokens"`
+			PromptTokens     int `json:"prompt_tokens"`
+			CompletionTokens int `json:"completion_tokens"`
+			TotalTokens      int `json:"total_tokens"`
 		} `json:"usage"`
 	}
 	if err := c.do(ctx, http.MethodPost, "/chat/completions", body, &out); err != nil {
@@ -100,7 +103,11 @@ func (c Client) chat(ctx context.Context, model string, messages []any, tools []
 	if err := json.Unmarshal(raw, &msg); err != nil {
 		return reply{}, fmt.Errorf("unexpected message: %w", err)
 	}
-	return reply{Raw: raw, Text: msg.Content, ToolCalls: msg.ToolCalls, Tokens: out.Usage.TotalTokens}, nil
+	total := max(out.Usage.TotalTokens, out.Usage.PromptTokens+out.Usage.CompletionTokens)
+	return reply{
+		Raw: raw, Text: msg.Content, ToolCalls: msg.ToolCalls,
+		InputTokens: out.Usage.PromptTokens, OutputTokens: total - out.Usage.PromptTokens,
+	}, nil
 }
 
 // ListModels devolve os nomes dos modelos disponíveis no provedor.

@@ -142,7 +142,8 @@ describe('reads', () => {
 		const view = {
 			board: { id: 1, name: 'b', created_at: '2026-01-10T12:00:00Z' },
 			columns: [],
-			runs: []
+			runs: [],
+			usage: [{ card_id: 2, tokens: 1200 }]
 		};
 		server(view);
 		await expect(boards.getBoard('1')).resolves.toEqual(view);

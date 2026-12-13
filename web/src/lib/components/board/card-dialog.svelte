@@ -5,6 +5,7 @@
 	import type { CardChanges } from '#lib/api/cards.ts';
 	import * as runsApi from '#lib/api/runs.ts';
 	import Icon from '#lib/components/icon.svelte';
+	import { detailedTokens, totalUsage } from '#lib/token-usage.ts';
 	import type { Artifact, Card, Repository, Run } from '#lib/types.ts';
 	import ArtifactView from './artifact-view.svelte';
 	import PullRequest from './pull-request.svelte';
@@ -51,13 +52,15 @@
 	let pending = $derived(run?.review === 'pending');
 
 	let artifacts = $state<Artifact[]>([]);
+	let history = $state<Run[]>([]);
+	let spent = $derived(totalUsage(history));
 	// Há o que publicar se alguma execução do card gerou commit.
 	let committed = $state(false);
 	let error = $state('');
 	let repository = $derived(repositories.find((r) => r.id === card.repository_id)?.name);
 
-	// Recarrega os documentos quando a execução muda de estado.
-	let version = $derived(`${run?.id}:${run?.status}`);
+	// Recarrega quando a execução muda de estado ou gasta mais.
+	let version = $derived(`${run?.id}:${run?.status}:${run?.tokens}`);
 	$effect(() => {
 		void version;
 		void reload();
@@ -82,6 +85,7 @@
 				runsApi.listRuns(card.id)
 			]);
 			artifacts = documents;
+			history = runs;
 			committed = runs.some((r) => r.commit_hash !== '');
 		} catch (cause) {
 			report(cause);
@@ -129,6 +133,7 @@
 				<span>{column}</span>
 				<span>branch osamu/card-{card.id}</span>
 				{#if run}<RunBadge {run} />{/if}
+				{#if spent.tokens > 0}<span>{detailedTokens(spent)}</span>{/if}
 			</p>
 		</div>
 		{#if run && busy}
@@ -178,6 +183,13 @@
 				<p>Commit <code>{run.commit_hash}</code> on branch <code>osamu/card-{card.id}</code></p>
 			{/if}
 			{#if run.error}<p class="error">{run.error}</p>{/if}
+			{#if spent.tokens > 0}
+				<ul class="usage" aria-label="Tokens by run">
+					{#each history as item (item.id)}
+						<li>Run #{item.id} · {item.status} · {detailedTokens(item)}</li>
+					{/each}
+				</ul>
+			{/if}
 			{#key run.id}
 				<RunLog runId={run.id} />
 			{/key}
@@ -278,6 +290,15 @@
 		overflow: auto;
 		padding: var(--space-4) var(--space-6);
 		background: var(--color-bg);
+	}
+
+	.usage {
+		margin: 0 0 var(--space-3);
+		padding: 0;
+		list-style: none;
+		color: var(--color-text-muted);
+		font-size: var(--font-size-1);
+		font-variant-numeric: tabular-nums;
 	}
 
 	.body p {

@@ -34,6 +34,8 @@ type View struct {
 	Board   db.Board `json:"board"`
 	Columns []Column `json:"columns"`
 	Runs    []db.Run `json:"runs"` // a mais recente de cada card
+	// Tokens gastos por card, somando todas as execuções.
+	Usage []db.ListBoardUsageRow `json:"usage"`
 }
 
 type Column struct {
@@ -95,7 +97,11 @@ func (s *Service) View(ctx context.Context, boardID int64) (View, error) {
 		if runs == nil {
 			runs = []db.Run{}
 		}
-		out = View{Board: board, Columns: make([]Column, 0, len(columns)), Runs: runs}
+		usage, err := q.ListBoardUsage(ctx, boardID)
+		if err != nil {
+			return err
+		}
+		out = View{Board: board, Columns: make([]Column, 0, len(columns)), Runs: runs, Usage: usage}
 		for _, col := range columns {
 			list := byColumn[col.ID]
 			if list == nil {

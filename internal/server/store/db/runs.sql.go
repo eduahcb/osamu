@@ -10,6 +10,25 @@ import (
 	"encoding/json"
 )
 
+const addRunUsage = `-- name: AddRunUsage :exec
+UPDATE runs
+SET input_tokens = input_tokens + $2,
+    output_tokens = output_tokens + $3,
+    tokens = tokens + $2 + $3
+WHERE id = $1
+`
+
+type AddRunUsageParams struct {
+	ID           int64 `json:"id"`
+	InputTokens  int32 `json:"input_tokens"`
+	OutputTokens int32 `json:"output_tokens"`
+}
+
+func (q *Queries) AddRunUsage(ctx context.Context, arg AddRunUsageParams) error {
+	_, err := q.db.Exec(ctx, addRunUsage, arg.ID, arg.InputTokens, arg.OutputTokens)
+	return err
+}
+
 const cancelQueuedRun = `-- name: CancelQueuedRun :execrows
 UPDATE runs SET status = 'canceled', finished_at = now() WHERE id = $1 AND status = 'queued'
 `
@@ -44,7 +63,7 @@ func (q *Queries) ClaimRun(ctx context.Context) (ClaimRunRow, error) {
 }
 
 const createRun = `-- name: CreateRun :one
-INSERT INTO runs (card_id, column_id, feedback) VALUES ($1, $2::bigint, $3) RETURNING id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback, kind
+INSERT INTO runs (card_id, column_id, feedback) VALUES ($1, $2::bigint, $3) RETURNING id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback, kind, input_tokens, output_tokens
 `
 
 type CreateRunParams struct {
@@ -73,6 +92,8 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (Run, erro
 		&i.Review,
 		&i.Feedback,
 		&i.Kind,
+		&i.InputTokens,
+		&i.OutputTokens,
 	)
 	return i, err
 }
@@ -106,7 +127,7 @@ func (q *Queries) FailRunningRuns(ctx context.Context, error string) (int64, err
 
 const finishRun = `-- name: FinishRun :execrows
 UPDATE runs
-SET status = $2, error = $3, result = $4, commit_hash = $5, turns = $6, tokens = $7, finished_at = now()
+SET status = $2, error = $3, result = $4, commit_hash = $5, turns = $6, finished_at = now()
 WHERE id = $1 AND status = 'running'
 `
 
@@ -117,7 +138,6 @@ type FinishRunParams struct {
 	Result     string `json:"result"`
 	CommitHash string `json:"commit_hash"`
 	Turns      int32  `json:"turns"`
-	Tokens     int32  `json:"tokens"`
 }
 
 func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (int64, error) {
@@ -128,7 +148,6 @@ func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (int64, er
 		arg.Result,
 		arg.CommitHash,
 		arg.Turns,
-		arg.Tokens,
 	)
 	if err != nil {
 		return 0, err
@@ -196,8 +215,43 @@ func (q *Queries) HasActiveRun(ctx context.Context, cardID int64) (bool, error) 
 	return exists, err
 }
 
+const listBoardUsage = `-- name: ListBoardUsage :many
+SELECT r.card_id, SUM(r.tokens)::bigint AS tokens
+FROM runs r
+JOIN cards c ON c.id = r.card_id
+WHERE c.board_id = $1
+GROUP BY r.card_id
+HAVING SUM(r.tokens) > 0
+`
+
+type ListBoardUsageRow struct {
+	CardID int64 `json:"card_id"`
+	Tokens int64 `json:"tokens"`
+}
+
+// Total por card do quadro, somando todas as runs.
+func (q *Queries) ListBoardUsage(ctx context.Context, boardID int64) ([]ListBoardUsageRow, error) {
+	rows, err := q.db.Query(ctx, listBoardUsage, boardID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBoardUsageRow{}
+	for rows.Next() {
+		var i ListBoardUsageRow
+		if err := rows.Scan(&i.CardID, &i.Tokens); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCardRuns = `-- name: ListCardRuns :many
-SELECT id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback, kind FROM runs WHERE card_id = $1 ORDER BY id DESC
+SELECT id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback, kind, input_tokens, output_tokens FROM runs WHERE card_id = $1 ORDER BY id DESC
 `
 
 func (q *Queries) ListCardRuns(ctx context.Context, cardID int64) ([]Run, error) {
@@ -226,6 +280,8 @@ func (q *Queries) ListCardRuns(ctx context.Context, cardID int64) ([]Run, error)
 			&i.Review,
 			&i.Feedback,
 			&i.Kind,
+			&i.InputTokens,
+			&i.OutputTokens,
 		); err != nil {
 			return nil, err
 		}
@@ -238,7 +294,7 @@ func (q *Queries) ListCardRuns(ctx context.Context, cardID int64) ([]Run, error)
 }
 
 const listLatestRuns = `-- name: ListLatestRuns :many
-SELECT DISTINCT ON (r.card_id) r.id, r.card_id, r.column_id, r.status, r.error, r.result, r.commit_hash, r.turns, r.tokens, r.created_at, r.started_at, r.finished_at, r.context, r.review, r.feedback, r.kind
+SELECT DISTINCT ON (r.card_id) r.id, r.card_id, r.column_id, r.status, r.error, r.result, r.commit_hash, r.turns, r.tokens, r.created_at, r.started_at, r.finished_at, r.context, r.review, r.feedback, r.kind, r.input_tokens, r.output_tokens
 FROM runs r
 JOIN cards c ON c.id = r.card_id
 WHERE c.board_id = $1
@@ -272,6 +328,8 @@ func (q *Queries) ListLatestRuns(ctx context.Context, boardID int64) ([]Run, err
 			&i.Review,
 			&i.Feedback,
 			&i.Kind,
+			&i.InputTokens,
+			&i.OutputTokens,
 		); err != nil {
 			return nil, err
 		}

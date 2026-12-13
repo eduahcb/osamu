@@ -215,6 +215,17 @@ func (o *Orchestrator) Cancel(ctx context.Context, runID int64) error {
 }
 
 func (o *Orchestrator) record(ctx context.Context, runID int64, event protocol.Event) {
+	// Consumo não entra no log: soma na execução e atualiza o quadro.
+	if event.Kind == "usage" {
+		err := o.store.Queries().AddRunUsage(ctx, db.AddRunUsageParams{
+			ID: runID, InputTokens: int32(event.InputTokens), OutputTokens: int32(event.OutputTokens),
+		})
+		if err != nil {
+			slog.Error("record usage", "run", runID, "error", err)
+		}
+		o.Changes.Publish()
+		return
+	}
 	data, err := json.Marshal(event)
 	if err == nil {
 		err = o.store.Queries().CreateRunEvent(ctx, db.CreateRunEventParams{RunID: runID, Data: data})
@@ -243,7 +254,7 @@ func (o *Orchestrator) finish(ctx context.Context, runID int64, done protocol.Do
 	}
 	err := o.boards.FinishRun(ctx, runID, board.Outcome{
 		Status: status, Error: done.Error, Result: done.Result, Commit: done.Commit,
-		Turns: done.Turns, Tokens: done.Tokens, Artifact: artifact, PRURL: done.PRURL,
+		Turns: done.Turns, Artifact: artifact, PRURL: done.PRURL,
 	})
 	if err != nil {
 		slog.Error("finish run", "run", runID, "error", err)

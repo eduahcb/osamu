@@ -293,9 +293,17 @@ func TestCardTriggersAgent(t *testing.T) {
 
 	// O quadro traz a última execução de cada card.
 	var view struct {
-		Runs []run `json:"runs"`
+		Runs  []run `json:"runs"`
+		Usage []struct {
+			CardID int64 `json:"card_id"`
+			Tokens int64 `json:"tokens"`
+		} `json:"usage"`
 	}
 	s.call("GET", fmt.Sprintf("/api/boards/%d", b.ID), "", 200, &view)
+	// Quatro respostas do modelo, 5 tokens cada.
+	if len(view.Usage) != 1 || view.Usage[0].CardID != card.ID || view.Usage[0].Tokens != 20 {
+		t.Errorf("consumo no quadro = %+v", view.Usage)
+	}
 	if len(view.Runs) != 1 || view.Runs[0].Status != "succeeded" {
 		t.Errorf("runs no quadro = %+v", view.Runs)
 	}

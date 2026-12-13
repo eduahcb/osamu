@@ -55,6 +55,7 @@ const (
 	KindFinished   Kind = "finished"
 	KindWaiting    Kind = "waiting"  // o harness está esperando para tentar de novo
 	KindArtifact   Kind = "artifact" // o conteúdo do documento da etapa, em Text
+	KindUsage      Kind = "usage"    // tokens gastos desde o último evento deste tipo
 )
 
 // Event é o nosso formato de evento. Cada Kind preenche só os campos que usa.
@@ -70,6 +71,8 @@ type Event struct {
 	Duration time.Duration  // finished
 	CostUSD  float64        // finished (estimativa, se o executor informar)
 	Tokens   int            // finished (total, se o executor informar)
+
+	InputTokens, OutputTokens int // usage
 }
 
 // Executor roda um agente até o fim, chamando emit a cada evento.

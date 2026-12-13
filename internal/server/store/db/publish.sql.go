@@ -10,7 +10,7 @@ import (
 )
 
 const createPublishRun = `-- name: CreatePublishRun :one
-INSERT INTO runs (card_id, kind) VALUES ($1, 'publish') RETURNING id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback, kind
+INSERT INTO runs (card_id, kind) VALUES ($1, 'publish') RETURNING id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback, kind, input_tokens, output_tokens
 `
 
 func (q *Queries) CreatePublishRun(ctx context.Context, cardID int64) (Run, error) {
@@ -33,6 +33,8 @@ func (q *Queries) CreatePublishRun(ctx context.Context, cardID int64) (Run, erro
 		&i.Review,
 		&i.Feedback,
 		&i.Kind,
+		&i.InputTokens,
+		&i.OutputTokens,
 	)
 	return i, err
 }

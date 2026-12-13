@@ -13,6 +13,10 @@ export const RunSchema = v.object({
 	started_at: v.nullable(v.string()),
 	finished_at: v.nullable(v.string()),
 	commit_hash: v.string(),
+	tokens: v.number(),
+	// Zero nas execuções antigas, que só guardaram o total.
+	input_tokens: v.number(),
+	output_tokens: v.number(),
 	review: v.picklist(['', 'pending', 'approved', 'rejected']),
 	// Vazio até o runner pegar a execução.
 	context: v.object({ agent: v.optional(Used), skills: v.optional(v.array(Used)) })

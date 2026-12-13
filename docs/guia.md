@@ -359,6 +359,13 @@ O agente tem página própria (`/agents/new` e `/agents/:id`): permissões em ci
 o workflow de skills. Arraste os cards para mudar a ordem (pelo teclado: Espaço, setas e
 Espaço). Clicar em um card abre uma drawer com o preview da skill; **Add skill** procura outra.
 
+## Tokens
+
+Cada card mostra quantos tokens já gastou, somando todas as execuções, inclusive as que falharam ou
+foram canceladas. O número sobe enquanto o agente trabalha. Ao abrir o card há o total, com entrada e
+saída, e o consumo por execução. Com o Claude Code, o número só chega no fim da execução (e não chega
+se ela for cancelada). Custo em dinheiro não é calculado.
+
 ## Testes
 
 | Comando | O que roda |

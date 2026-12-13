@@ -31,6 +31,12 @@ type line struct {
 	NumTurns   int     `json:"num_turns"`
 	DurationMS int64   `json:"duration_ms"`
 	CostUSD    float64 `json:"total_cost_usd"`
+	Usage      struct {
+		Input         int `json:"input_tokens"`
+		CacheCreation int `json:"cache_creation_input_tokens"`
+		CacheRead     int `json:"cache_read_input_tokens"`
+		Output        int `json:"output_tokens"`
+	} `json:"usage"`
 }
 
 type message struct {
@@ -70,14 +76,21 @@ func parseLine(data []byte) ([]executor.Event, error) {
 		return parseMessage(l.Type, l.Message)
 
 	case "result":
-		return []executor.Event{{
+		// O cache também é entrada enviada ao modelo.
+		input := l.Usage.Input + l.Usage.CacheCreation + l.Usage.CacheRead
+		var events []executor.Event
+		if input+l.Usage.Output > 0 {
+			events = append(events, executor.Event{Kind: executor.KindUsage, InputTokens: input, OutputTokens: l.Usage.Output})
+		}
+		return append(events, executor.Event{
 			Kind:     executor.KindFinished,
 			Text:     l.Result,
 			IsError:  l.IsError,
 			Turns:    l.NumTurns,
 			Duration: time.Duration(l.DurationMS) * time.Millisecond,
 			CostUSD:  l.CostUSD,
-		}}, nil
+			Tokens:   input + l.Usage.Output,
+		}), nil
 	}
 
 	// Tipos que ainda não usamos (limite de uso, contagem de raciocínio etc.).

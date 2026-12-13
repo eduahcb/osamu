@@ -75,22 +75,24 @@ type Repository struct {
 }
 
 type Run struct {
-	ID         int64           `json:"id"`
-	CardID     int64           `json:"card_id"`
-	ColumnID   *int64          `json:"column_id"`
-	Status     string          `json:"status"`
-	Error      string          `json:"error"`
-	Result     string          `json:"result"`
-	CommitHash string          `json:"commit_hash"`
-	Turns      int32           `json:"turns"`
-	Tokens     int32           `json:"tokens"`
-	CreatedAt  time.Time       `json:"created_at"`
-	StartedAt  *time.Time      `json:"started_at"`
-	FinishedAt *time.Time      `json:"finished_at"`
-	Context    json.RawMessage `json:"context"`
-	Review     string          `json:"review"`
-	Feedback   string          `json:"feedback"`
-	Kind       string          `json:"kind"`
+	ID           int64           `json:"id"`
+	CardID       int64           `json:"card_id"`
+	ColumnID     *int64          `json:"column_id"`
+	Status       string          `json:"status"`
+	Error        string          `json:"error"`
+	Result       string          `json:"result"`
+	CommitHash   string          `json:"commit_hash"`
+	Turns        int32           `json:"turns"`
+	Tokens       int32           `json:"tokens"`
+	CreatedAt    time.Time       `json:"created_at"`
+	StartedAt    *time.Time      `json:"started_at"`
+	FinishedAt   *time.Time      `json:"finished_at"`
+	Context      json.RawMessage `json:"context"`
+	Review       string          `json:"review"`
+	Feedback     string          `json:"feedback"`
+	Kind         string          `json:"kind"`
+	InputTokens  int32           `json:"input_tokens"`
+	OutputTokens int32           `json:"output_tokens"`
 }
 
 type RunEvent struct {

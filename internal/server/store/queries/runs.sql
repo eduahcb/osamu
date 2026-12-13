@@ -30,7 +30,7 @@ UPDATE runs SET context = $2 WHERE id = $1;
 
 -- name: FinishRun :execrows
 UPDATE runs
-SET status = $2, error = $3, result = $4, commit_hash = $5, turns = $6, tokens = $7, finished_at = now()
+SET status = $2, error = $3, result = $4, commit_hash = $5, turns = $6, finished_at = now()
 WHERE id = $1 AND status = 'running';
 
 -- name: CancelQueuedRun :execrows
@@ -62,3 +62,19 @@ ORDER BY r.card_id, r.id DESC;
 
 -- name: GetRunStatus :one
 SELECT status FROM runs WHERE id = $1;
+
+-- name: AddRunUsage :exec
+UPDATE runs
+SET input_tokens = input_tokens + $2,
+    output_tokens = output_tokens + $3,
+    tokens = tokens + $2 + $3
+WHERE id = $1;
+
+-- name: ListBoardUsage :many
+-- Total por card do quadro, somando todas as runs.
+SELECT r.card_id, SUM(r.tokens)::bigint AS tokens
+FROM runs r
+JOIN cards c ON c.id = r.card_id
+WHERE c.board_id = $1
+GROUP BY r.card_id
+HAVING SUM(r.tokens) > 0;

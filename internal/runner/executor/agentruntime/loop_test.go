@@ -26,7 +26,7 @@ func fakeModel(t *testing.T, replies []string, requests *[]string) Runtime {
 		body, _ := io.ReadAll(r.Body)
 		*requests = append(*requests, string(body))
 		msg := replies[min(len(*requests), len(replies))-1]
-		fmt.Fprintf(w, `{"choices":[{"message":%s}],"usage":{"total_tokens":10}}`, msg)
+		fmt.Fprintf(w, `{"choices":[{"message":%s}],"usage":{"prompt_tokens":7,"completion_tokens":2,"total_tokens":10}}`, msg)
 	}))
 	t.Cleanup(srv.Close)
 	return Runtime{Client: Client{BaseURL: srv.URL}, MaxTurns: 5}
@@ -41,8 +41,12 @@ func TestLoop(t *testing.T) {
 	}, &requests)
 
 	var last executor.Event
+	input, output := 0, 0
 	err := rt.Run(context.Background(), executor.Task{Dir: dir, Model: "m", Prompt: "p", Tools: []executor.Tool{executor.ToolEdit}},
-		func(e executor.Event) { last = e })
+		func(e executor.Event) {
+			last = e
+			input, output = input+e.InputTokens, output+e.OutputTokens
+		})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,6 +55,10 @@ func TestLoop(t *testing.T) {
 	}
 	if last.Kind != executor.KindFinished || last.Turns != 2 || last.Tokens != 20 {
 		t.Errorf("fim = %+v", last)
+	}
+	// O que o provedor não separa (raciocínio) conta como saída: total 10, entrada 7.
+	if input != 14 || output != 6 {
+		t.Errorf("consumo = %d de entrada e %d de saída", input, output)
 	}
 	// A segunda chamada leva o pedido original intacto e o resultado da ferramenta.
 	for _, want := range []string{`"extra_content":{"sig":"abc"}`, `"tool_call_id":"1"`} {
