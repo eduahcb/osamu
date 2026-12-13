@@ -46,6 +46,7 @@ func New(app context.Context, b *board.Service, lib *library.Service, o *orchest
 	mux.HandleFunc("PUT /api/skills/{id}", h.updateSkill)
 	mux.HandleFunc("DELETE /api/skills/{id}", deleteByID(lib.DeleteSkill))
 	mux.HandleFunc("GET /api/agents", h.listAgents)
+	mux.HandleFunc("GET /api/agents/search", h.searchAgents)
 	mux.HandleFunc("POST /api/agents", h.createAgent)
 	mux.HandleFunc("PUT /api/agents/{id}", h.updateAgent)
 	mux.HandleFunc("DELETE /api/agents/{id}", deleteByID(lib.DeleteAgent))

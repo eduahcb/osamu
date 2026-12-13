@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Icon from '#lib/components/icon.svelte';
-	import type { IconName } from '#lib/components/icon.svelte';
+	import type { IconName } from '#lib/icons.ts';
 
 	// Só a tela, por enquanto: nenhuma delas conecta de verdade.
 	const integrations: { name: string; icon: IconName; description: string }[] = [

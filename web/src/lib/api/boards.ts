@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { listQuery } from '../list-query.ts';
 import { ColumnSchema } from './columns.ts';
+import { pageSchema } from './page.ts';
 import { http, type RequestOptions } from './http.ts';
 import { RunSchema } from './runs.ts';
 
@@ -10,12 +11,7 @@ export const BoardSchema = v.object({
 	created_at: v.string()
 });
 
-export const BoardPageSchema = v.object({
-	items: v.array(BoardSchema),
-	total: v.number(),
-	page: v.number(),
-	page_size: v.number()
-});
+export const BoardPageSchema = pageSchema(BoardSchema);
 
 export const BoardViewSchema = v.object({
 	board: BoardSchema,

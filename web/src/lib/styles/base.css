@@ -176,6 +176,34 @@ label {
 	padding: var(--space-8);
 }
 
+/* Título à esquerda, ação principal à direita. */
+.list-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+	margin-bottom: var(--space-4);
+}
+
+/* Célula com nome e descrição: ocupa o que sobra, sem alargar a tabela. */
+.summary {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 14rem;
+	contain: inline-size;
+}
+
+.summary small {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.nowrap {
+	white-space: nowrap;
+}
+
 .list {
 	display: grid;
 	gap: var(--space-4);
