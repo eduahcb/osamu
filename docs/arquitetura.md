@@ -91,7 +91,9 @@ A pasta pode ser apagada depois.
 | Server e runner | Go, `net/http`, `coder/websocket` |
 | Banco | PostgreSQL 18 (Docker Compose), `pgx`, `sqlc`, `goose` |
 | Recarga em desenvolvimento | `air` |
-| Web | SvelteKit em modo SPA, Svelte 5 |
+| Web | SvelteKit 3 em modo SPA, Svelte 5, TypeScript, CSS com design tokens, `svelte-dnd-action`, Valibot |
+| Qualidade | Vitest, ESLint, Prettier |
+| Monorepo | pnpm workspace, commitlint (githooks nativo), release-please |
 
 ## Contrato de coluna
 

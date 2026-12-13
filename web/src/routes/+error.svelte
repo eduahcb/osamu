@@ -1,0 +1,16 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+</script>
+
+<main>
+	<p class="error">{page.status}: {page.error?.message}</p>
+	<p>Is the server running? Try <code>make dev</code>.</p>
+	<a href={resolve('/')}>Back to projects</a>
+</main>
+
+<style>
+	main {
+		padding: var(--space-6);
+	}
+</style>

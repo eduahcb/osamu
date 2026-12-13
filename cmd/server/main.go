@@ -8,9 +8,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
+	"osamu/internal/envfile"
 	"osamu/internal/server/api"
 	"osamu/internal/server/board"
 	"osamu/internal/server/store"
@@ -25,6 +27,10 @@ func main() {
 
 // run só lê a configuração, monta as peças e inicia.
 func run() error {
+	if err := envfile.Load(".env"); err != nil {
+		return err
+	}
+
 	// SIGTERM é o que o air envia antes de reiniciar.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -33,15 +39,28 @@ func run() error {
 	// Só escuta na própria máquina: ainda não há login.
 	addr := env("OSAMU_ADDR", "127.0.0.1:8080")
 
+	// Origens da tela autorizadas a chamar a API pelo navegador.
+	var origins []string
+	for _, o := range strings.Split(env("OSAMU_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"), ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			origins = append(origins, o)
+		}
+	}
+
 	st, err := store.Open(ctx, dbURL)
 	if err != nil {
 		return err
 	}
 	defer st.Close()
 
+	handler, err := api.WithCORS(api.New(board.NewService(st)), origins)
+	if err != nil {
+		return err
+	}
+
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           api.New(board.NewService(st)),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

@@ -21,3 +21,8 @@ run-runner:
 	go run ./cmd/runner --repo $(repo) --prompt "$(prompt)"
 
 .PHONY: db db-stop dev generate migration test run-runner
+
+web:
+	pnpm dev
+
+.PHONY: web

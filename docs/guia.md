@@ -12,7 +12,7 @@ O agente faz o trabalho da etapa, e você revisa antes de o card avançar.
 É também um projeto de estudo de **harness engineering** e **agent orchestration**.
 
 > **Estado atual:** existem o runner no terminal (com o Agent Runtime próprio e o executor do Claude Code)
-> e a API do kanban. Ainda faltam ligar os dois e fazer a tela. Este guia descreve o desenho completo e marca o que já existe.
+> e o kanban, com API e tela. Ainda falta ligar os dois. Este guia descreve o desenho completo e marca o que já existe.
 
 ## Conceitos
 
@@ -101,7 +101,7 @@ flowchart LR
 
 | Peça | O que é | O que faz | Onde roda | Existe? |
 |---|---|---|---|---|
-| Web | A tela (SvelteKit) | Mostra o quadro e o que os agentes estão fazendo | Navegador | Não |
+| Web | A tela (SvelteKit) | Mostra o quadro e o que os agentes estão fazendo | Navegador | Sim, só o kanban |
 | Server | O cérebro (Go) | Guarda os dados, controla o quadro e decide o que roda | Sua máquina ou um servidor | Sim, só o kanban |
 | PostgreSQL | O banco | Projetos, cards, skills, agentes e artefatos | Junto do server | Sim, projetos, colunas e cards |
 | Runner | O braço (Go) | Recebe o trabalho, roda o agente e devolve o que aconteceu | Máquina onde está o código | Sim, no terminal |
@@ -184,6 +184,37 @@ A API não tem login. Ela escuta só na sua máquina e **não deve ser exposta n
 
 Ordem de leitura do código, em `internal/server/`: `store/migrations`, `store/queries`, `board`, `api`,
 e por fim `cmd/server/main.go`.
+
+## A tela
+
+Precisa de Node 24 e pnpm. Com o server no ar (`make dev`), em outro terminal:
+
+```bash
+pnpm install    # também liga o hook que valida as mensagens de commit
+pnpm dev        # abre em http://localhost:5173
+```
+
+```bash
+pnpm check      # tipos
+pnpm lint       # Prettier e ESLint
+pnpm test       # Vitest
+pnpm build      # gera os arquivos estáticos em web/build
+```
+
+É uma SPA (renderizada só no navegador), com SvelteKit 3, CSS puro e design tokens em
+`web/src/lib/styles/tokens.css`. O arrastar usa `svelte-dnd-action`, isolado em `column-view.svelte`.
+Nomes de arquivo usam kebab-case (`card-dialog.svelte`), e o lint recusa os demais.
+A tela chama o server pelo endereço em `API_URL` (`web/.env`, gravado no build). O server só aceita,
+pelo navegador, as origens em `OSAMU_ALLOWED_ORIGINS`. Os valores padrão já funcionam localmente.
+Isso não substitui login. O server ainda não entrega a tela pronta em produção.
+
+O projeto configura o MCP oficial do Svelte em `.mcp.json`, para assistentes de código consultarem a documentação.
+
+## Commits e versões
+
+As mensagens seguem o padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/),
+como `feat: ...` e `fix: ...`, e o commitlint recusa as demais. O release-please usa essas mensagens
+para calcular a versão e abrir um pull request de release no GitHub.
 
 ## Onde ler mais
 

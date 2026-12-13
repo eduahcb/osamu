@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"osamu/internal/envfile"
 	"osamu/internal/runner/executor"
 	"osamu/internal/runner/executor/agentruntime"
 	"osamu/internal/runner/executor/claudecode"
@@ -25,7 +26,7 @@ func main() {
 }
 
 func run() error {
-	if err := loadEnv(".env"); err != nil {
+	if err := envfile.Load(".env"); err != nil {
 		return err
 	}
 
@@ -146,27 +147,4 @@ func summarize(s string) string {
 		first += fmt.Sprintf(" (+%d lines)", strings.Count(rest, "\n")+1)
 	}
 	return first
-}
-
-// loadEnv lê linhas CHAVE=valor. Variáveis já definidas no terminal têm prioridade.
-func loadEnv(path string) error {
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	for _, line := range strings.Split(string(data), "\n") {
-		key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
-		if !ok || strings.HasPrefix(key, "#") {
-			continue
-		}
-		if _, set := os.LookupEnv(key); !set {
-			if err := os.Setenv(key, strings.Trim(value, `"'`)); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }

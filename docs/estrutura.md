@@ -22,6 +22,14 @@ factory/
 │       ├── executor/     # interface + agentruntime/ e claudecode/
 │       └── verify/       # comandos de verificação
 ├── web/                  # SvelteKit
+│   └── src/
+│       ├── lib/api/      # chamadas ao server e schemas (Valibot)
+│       ├── lib/components/board/  # componentes do kanban
+│       ├── lib/styles/   # design tokens
+│       ├── lib/types.ts  # tipos compartilhados, reunidos
+│       └── routes/       # páginas
+├── .githooks/            # validação de commits
+├── .github/workflows/    # release-please
 ├── docs/
 └── compose.yaml          # PostgreSQL local
 ```

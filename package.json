@@ -1,0 +1,18 @@
+{
+	"name": "osamu",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"prepare": "git config core.hooksPath .githooks",
+		"dev": "pnpm --filter web dev",
+		"build": "pnpm --filter web build",
+		"check": "pnpm --filter web check",
+		"lint": "pnpm --filter web lint",
+		"format": "pnpm --filter web format",
+		"test": "pnpm --filter web test"
+	},
+	"devDependencies": {
+		"@commitlint/cli": "^21.3.0",
+		"@commitlint/config-conventional": "^21.3.0"
+	}
+}
