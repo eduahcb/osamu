@@ -135,8 +135,8 @@ Cada coluna é configurada à parte, em **Configure**. O Osamu não conhece nome
 | Produces | título do documento que o agente preenche (opcional) |
 | When the agent finishes | ficar, esperar sua aprovação ou avançar sozinho (modo autônomo) |
 
-Um card nasce pelo botão **New card**, no alto do quadro, ou pelo **Add card** de uma coluna. Se a
-coluna escolhida tiver agente, ele começa assim que o card é criado.
+Um card nasce pelo botão **New card**, no alto do quadro, onde você escolhe a coluna. Se ela tiver
+agente, ele começa assim que o card é criado.
 
 1. Você move o card para uma coluna com agente.
 2. O agente recebe o card, os documentos já escritos e o diff da branch.

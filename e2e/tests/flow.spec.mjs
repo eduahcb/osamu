@@ -37,8 +37,8 @@ test('plano com aprovação e avanço automático', async ({ page, repository, s
 	}
 
 	startRunner();
-	// O botão da coluna abre a modal já nela; fechar com texto digitado pergunta antes.
-	await column('To Do').getByRole('button', { name: 'Add card' }).click();
+	// A modal começa na primeira coluna; fechar com texto digitado pergunta antes.
+	await page.getByRole('button', { name: 'New card' }).click();
 	await expect(dialog.getByLabel('Column')).toHaveValue(/\d+/);
 	await expect(dialog.getByText('planejador starts as soon as you create it.')).toBeVisible();
 	await dialog.getByLabel('Title').fill('rascunho');
@@ -46,7 +46,7 @@ test('plano com aprovação e avanço automático', async ({ page, repository, s
 	await page.getByRole('button', { name: 'Discard' }).click();
 	await expect(dialog).toBeHidden();
 
-	// O botão do topo começa na primeira coluna, e a descrição vira preview.
+	// A descrição vira preview, e o duplo clique volta a editar.
 	await page.getByRole('button', { name: 'New card' }).click();
 	await dialog.getByLabel('Title').fill('divisao');
 	await dialog.getByLabel('Description text').fill('## Objetivo');

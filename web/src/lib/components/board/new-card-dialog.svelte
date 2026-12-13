@@ -11,7 +11,7 @@
 		columns: Column[];
 		repositories: Repository[];
 		agents: Agent[];
-		/** A coluna de onde você pediu o card. */
+		/** A coluna que começa escolhida. */
 		columnId: number;
 		onclose: () => void;
 		/** Rejeita se o server recusar; a modal continua aberta e mostra o motivo. */

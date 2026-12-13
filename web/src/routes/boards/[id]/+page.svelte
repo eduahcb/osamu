@@ -19,8 +19,7 @@
 	let columns = $derived(data.view.columns);
 	let selected = $state<Card | null>(null);
 	let configuring = $state<Column | null>(null);
-	// A coluna do card que está sendo criado.
-	let adding = $state<number | null>(null);
+	let adding = $state(false);
 	let newColumn = $state('');
 	let error = $state('');
 	// undefined até o server responder, para o aviso não piscar na abertura.
@@ -74,7 +73,7 @@
 	<button
 		class="primary new"
 		disabled={data.repositories.length === 0 || columns.length === 0}
-		onclick={() => (adding = columns[0].id)}
+		onclick={() => (adding = true)}
 	>
 		<Icon name="plus" />New card
 	</button>
@@ -93,14 +92,12 @@
 		<ColumnView
 			{column}
 			number={index + 1}
-			repositories={data.repositories}
 			{runs}
 			{usage}
 			ondrag={(active: boolean) => (dragging = active)}
 			onreorder={(cards: Card[]) => setCards(column.id, cards)}
 			onmove={(cardId: number, position: number) =>
 				change(() => cardsApi.moveCard(cardId, column.id, position))}
-			onadd={() => (adding = column.id)}
 			onrename={(name: string) => change(() => columnsApi.renameColumn(column.id, name))}
 			ondelete={() => change(() => columnsApi.deleteColumn(column.id))}
 			onleft={index > 0
@@ -121,13 +118,13 @@
 	</form>
 </div>
 
-{#if adding !== null}
+{#if adding}
 	<NewCardDialog
 		{columns}
 		repositories={data.repositories}
 		agents={data.agents}
-		columnId={adding}
-		onclose={() => (adding = null)}
+		columnId={columns[0].id}
+		onclose={() => (adding = false)}
 		oncreate={createCard}
 	/>
 {/if}

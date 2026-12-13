@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { flip } from 'svelte/animate';
 	import { dndzone, type DndEvent } from 'svelte-dnd-action';
-	import type { Agent, Card, Column, Repository, Run } from '#lib/types.ts';
+	import type { Agent, Card, Column, Run } from '#lib/types.ts';
 	import Icon from '#lib/components/icon.svelte';
 	import { shortTokens } from '#lib/token-usage.ts';
 	import RunAge from './run-age.svelte';
@@ -12,7 +12,6 @@
 		column: Column;
 		/** Posição no quadro, a partir de 1: é a ordem do avanço. */
 		number: number;
-		repositories: Repository[];
 		agents: Agent[];
 		/** Última execução de cada card. */
 		runs: Map<number, Run>;
@@ -23,8 +22,6 @@
 		onreorder: (cards: Card[]) => void;
 		/** Um card foi solto nesta coluna. */
 		onmove: (cardId: number, position: number) => void;
-		/** Pede um card novo já nesta coluna. */
-		onadd: () => void;
 		onrename: (name: string) => void;
 		ondelete: () => void;
 		/** Troca de lugar com a vizinha; ausente se não houver. */
@@ -37,14 +34,12 @@
 	let {
 		column,
 		number,
-		repositories,
 		agents,
 		runs,
 		usage,
 		ondrag,
 		onreorder,
 		onmove,
-		onadd,
 		onrename,
 		ondelete,
 		onleft,
@@ -168,16 +163,6 @@
 			</li>
 		{/each}
 	</ul>
-
-	<button
-		type="button"
-		class="add"
-		aria-label="Add card to {column.name}"
-		disabled={repositories.length === 0}
-		onclick={onadd}
-	>
-		<Icon name="plus" />Add card
-	</button>
 </section>
 
 <style>
