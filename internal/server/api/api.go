@@ -11,9 +11,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"osamu/internal/server/board"
-	"osamu/internal/server/library"
-	"osamu/internal/server/orchestrator"
+	"github.com/eduahcb/osamu/internal/server/board"
+	"github.com/eduahcb/osamu/internal/server/library"
+	"github.com/eduahcb/osamu/internal/server/orchestrator"
 )
 
 type handler struct {

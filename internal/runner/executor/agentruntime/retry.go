@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"osamu/internal/runner/executor"
+	"github.com/eduahcb/osamu/internal/runner/executor"
 )
 
 const (

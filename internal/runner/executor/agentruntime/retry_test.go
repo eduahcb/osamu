@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"osamu/internal/runner/executor"
+	"github.com/eduahcb/osamu/internal/runner/executor"
 )
 
 func TestRetriesWhenRateLimited(t *testing.T) {

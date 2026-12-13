@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"osamu/internal/runner/executor"
+	"github.com/eduahcb/osamu/internal/runner/executor"
 )
 
 func TestFileTools(t *testing.T) {

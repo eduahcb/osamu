@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"osamu/internal/server/library"
+	"github.com/eduahcb/osamu/internal/server/library"
 )
 
 func (h *handler) listSkills(w http.ResponseWriter, r *http.Request) {

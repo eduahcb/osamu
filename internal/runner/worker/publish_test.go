@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"osamu/internal/protocol"
-	"osamu/internal/runner/worktree"
+	"github.com/eduahcb/osamu/internal/protocol"
+	"github.com/eduahcb/osamu/internal/runner/worktree"
 )
 
 func git(t *testing.T, dir string, args ...string) string {

@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
-	"osamu/internal/server/store/db"
+	"github.com/eduahcb/osamu/internal/server/store/db"
 )
 
 // As migrações vão dentro do binário.

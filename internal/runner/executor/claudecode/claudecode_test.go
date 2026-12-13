@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"osamu/internal/runner/executor"
+	"github.com/eduahcb/osamu/internal/runner/executor"
 )
 
 // Usa uma saída gravada: testa o parser sem chamar o modelo e sem gastar cota.

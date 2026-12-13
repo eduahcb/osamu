@@ -8,8 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"osamu/internal/protocol"
-	"osamu/internal/server/store/db"
+	"github.com/eduahcb/osamu/internal/protocol"
+	"github.com/eduahcb/osamu/internal/server/store/db"
 )
 
 // Outcome é como uma execução terminou.
@@ -26,6 +26,10 @@ func (s *Service) FinishRun(ctx context.Context, runID int64, out Outcome) error
 	run, err := s.store.Queries().GetRun(ctx, runID)
 	if err != nil {
 		return notFound(err, "run")
+	}
+	// Um runner antigo não conhece "publish" e rodaria um agente: isso não é sucesso.
+	if run.Kind == protocol.KindPublish && out.Status == "succeeded" && out.PRURL == "" {
+		out.Status, out.Error = "failed", "the runner did not open a pull request: restart it, it may be an old version"
 	}
 	queued := false
 	err = s.withCard(ctx, run.CardID, func(q *db.Queries, card db.Card) error {

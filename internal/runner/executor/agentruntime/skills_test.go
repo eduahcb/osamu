@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"osamu/internal/runner/executor"
+	"github.com/eduahcb/osamu/internal/runner/executor"
 )
 
 func TestSkillsAreLoadedOnDemand(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
-	"osamu/internal/protocol"
+	"github.com/eduahcb/osamu/internal/protocol"
 )
 
 // Handler executa um trabalho, chamando emit a cada evento.

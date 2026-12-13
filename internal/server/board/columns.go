@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"osamu/internal/server/store/db"
+	"github.com/eduahcb/osamu/internal/server/store/db"
 )
 
 func (s *Service) CreateColumn(ctx context.Context, boardID int64, name string) (db.BoardColumn, error) {

@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"osamu/internal/envfile"
-	"osamu/internal/protocol"
-	"osamu/internal/runner/client"
-	"osamu/internal/runner/executor"
-	"osamu/internal/runner/executor/agentruntime"
-	"osamu/internal/runner/executor/claudecode"
-	"osamu/internal/runner/worker"
+	"github.com/eduahcb/osamu/internal/envfile"
+	"github.com/eduahcb/osamu/internal/protocol"
+	"github.com/eduahcb/osamu/internal/runner/client"
+	"github.com/eduahcb/osamu/internal/runner/executor"
+	"github.com/eduahcb/osamu/internal/runner/executor/agentruntime"
+	"github.com/eduahcb/osamu/internal/runner/executor/claudecode"
+	"github.com/eduahcb/osamu/internal/runner/worker"
 )
 
 func main() {

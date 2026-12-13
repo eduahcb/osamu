@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"osamu/internal/runner/executor"
+	"github.com/eduahcb/osamu/internal/runner/executor"
 )
 
 // toolNames traduz as nossas permissões para as ferramentas do Claude Code.

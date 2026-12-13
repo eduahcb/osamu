@@ -17,15 +17,15 @@ import (
 	"testing"
 	"time"
 
-	"osamu/internal/runner/client"
-	"osamu/internal/runner/executor/agentruntime"
-	"osamu/internal/runner/worker"
-	"osamu/internal/server/api"
-	"osamu/internal/server/board"
-	"osamu/internal/server/hub"
-	"osamu/internal/server/library"
-	"osamu/internal/server/orchestrator"
-	"osamu/internal/server/store/storetest"
+	"github.com/eduahcb/osamu/internal/runner/client"
+	"github.com/eduahcb/osamu/internal/runner/executor/agentruntime"
+	"github.com/eduahcb/osamu/internal/runner/worker"
+	"github.com/eduahcb/osamu/internal/server/api"
+	"github.com/eduahcb/osamu/internal/server/board"
+	"github.com/eduahcb/osamu/internal/server/hub"
+	"github.com/eduahcb/osamu/internal/server/library"
+	"github.com/eduahcb/osamu/internal/server/orchestrator"
+	"github.com/eduahcb/osamu/internal/server/store/storetest"
 )
 
 type system struct {

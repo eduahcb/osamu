@@ -11,11 +11,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"osamu/internal/protocol"
-	"osamu/internal/server/board"
-	"osamu/internal/server/notify"
-	"osamu/internal/server/store"
-	"osamu/internal/server/store/db"
+	"github.com/eduahcb/osamu/internal/protocol"
+	"github.com/eduahcb/osamu/internal/server/board"
+	"github.com/eduahcb/osamu/internal/server/notify"
+	"github.com/eduahcb/osamu/internal/server/store"
+	"github.com/eduahcb/osamu/internal/server/store/db"
 )
 
 // ErrRunnerBusy: no MVP há um runner por vez.

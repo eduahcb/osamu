@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"osamu/internal/runner/executor"
+	"github.com/eduahcb/osamu/internal/runner/executor"
 )
 
 // fakeClaude cria um "claude" de mentira: um script que imprime o que mandarmos.

@@ -10,8 +10,8 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
-	"osamu/internal/protocol"
-	"osamu/internal/server/orchestrator"
+	"github.com/eduahcb/osamu/internal/protocol"
+	"github.com/eduahcb/osamu/internal/server/orchestrator"
 )
 
 type conn struct{ ws *websocket.Conn }

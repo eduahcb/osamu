@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"osamu/internal/server/board"
+	"github.com/eduahcb/osamu/internal/server/board"
 )
 
 func (h *handler) listBoards(w http.ResponseWriter, r *http.Request) {

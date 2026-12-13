@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"osamu/internal/server/store/db"
+	"github.com/eduahcb/osamu/internal/server/store/db"
 )
 
 func (s *Service) CreateCard(ctx context.Context, columnID, repositoryID int64, title, description string) (db.Card, error) {

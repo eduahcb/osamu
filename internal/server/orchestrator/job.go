@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"osamu/internal/protocol"
-	"osamu/internal/server/store/db"
+	"github.com/eduahcb/osamu/internal/protocol"
+	"github.com/eduahcb/osamu/internal/server/store/db"
 )
 
 // used é o registro do que uma execução recebeu.

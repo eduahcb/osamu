@@ -11,7 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"osamu/internal/server/store"
+	"github.com/eduahcb/osamu/internal/server/store"
 )
 
 // Open cria um banco novo e o apaga no fim do teste. Os seus dados não são tocados.

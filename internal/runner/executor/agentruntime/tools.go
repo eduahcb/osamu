@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"osamu/internal/runner/executor"
+	"github.com/eduahcb/osamu/internal/runner/executor"
 )
 
 const maxFileBytes = 100_000 // um arquivo enorme estouraria o contexto do modelo

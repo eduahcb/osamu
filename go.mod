@@ -1,4 +1,4 @@
-module osamu
+module github.com/eduahcb/osamu
 
 go 1.27
 

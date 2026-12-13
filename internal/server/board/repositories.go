@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"osamu/internal/server/store/db"
+	"github.com/eduahcb/osamu/internal/server/store/db"
 )
 
 // Códigos de erro do PostgreSQL.

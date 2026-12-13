@@ -10,8 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"osamu/internal/server/store"
-	"osamu/internal/server/store/db"
+	"github.com/eduahcb/osamu/internal/server/store"
+	"github.com/eduahcb/osamu/internal/server/store/db"
 )
 
 // Erros do domínio. A API os converte em status HTTP.

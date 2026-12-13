@@ -8,8 +8,8 @@ import (
 	"os/exec"
 	"strings"
 
-	"osamu/internal/protocol"
-	"osamu/internal/runner/worktree"
+	"github.com/eduahcb/osamu/internal/protocol"
+	"github.com/eduahcb/osamu/internal/runner/worktree"
 )
 
 // publish envia a branch do card e abre o PR. Não há modelo envolvido.

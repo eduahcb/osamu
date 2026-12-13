@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"osamu/internal/server/store/db"
+	"github.com/eduahcb/osamu/internal/server/store/db"
 )
 
 // ColumnConfig diz o que acontece quando um card entra na coluna.

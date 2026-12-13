@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"osamu/internal/runner/executor"
+	"github.com/eduahcb/osamu/internal/runner/executor"
 )
 
 // buildSystem é o nosso Context Builder. Só o nome e a descrição de cada skill

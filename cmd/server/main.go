@@ -12,13 +12,13 @@ import (
 	"syscall"
 	"time"
 
-	"osamu/internal/envfile"
-	"osamu/internal/server/api"
-	"osamu/internal/server/board"
-	"osamu/internal/server/hub"
-	"osamu/internal/server/library"
-	"osamu/internal/server/orchestrator"
-	"osamu/internal/server/store"
+	"github.com/eduahcb/osamu/internal/envfile"
+	"github.com/eduahcb/osamu/internal/server/api"
+	"github.com/eduahcb/osamu/internal/server/board"
+	"github.com/eduahcb/osamu/internal/server/hub"
+	"github.com/eduahcb/osamu/internal/server/library"
+	"github.com/eduahcb/osamu/internal/server/orchestrator"
+	"github.com/eduahcb/osamu/internal/server/store"
 )
 
 func main() {

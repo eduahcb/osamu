@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"osamu/internal/runner/executor"
+	"github.com/eduahcb/osamu/internal/runner/executor"
 )
 
 func call(id, name, args string) string {

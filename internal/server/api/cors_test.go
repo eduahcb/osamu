@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"osamu/internal/server/api"
+	"github.com/eduahcb/osamu/internal/server/api"
 )
 
 func TestCORS(t *testing.T) {

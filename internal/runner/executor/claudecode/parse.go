@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"osamu/internal/runner/executor"
+	"github.com/eduahcb/osamu/internal/runner/executor"
 )
 
 // line é o subconjunto do JSON do Claude Code que nos interessa.
