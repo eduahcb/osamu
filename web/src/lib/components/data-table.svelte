@@ -5,12 +5,14 @@
 		/** Lido por leitores de tela como o nome da tabela. */
 		caption: string;
 		columns: string[];
+		/** A coluna que fica com o espaço que sobra. */
+		wide?: number;
 		items: Item[];
 		/** As células (<td>) de uma linha. */
 		row: Snippet<[Item]>;
 	}
 
-	let { caption, columns, items, row }: Props = $props();
+	let { caption, columns, wide = 0, items, row }: Props = $props();
 </script>
 
 <div class="frame">
@@ -18,8 +20,8 @@
 		<caption>{caption}</caption>
 		<thead>
 			<tr>
-				{#each columns as column (column)}
-					<th scope="col">{column}</th>
+				{#each columns as column, index (column)}
+					<th scope="col" class:wide={index === wide}>{column}</th>
 				{/each}
 			</tr>
 		</thead>
@@ -57,17 +59,20 @@
 	tbody :global(td) {
 		padding: var(--space-3) var(--space-4);
 		text-align: left;
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
 	}
 
-	/* a primeira coluna é o nome: fica com o espaço que sobra */
-	th:first-child {
+	th {
+		white-space: nowrap;
+	}
+
+	.wide {
 		width: 75%;
 	}
 
-	/* datas e números não quebram no meio */
-	th:not(:first-child),
-	tbody :global(td:not(:first-child)) {
+	/* datas e botões não quebram no meio */
+	tbody :global(time),
+	tbody :global(button) {
 		white-space: nowrap;
 	}
 

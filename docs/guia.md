@@ -336,6 +336,12 @@ integrações mostra o GitHub, ainda sem conexão de verdade.
 `GET /api/repositories` devolve todos, para o campo de escolha dos cards.
 `GET /api/repositories/search?q=&page=` procura no nome e na pasta, 10 por página.
 
+## Tela de repositórios
+
+Sem nenhum repositório, a tela convida a conectar o GitHub (ainda sem conexão de verdade) e deixa
+adicionar uma pasta local. Depois, é uma tabela com busca por nome ou pasta. **Remove** pede
+confirmação e só faz o Osamu esquecer o repositório: a pasta não é tocada.
+
 ## Testes
 
 | Comando | O que roda |

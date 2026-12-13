@@ -103,6 +103,13 @@ describe('reads', () => {
 		expect(fetch.mock.calls[0][0]).toBe(`${API_URL}/api${path}`);
 	});
 
+	it('searches repositories', async () => {
+		const page = { items: [], total: 0, page: 1, page_size: 10 };
+		const fetch = server(page);
+		await expect(repositories.searchRepositories({ q: 'api' })).resolves.toEqual(page);
+		expect(fetch.mock.calls[0][0]).toBe(`${API_URL}/api/repositories/search?q=api`);
+	});
+
 	it('lists boards with search and page', async () => {
 		const page = { items: [], total: 0, page: 2, page_size: 10 };
 		const fetch = server(page);
