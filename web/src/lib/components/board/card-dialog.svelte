@@ -4,11 +4,14 @@
 	import * as cardsApi from '#lib/api/cards.ts';
 	import type { CardChanges } from '#lib/api/cards.ts';
 	import * as runsApi from '#lib/api/runs.ts';
+	import ConfirmDialog from '#lib/components/confirm-dialog.svelte';
 	import MarkdownField from '#lib/components/editor/markdown-field.svelte';
+	import UnsavedGuard from '#lib/components/editor/unsaved-guard.svelte';
 	import Icon from '#lib/components/icon.svelte';
 	import { detailedTokens, totalUsage } from '#lib/token-usage.ts';
 	import type { Artifact, Card, Repository, Run } from '#lib/types.ts';
 	import ArtifactView from './artifact-view.svelte';
+	import CardMenu from './card-menu.svelte';
 	import PullRequest from './pull-request.svelte';
 	import ReviewBar from './review-bar.svelte';
 	import RunBadge from './run-badge.svelte';
@@ -51,6 +54,21 @@
 	// Com o agente trabalhando, o server recusa mudanças no card.
 	let busy = $derived(run?.status === 'queued' || run?.status === 'running');
 	let pending = $derived(run?.review === 'pending');
+
+	// O que já está gravado: depois de salvar, não há o que perder.
+	let saved = $state(
+		untrack(() => ({
+			title: card.title,
+			description: card.description,
+			repository_id: card.repository_id
+		}))
+	);
+	const dirty = () =>
+		title !== saved.title ||
+		description !== saved.description ||
+		repositoryId !== saved.repository_id;
+	let discarding = $state(false);
+	let deleting = $state(false);
 
 	let artifacts = $state<Artifact[]>([]);
 	let history = $state<Run[]>([]);
@@ -112,19 +130,40 @@
 		dialog.showModal();
 	}
 
+	function close() {
+		if (dirty()) discarding = true;
+		else onclose();
+	}
+
+	// O Esc do próprio <dialog> fecharia sem perguntar. Quem está por dentro trata o seu antes.
+	function keydown(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || event.defaultPrevented) return;
+		event.preventDefault();
+		close();
+	}
+
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
-		await onsave({ title, description, repository_id: repositoryId });
+		const changes = { title, description, repository_id: repositoryId };
+		await onsave(changes);
+		saved = changes;
 		onclose();
 	}
 
 	async function remove() {
 		await ondelete();
+		saved = { title, description, repository_id: repositoryId };
 		onclose();
 	}
 </script>
 
-<dialog class="modal card" {@attach open} {onclose} aria-label="Card #{card.id}">
+<dialog
+	class="modal card"
+	{@attach open}
+	oncancel={(event) => event.preventDefault()}
+	onkeydown={keydown}
+	aria-label="Card #{card.id}"
+>
 	<header>
 		<div class="heading">
 			<h2>{card.title}</h2>
@@ -140,7 +179,8 @@
 		{#if run && busy}
 			<button type="button" onclick={() => act(() => runsApi.cancelRun(run.id))}>Cancel run</button>
 		{/if}
-		<button type="button" class="icon" aria-label="Close" onclick={onclose}>
+		<CardMenu {busy} ondelete={() => (deleting = true)} />
+		<button type="button" class="icon" aria-label="Close" onclick={close}>
 			<Icon name="close" size={24} />
 		</button>
 	</header>
@@ -207,7 +247,7 @@
 				</label>
 				<MarkdownField label="Description" bind:value={description} />
 				<div class="actions">
-					<button type="button" class="danger" disabled={busy} onclick={remove}>Delete</button>
+					<button type="button" onclick={close}>Cancel</button>
 					<button class="primary" disabled={busy}>Save</button>
 				</div>
 			</form>
@@ -224,6 +264,28 @@
 		{/key}
 	{/if}
 </dialog>
+
+<UnsavedGuard {dirty} />
+
+{#if discarding}
+	<ConfirmDialog
+		title="Discard changes?"
+		message="What you wrote here has not been saved."
+		action="Discard"
+		onclose={() => (discarding = false)}
+		onconfirm={() => Promise.resolve(onclose())}
+	/>
+{/if}
+
+{#if deleting}
+	<ConfirmDialog
+		title="Delete card?"
+		message="The card, its documents and its history will be deleted. The branch and the pull request are not touched."
+		action="Delete"
+		onclose={() => (deleting = false)}
+		onconfirm={remove}
+	/>
+{/if}
 
 <style>
 	.card {
@@ -300,6 +362,15 @@
 		color: var(--color-text-muted);
 		font-size: var(--font-size-1);
 		font-variant-numeric: tabular-nums;
+	}
+
+	.actions {
+		justify-content: flex-end;
+	}
+
+	/* mais baixo que nas telas de edição, para Cancel e Save ficarem à vista */
+	.body :global(textarea) {
+		min-height: 10rem;
 	}
 
 	.body p {

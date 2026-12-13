@@ -4,6 +4,7 @@ import arrowUp from 'pixelarticons/svg/arrow-up.svg?raw';
 import arrowRight from 'pixelarticons/svg/arrow-right.svg?raw';
 import board from 'pixelarticons/svg/layout.svg?raw';
 import moon from 'pixelarticons/svg/moon.svg?raw';
+import more from 'pixelarticons/svg/more-vertical.svg?raw';
 import skill from 'pixelarticons/svg/book-open.svg?raw';
 import repository from 'pixelarticons/svg/git-branch.svg?raw';
 import agent from 'pixelarticons/svg/robot.svg?raw';
@@ -36,6 +37,7 @@ export const icons = {
 	integration,
 	loader,
 	moon,
+	more,
 	plus,
 	pr,
 	repository,

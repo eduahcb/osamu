@@ -155,7 +155,11 @@
 		repositories={data.repositories}
 		onclose={() => (selected = null)}
 		onsave={(changes: cardsApi.CardChanges) => change(() => cardsApi.updateCard(card.id, changes))}
-		ondelete={() => change(() => cardsApi.deleteCard(card.id))}
+		ondelete={async () => {
+			// Sem o change(): se o server recusar, a confirmação mostra o motivo.
+			await cardsApi.deleteCard(card.id);
+			await invalidate('app:board');
+		}}
 	/>
 {/if}
 

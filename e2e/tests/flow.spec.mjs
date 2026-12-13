@@ -105,8 +105,37 @@ test('cancelar uma execução', async ({ page, repository, startRunner }) => {
 	await page.getByRole('button', { name: 'Open' }).click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+	const actions = dialog.getByRole('button', { name: 'Card actions' });
+	const remove = dialog.getByRole('button', { name: 'Delete card' });
+	await actions.click();
+	await expect(remove).toBeDisabled();
+	await actions.click();
 	await dialog.getByRole('button', { name: 'Cancel run' }).click();
 	await expect(dialog.getByText('Canceled')).toBeVisible();
+
+	// Fechar com mudança por salvar pergunta antes; Esc no menu fecha só o menu.
+	const card = page.getByRole('dialog', { name: /^Card #/ });
+	await dialog.getByLabel('Title').fill('outro nome');
+	await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+	const discard = page.getByRole('dialog', { name: 'Discard changes?' });
+	await discard.getByRole('button', { name: 'Cancel' }).click();
+	await expect(card).toBeVisible();
+	await actions.click();
+	await page.keyboard.press('Escape');
+	await expect(remove).toBeHidden();
+	await expect(card).toBeVisible();
+	await page.keyboard.press('Escape');
+	await discard.getByRole('button', { name: 'Discard' }).click();
+	await expect(card).toBeHidden();
+
+	// Apagar fica no menu e pede confirmação.
+	await page.getByRole('button', { name: 'Open' }).click();
+	await actions.click();
+	await remove.click();
+	const confirm = page.getByRole('dialog', { name: 'Delete card?' });
+	await confirm.getByRole('button', { name: 'Delete' }).click();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(page.getByText('card lento')).toHaveCount(0);
 });
 
 test('reordenar colunas', async ({ page }) => {
