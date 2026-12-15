@@ -45,7 +45,7 @@ test('tema escuro por padrão, e o claro fica salvo', async ({ page }) => {
 	await page.goto('/dashboard');
 	expect(await theme()).toBe('dark');
 
-	const menu = page.getByRole('button', { name: 'Workspace' });
+	const menu = page.getByRole('button', { name: 'Account menu' });
 	await menu.click();
 	await page.getByRole('button', { name: 'Light theme' }).click();
 	expect(await theme()).toBe('light');
@@ -55,9 +55,9 @@ test('tema escuro por padrão, e o claro fica salvo', async ({ page }) => {
 	expect(await theme()).toBe('light');
 });
 
-test('projetos e integrações ficam no menu Workspace', async ({ page }) => {
+test('projetos e integrações ficam no menu da conta', async ({ page }) => {
 	await page.goto('/dashboard');
-	const menu = page.getByRole('button', { name: 'Workspace' });
+	const menu = page.getByRole('button', { name: 'Account menu' });
 	const link = page.getByRole('link', { name: 'Integrations', exact: true });
 	await expect(link).toBeHidden();
 

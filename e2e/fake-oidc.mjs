@@ -7,7 +7,17 @@ const port = 5197;
 const issuer = `http://127.0.0.1:${port}`;
 export const clientId = 'e2e-client';
 export const clientSecret = 'e2e-secret';
-const person = { sub: 'e2e-1', email: 'e2e@example.com', name: 'Pessoa E2E', picture: '' };
+// A foto também vem do "Google": um PNG de um pixel.
+const photo = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+	'base64'
+);
+const person = {
+	sub: 'e2e-1',
+	email: 'e2e@example.com',
+	name: 'Pessoa E2E',
+	picture: `${issuer}/avatar.png`
+};
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' };
@@ -41,6 +51,10 @@ createServer((request, response) => {
 			jwks_uri: `${issuer}/keys`,
 			id_token_signing_alg_values_supported: ['RS256']
 		});
+	}
+	if (url.pathname === '/avatar.png') {
+		response.writeHead(200, { 'Content-Type': 'image/png' });
+		return response.end(photo);
 	}
 	if (url.pathname === '/keys') return json(response, 200, { keys: [jwk] });
 

@@ -365,7 +365,9 @@ rodar (projeto, agente ou skill) vira um aviso no canto da tela.
 
 ## Menu e integrações
 
-Projects, Integrations e a troca de tema ficam no menu **Workspace**, no rodapé, e ao lado dele fica o **Sign out**. A tela de
+O menu da conta fica no rodapé: o gatilho é a sua foto do Google (ou um ícone, se ela faltar) com o seu nome. Ao abrir, ele mostra
+nome e e-mail e traz Projects, Integrations, a troca de tema e, por último, o **Sign out**. A foto é o endereço que o Google
+manda no login, guardado em `users.image`; no celular o gatilho mostra só a foto. A tela de
 integrações mostra o GitHub, ainda sem conexão de verdade.
 
 ## Projetos na API
