@@ -227,8 +227,9 @@ validade opcional (90 dias vêm sugeridos; "Never" também vale).
   e uma chave ruim não cai para o cookie.
 - Chave não cria nem revoga chaves (403): isso é só pela sessão do navegador.
 - O botão **CLI setup**, na mesma página, abre uma drawer com os três passos (instalar, `osamu login --server`,
-  `osamu project add`), cada um com um botão de copiar, e a lista de downloads por plataforma. Os endereços são os
-  reais da tela e do server, e nenhum comando leva a chave. O passo do runner não está lá.
+  `osamu project add`), cada um com um botão de copiar, e a lista de downloads por plataforma, que vem do server (`GET /api/cli`): só
+  aparecem os arquivos que existem na pasta dele, e sem nenhum a drawer avisa que o server não tem builds. Os
+  comandos usam o endereço do server, e nenhum leva a chave. O passo do runner não está lá.
 - Rotas: `GET /api/api-keys`, `POST /api/api-keys` (`{"name", "expires_in_days"}`; nulo é "nunca vence") e
   `DELETE /api/api-keys/{id}` (revoga).
 - O WebSocket do runner exige a chave (não há mais `OSAMU_RUNNER_TOKEN`); o server registra no log de
@@ -308,19 +309,34 @@ para calcular a versão e abrir um pull request de release no GitHub.
 
 ## Instalar a CLI
 
+O server entrega a CLI: não precisa do GitHub nem de a release ser pública.
+
 ```bash
-curl -fsSL http://localhost:5173/install.sh | sh      # use o endereço da sua tela
+curl -fsSL http://localhost:8080/install.sh | sh      # use o endereço do seu server
 ```
 
-O `install.sh` fica em `web/static/` e sai pela própria tela, sem rota no server. Ele detecta macOS ou Linux
-e amd64 ou arm64, baixa o arquivo da última release no GitHub, **confere o checksum** (`checksums.txt`) e instala
-em `~/.local/bin`, sem `sudo`. Não mexe no seu `.zshrc`: se a pasta não estiver no `PATH`, ele mostra a linha
-`export PATH=...` para você colar. Variáveis: `OSAMU_VERSION` (ex.: `v0.3.0`), `OSAMU_INSTALL_DIR`,
-`OSAMU_REPO` e `OSAMU_DOWNLOAD_URL` (um espelho). Windows não tem binário. Confira com `osamu --version`.
+O `install.sh` é embutido no server (`internal/server/clidist`), que escreve o próprio endereço
+(`OSAMU_PUBLIC_URL`) dentro dele. Ele detecta macOS ou Linux e amd64 ou arm64, baixa o arquivo de
+`<server>/downloads/`, **confere o checksum** (`checksums.txt`) e instala em `~/.local/bin`, sem `sudo`.
+Não mexe no seu `.zshrc`: se a pasta não estiver no `PATH`, mostra a linha `export PATH=...` para você colar.
+Variáveis: `OSAMU_INSTALL_DIR` e `OSAMU_DOWNLOAD_URL` (um espelho). Windows não tem binário.
+Confira com `osamu --version`.
 
-Os binários vêm do **goreleaser** (`.goreleaser.yaml`): quando o release-please cria uma release, o workflow
-`release-please` compila o `osamu` (macOS e Linux, amd64 e arm64) e anexa os arquivos a ela. Para testar sem
-publicar: `goreleaser release --snapshot --clean --skip=publish` e `scripts/test-install.sh` (o CI faz o mesmo).
+As rotas são públicas (o `curl` não tem sessão, e o binário é aberto): `GET /install.sh`,
+`GET /downloads/<arquivo>` (só os quatro `osamu_<os>_<arch>.tar.gz` e o `checksums.txt`) e `GET /api/cli`, que
+lista o que existe e alimenta a drawer **CLI setup**.
+
+### De onde vêm os binários
+
+O server lê os arquivos de uma pasta, `OSAMU_DOWNLOADS_DIR`, com a saída do **goreleaser**
+(`.goreleaser.yaml`): os quatro `osamu_<os>_<arch>.tar.gz` e o `checksums.txt`. Sem a variável, `/downloads`
+responde 404 e a drawer avisa "This server has no CLI builds".
+
+- **Dev:** `make cli-dist` gera os arquivos em `dist/`; use `OSAMU_DOWNLOADS_DIR=dist`.
+- **VPS:** a cada release, o deploy copia os arquivos para a pasta, por exemplo
+  `gh release download --repo eduahcb/osamu --clobber --pattern 'osamu_*' --pattern checksums.txt --dir /var/lib/osamu/downloads`
+  (o workflow `release-please` compila o `osamu` e anexa os arquivos à release, que é onde eles nascem).
+- **Testar sem publicar:** `make cli-dist` e `scripts/test-install.sh` (o CI faz o mesmo).
 
 ### O runner como serviço (systemd)
 
@@ -524,6 +540,7 @@ se ela for cancelada). Custo em dinheiro não é calculado.
 
 | Comando | O que roda |
 |---|---|
+| `make cli-dist` | gera em `dist/` os arquivos da CLI que o server entrega (precisa do goreleaser) |
 | `make cover` | testes em Go, com cobertura (precisa do `make db`) |
 | `pnpm test:coverage` | testes unitários do front, com cobertura |
 | `make e2e` | navegador de verdade, com server, runner, banco e git; só o modelo e o Google são falsos |

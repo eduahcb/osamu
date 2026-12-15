@@ -1,13 +1,13 @@
 #!/bin/sh
-# Instala o `osamu` (a CLI e o runner) a partir das Releases do GitHub.
+# Instala o `osamu` (a CLI e o runner) baixando do próprio server do Osamu.
 #
-#   curl -fsSL https://SUA-TELA/install.sh | sh
+#   curl -fsSL https://SEU-SERVER/install.sh | sh
+#
+# O server troca __OSAMU_SERVER__ pelo seu endereço ao servir este arquivo.
 #
 # Variáveis opcionais:
-#   OSAMU_VERSION      uma versão (ex.: v0.3.0). Padrão: a última release
 #   OSAMU_INSTALL_DIR  onde instalar. Padrão: ~/.local/bin (não usa sudo)
-#   OSAMU_REPO         dono/repositório no GitHub. Padrão: eduahcb/osamu
-#   OSAMU_DOWNLOAD_URL endereço de onde baixar os arquivos (para espelhos e testes)
+#   OSAMU_DOWNLOAD_URL de onde baixar os arquivos. Padrão: <server>/downloads (para espelhos e testes)
 #
 # Não edita o seu .zshrc ou .bashrc: se a pasta não estiver no PATH, só avisa.
 
@@ -15,7 +15,7 @@
 main() {
 	set -eu
 
-	repo="${OSAMU_REPO:-eduahcb/osamu}"
+	server="__OSAMU_SERVER__"
 	dir="${OSAMU_INSTALL_DIR:-$HOME/.local/bin}"
 
 	case "$(uname -s)" in
@@ -31,10 +31,8 @@ main() {
 
 	if [ -n "${OSAMU_DOWNLOAD_URL:-}" ]; then
 		base="${OSAMU_DOWNLOAD_URL%/}"
-	elif [ -n "${OSAMU_VERSION:-}" ]; then
-		base="https://github.com/$repo/releases/download/$OSAMU_VERSION"
 	else
-		base="https://github.com/$repo/releases/latest/download"
+		base="${server%/}/downloads"
 	fi
 
 	file="osamu_${os}_${arch}.tar.gz"
@@ -66,7 +64,7 @@ main() {
 		printf '\n    export PATH="%s:$PATH"\n\n' "$dir"
 		;;
 	esac
-	say "next: osamu login --server <your server>, then osamu project add inside a clone"
+	say "next: osamu login --server $server, then osamu project add inside a clone"
 }
 
 say() { printf 'osamu: %s\n' "$*"; }
