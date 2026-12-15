@@ -15,7 +15,7 @@ func TestRecoverFailsInterruptedRuns(t *testing.T) {
 	st := storetest.Open(t)
 	boards := board.NewService(st)
 
-	repo, err := boards.CreateRepository(ctx, "r", "/tmp/r")
+	repo, err := boards.CreateProject(ctx, "r", "/tmp/r")
 	if err != nil {
 		t.Fatal(err)
 	}

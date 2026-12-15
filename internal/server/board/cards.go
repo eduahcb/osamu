@@ -7,7 +7,7 @@ import (
 	"github.com/eduahcb/osamu/internal/server/store/db"
 )
 
-func (s *Service) CreateCard(ctx context.Context, columnID, repositoryID int64, title, description string) (db.Card, error) {
+func (s *Service) CreateCard(ctx context.Context, columnID, projectID int64, title, description string) (db.Card, error) {
 	title, err := required("title", title)
 	if err != nil {
 		return db.Card{}, err
@@ -16,11 +16,11 @@ func (s *Service) CreateCard(ctx context.Context, columnID, repositoryID int64, 
 	queued := false
 	err = s.withColumn(ctx, columnID, func(q *db.Queries, col db.BoardColumn) error {
 		out, err = q.CreateCard(ctx, db.CreateCardParams{
-			BoardID: col.BoardID, ColumnID: col.ID, RepositoryID: repositoryID,
+			BoardID: col.BoardID, ColumnID: col.ID, ProjectID: projectID,
 			Title: title, Description: description,
 		})
 		if err != nil {
-			return unknownRepository(err)
+			return unknownProject(err)
 		}
 		queued, err = enqueue(ctx, q, out.ID, col, "")
 		return err
@@ -33,7 +33,7 @@ func (s *Service) CreateCard(ctx context.Context, columnID, repositoryID int64, 
 type CardChanges struct {
 	Title        *string `json:"title"`
 	Description  *string `json:"description"`
-	RepositoryID *int64  `json:"repository_id"`
+	ProjectID *int64  `json:"project_id"`
 }
 
 func (s *Service) UpdateCard(ctx context.Context, id int64, changes CardChanges) (db.Card, error) {
@@ -52,22 +52,22 @@ func (s *Service) UpdateCard(ctx context.Context, id int64, changes CardChanges)
 		if changes.Description != nil {
 			card.Description = *changes.Description
 		}
-		if changes.RepositoryID != nil {
-			card.RepositoryID = *changes.RepositoryID
+		if changes.ProjectID != nil {
+			card.ProjectID = *changes.ProjectID
 		}
 		var err error
 		out, err = q.UpdateCard(ctx, db.UpdateCardParams{
-			ID: id, Title: card.Title, Description: card.Description, RepositoryID: card.RepositoryID,
+			ID: id, Title: card.Title, Description: card.Description, ProjectID: card.ProjectID,
 		})
-		return unknownRepository(err)
+		return unknownProject(err)
 	})
 	return out, err
 }
 
-// unknownRepository traduz a chave estrangeira violada num erro de quem chamou.
-func unknownRepository(err error) error {
+// unknownProject traduz a chave estrangeira violada num erro de quem chamou.
+func unknownProject(err error) error {
 	if hasCode(err, foreignKeyViolation) {
-		return fmt.Errorf("%w: unknown repository_id", ErrInvalid)
+		return fmt.Errorf("%w: unknown project_id", ErrInvalid)
 	}
 	return err
 }

@@ -59,14 +59,14 @@ quando falha. No Osamu, o kanban é a parte visível da orquestração.
 | Reference | Material de consulta | padrão de API, regras do projeto |
 | Agente (no Osamu) | Instruções, modelo, ferramentas, skills e references | "Revisor de QA" |
 
-### Quadro, repositório, card e iniciativa
+### Quadro, projeto, card e iniciativa
 
 | Termo | O que é |
 |---|---|
 | Quadro (board) | As colunas do fluxo. No futuro, pertence a um time |
-| Repositório | Um repositório de código cadastrado |
-| Card | Uma tarefa do quadro, sempre ligada a **um** repositório |
-| Iniciativa (planejada) | Um objetivo que pode envolver vários repositórios, com spec e plano próprios |
+| Projeto (project) | Um repositório git de código cadastrado no Osamu |
+| Card | Uma tarefa do quadro, sempre ligada a **um** projeto |
+| Iniciativa (planejada) | Um objetivo que pode envolver vários projetos, com spec e plano próprios |
 
 ## O Agent Loop
 
@@ -114,7 +114,7 @@ flowchart LR
 |---|---|---|---|---|
 | Web | A tela (SvelteKit) | Mostra o quadro e o que os agentes estão fazendo | Navegador | Sim, só o kanban |
 | Server | O cérebro (Go) | Guarda os dados, controla o quadro e decide o que roda | Sua máquina ou um servidor | Sim, só o kanban |
-| PostgreSQL | O banco | Quadros, repositórios, cards, skills, agentes e artefatos | Junto do server | Sim, quadros, repositórios, colunas e cards |
+| PostgreSQL | O banco | Quadros, projetos, cards, skills, agentes e artefatos | Junto do server | Sim, quadros, projetos, colunas e cards |
 | Runner | O braço (Go) | Recebe o trabalho, roda o agente e devolve o que aconteceu | Máquina onde está o código | Sim, no terminal |
 | Executor | A interface de quem roda o loop | Permite trocar de harness sem mudar o resto | Dentro do runner | Sim |
 | Agent Runtime | O nosso harness | Roda o Agent Loop | Dentro do runner | Sim, versão mínima |
@@ -201,11 +201,11 @@ Em outro terminal, monte um quadro (os ids abaixo valem para um banco recém-cri
 api=http://127.0.0.1:8080/api
 json='Content-Type: application/json'
 
-curl -X POST $api/repositories -H "$json" -d '{"name":"backend","path":"/tmp/backend"}'
+curl -X POST $api/projects -H "$json" -d '{"name":"backend","path":"/tmp/backend"}'
 curl -X POST $api/boards -H "$json" -d '{"name":"time"}'
 curl -X POST $api/boards/1/columns -H "$json" -d '{"name":"Especificar"}'
 curl -X POST $api/boards/1/columns -H "$json" -d '{"name":"Planejar"}'
-curl -X POST $api/columns/1/cards -H "$json" -d '{"title":"Adicionar login","repository_id":1}'
+curl -X POST $api/columns/1/cards -H "$json" -d '{"title":"Adicionar login","project_id":1}'
 curl -X POST $api/cards/1/move -H "$json" -d '{"column_id":2,"position":0}'
 curl $api/boards/1
 ```
@@ -260,7 +260,7 @@ make runner     # usa o .env: chave e modelo
 3. O card mostra o estado; clique em **Open** para ver o log ao vivo, o commit ou o erro, e para
    cancelar. A tela avisa quando não há runner conectado.
 
-O agente trabalha em um **git worktree** do repositório do card, em `~/.osamu/worktrees`, na branch
+O agente trabalha em um **git worktree** do repositório git do projeto do card, em `~/.osamu/worktrees`, na branch
 `osamu/card-<número>`. O seu diretório não muda. Para ver o resultado:
 
 ```bash
@@ -310,7 +310,7 @@ Para estudar: `server/library`, `server/orchestrator/job.go`, `agentruntime/skil
 ## Pull request
 
 Quando o card tem um commit, o diálogo ganha a aba **Pull request**. O botão envia a branch
-`osamu/card-<número>` ao `origin` do repositório do card e abre o PR com o
+`osamu/card-<número>` ao `origin` do repositório git do projeto do card e abre o PR com o
 [`gh`](https://cli.github.com), usando o seu login (`gh auth login`). O Osamu não guarda token, e
 nada é enviado sem o clique. Se já houver um PR aberto, o envio só o atualiza.
 
@@ -327,23 +327,23 @@ A página inicial lista os quadros em uma tabela, os mais novos primeiro, 10 por
 parte do nome, e ela e a página ficam na URL. A API é `GET /api/boards?q=&page=`.
 
 Enquanto não há quadro, aparecem os primeiros passos. Depois disso, o que ainda falta para um agente
-rodar (repositório, agente ou skill) vira um aviso no canto da tela.
+rodar (projeto, agente ou skill) vira um aviso no canto da tela.
 
 ## Menu e integrações
 
-Repositories, Integrations e a troca de tema ficam no menu **Workspace**, no rodapé. A tela de
+Projects, Integrations e a troca de tema ficam no menu **Workspace**, no rodapé. A tela de
 integrações mostra o GitHub, ainda sem conexão de verdade.
 
-## Repositórios na API
+## Projetos na API
 
-`GET /api/repositories` devolve todos, para o campo de escolha dos cards.
-`GET /api/repositories/search?q=&page=` procura no nome e na pasta, 10 por página.
+`GET /api/projects` devolve todos, para o campo de escolha dos cards.
+`GET /api/projects/search?q=&page=` procura no nome e na pasta, 10 por página.
 
-## Tela de repositórios
+## Tela de projetos
 
-Sem nenhum repositório, a tela convida a conectar o GitHub (ainda sem conexão de verdade) e deixa
+Sem nenhum projeto, a tela convida a conectar o GitHub (ainda sem conexão de verdade) e deixa
 adicionar uma pasta local. Depois, é uma tabela com busca por nome ou pasta. **Remove** pede
-confirmação e só faz o Osamu esquecer o repositório: a pasta não é tocada.
+confirmação e só faz o Osamu esquecer o projeto: a pasta não é tocada.
 
 ## Telas de agentes e skills
 

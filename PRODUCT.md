@@ -29,7 +29,7 @@ inclusive local.
 
 ## Operating Context
 
-- Cada card trabalha em um repositório git, em um worktree e uma branch próprios.
+- Cada card trabalha em um projeto (um repositório git), em um worktree e uma branch próprios.
 - A coluna define o agente, o documento que a etapa produz (como um plano) e o avanço: manual, com
   aprovação ou automático.
 - A pessoa acompanha a execução ao vivo, lê os documentos, aprova ou pede mudanças e abre o pull
@@ -38,15 +38,15 @@ inclusive local.
 
 ## Capabilities and Constraints
 
-- Telas: quadros, quadro, repositórios, skills e agentes.
+- Telas: quadros, quadro, projetos, skills e agentes.
 - Hoje roda localmente, para uma pessoa, sem login e sem sandbox. A participação de várias pessoas
   depende de login e times, que ainda não existem.
 - Interface em inglês; documentação em português; README em inglês e português.
 - Front em SvelteKit, renderizado no cliente, com CSS puro e design tokens, sem biblioteca de
   componentes.
-- Termos do domínio: board, column, card, repository, skill, reference, agent, run, runner,
+- Termos do domínio: board, column, card, project, skill, reference, agent, run, runner,
   artifact (o documento que uma etapa produz), approval, pull request.
-- Em aberto: verificação por comandos, iniciativas com vários repositórios e integração com o GitHub.
+- Em aberto: verificação por comandos, iniciativas com vários projetos e integração com o GitHub.
 
 ## Brand Commitments
 

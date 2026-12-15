@@ -53,7 +53,7 @@
 	}
 
 	async function createCard(card: NewCard) {
-		await cardsApi.createCard(card.columnId, card.title, card.repositoryId, card.description);
+		await cardsApi.createCard(card.columnId, card.title, card.projectId, card.description);
 		await invalidate('app:board');
 	}
 
@@ -67,12 +67,12 @@
 
 <header>
 	<h1>{data.view.board.name}</h1>
-	{#if data.repositories.length === 0}
-		<p><a href={resolve('/repositories')}>Add a repository</a> to create cards.</p>
+	{#if data.projects.length === 0}
+		<p><a href={resolve('/projects')}>Add a project</a> to create cards.</p>
 	{/if}
 	<button
 		class="primary new"
-		disabled={data.repositories.length === 0 || columns.length === 0}
+		disabled={data.projects.length === 0 || columns.length === 0}
 		onclick={() => (adding = true)}
 	>
 		<Icon name="plus" />New card
@@ -121,7 +121,7 @@
 {#if adding}
 	<NewCardDialog
 		{columns}
-		repositories={data.repositories}
+		projects={data.projects}
 		agents={data.agents}
 		columnId={columns[0].id}
 		onclose={() => (adding = false)}
@@ -152,7 +152,7 @@
 		run={runs.get(card.id)}
 		prUrl={columns.flatMap((c) => c.cards).find((c) => c.id === card.id)?.pr_url ?? ''}
 		onchanged={() => invalidate('app:board')}
-		repositories={data.repositories}
+		projects={data.projects}
 		onclose={() => (selected = null)}
 		onsave={(changes: cardsApi.CardChanges) => change(() => cardsApi.updateCard(card.id, changes))}
 		ondelete={async () => {

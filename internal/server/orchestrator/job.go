@@ -71,7 +71,7 @@ func buildJob(ctx context.Context, q *db.Queries, row db.GetJobRow) (*protocol.J
 	return job, q.SetRunContext(ctx, db.SetRunContextParams{ID: row.RunID, Context: data})
 }
 
-// buildPublishJob não precisa de agente: só do card e do repositório.
+// buildPublishJob não precisa de agente: só do card e do projeto.
 func buildPublishJob(ctx context.Context, q *db.Queries, runID int64) (*protocol.Job, error) {
 	row, err := q.GetPublishJob(ctx, runID)
 	if err != nil {

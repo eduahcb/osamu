@@ -31,13 +31,13 @@ func (q *Queries) CountCardsInColumn(ctx context.Context, columnID int64) (int64
 	return count, err
 }
 
-const countRepositories = `-- name: CountRepositories :one
-SELECT count(*) FROM repositories
+const countProjects = `-- name: CountProjects :one
+SELECT count(*) FROM projects
 WHERE name ILIKE '%' || $1::text || '%' OR path ILIKE '%' || $1::text || '%'
 `
 
-func (q *Queries) CountRepositories(ctx context.Context, search string) (int64, error) {
-	row := q.db.QueryRow(ctx, countRepositories, search)
+func (q *Queries) CountProjects(ctx context.Context, search string) (int64, error) {
+	row := q.db.QueryRow(ctx, countProjects, search)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -55,27 +55,27 @@ func (q *Queries) CreateBoard(ctx context.Context, name string) (Board, error) {
 }
 
 const createCard = `-- name: CreateCard :one
-INSERT INTO cards (board_id, column_id, repository_id, title, description, position)
+INSERT INTO cards (board_id, column_id, project_id, title, description, position)
 VALUES (
     $1, $2, $3, $4, $5,
     (SELECT COALESCE(MAX(position) + 1, 0) FROM cards WHERE column_id = $2)
 )
-RETURNING id, board_id, column_id, repository_id, title, description, position, created_at, updated_at, pr_url
+RETURNING id, board_id, column_id, project_id, title, description, position, created_at, updated_at, pr_url
 `
 
 type CreateCardParams struct {
-	BoardID      int64  `json:"board_id"`
-	ColumnID     int64  `json:"column_id"`
-	RepositoryID int64  `json:"repository_id"`
-	Title        string `json:"title"`
-	Description  string `json:"description"`
+	BoardID     int64  `json:"board_id"`
+	ColumnID    int64  `json:"column_id"`
+	ProjectID   int64  `json:"project_id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
 }
 
 func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, error) {
 	row := q.db.QueryRow(ctx, createCard,
 		arg.BoardID,
 		arg.ColumnID,
-		arg.RepositoryID,
+		arg.ProjectID,
 		arg.Title,
 		arg.Description,
 	)
@@ -84,7 +84,7 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 		&i.ID,
 		&i.BoardID,
 		&i.ColumnID,
-		&i.RepositoryID,
+		&i.ProjectID,
 		&i.Title,
 		&i.Description,
 		&i.Position,
@@ -125,18 +125,18 @@ func (q *Queries) CreateColumn(ctx context.Context, arg CreateColumnParams) (Boa
 	return i, err
 }
 
-const createRepository = `-- name: CreateRepository :one
-INSERT INTO repositories (name, path) VALUES ($1, $2) RETURNING id, name, path, created_at
+const createProject = `-- name: CreateProject :one
+INSERT INTO projects (name, path) VALUES ($1, $2) RETURNING id, name, path, created_at
 `
 
-type CreateRepositoryParams struct {
+type CreateProjectParams struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
 }
 
-func (q *Queries) CreateRepository(ctx context.Context, arg CreateRepositoryParams) (Repository, error) {
-	row := q.db.QueryRow(ctx, createRepository, arg.Name, arg.Path)
-	var i Repository
+func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (Project, error) {
+	row := q.db.QueryRow(ctx, createProject, arg.Name, arg.Path)
+	var i Project
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -170,12 +170,12 @@ func (q *Queries) DeleteColumn(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
-const deleteRepository = `-- name: DeleteRepository :execrows
-DELETE FROM repositories WHERE id = $1
+const deleteProject = `-- name: DeleteProject :execrows
+DELETE FROM projects WHERE id = $1
 `
 
-func (q *Queries) DeleteRepository(ctx context.Context, id int64) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteRepository, id)
+func (q *Queries) DeleteProject(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteProject, id)
 	if err != nil {
 		return 0, err
 	}
@@ -194,7 +194,7 @@ func (q *Queries) GetBoard(ctx context.Context, id int64) (Board, error) {
 }
 
 const getCard = `-- name: GetCard :one
-SELECT id, board_id, column_id, repository_id, title, description, position, created_at, updated_at, pr_url FROM cards WHERE id = $1
+SELECT id, board_id, column_id, project_id, title, description, position, created_at, updated_at, pr_url FROM cards WHERE id = $1
 `
 
 func (q *Queries) GetCard(ctx context.Context, id int64) (Card, error) {
@@ -204,7 +204,7 @@ func (q *Queries) GetCard(ctx context.Context, id int64) (Card, error) {
 		&i.ID,
 		&i.BoardID,
 		&i.ColumnID,
-		&i.RepositoryID,
+		&i.ProjectID,
 		&i.Title,
 		&i.Description,
 		&i.Position,
@@ -294,7 +294,7 @@ func (q *Queries) ListCardIDs(ctx context.Context, columnID int64) ([]int64, err
 }
 
 const listCards = `-- name: ListCards :many
-SELECT id, board_id, column_id, repository_id, title, description, position, created_at, updated_at, pr_url FROM cards WHERE board_id = $1 ORDER BY column_id, position, id
+SELECT id, board_id, column_id, project_id, title, description, position, created_at, updated_at, pr_url FROM cards WHERE board_id = $1 ORDER BY column_id, position, id
 `
 
 func (q *Queries) ListCards(ctx context.Context, boardID int64) ([]Card, error) {
@@ -310,7 +310,7 @@ func (q *Queries) ListCards(ctx context.Context, boardID int64) ([]Card, error) 
 			&i.ID,
 			&i.BoardID,
 			&i.ColumnID,
-			&i.RepositoryID,
+			&i.ProjectID,
 			&i.Title,
 			&i.Description,
 			&i.Position,
@@ -361,19 +361,19 @@ func (q *Queries) ListColumns(ctx context.Context, boardID int64) ([]BoardColumn
 	return items, nil
 }
 
-const listRepositories = `-- name: ListRepositories :many
-SELECT id, name, path, created_at FROM repositories ORDER BY name, id
+const listProjects = `-- name: ListProjects :many
+SELECT id, name, path, created_at FROM projects ORDER BY name, id
 `
 
-func (q *Queries) ListRepositories(ctx context.Context) ([]Repository, error) {
-	rows, err := q.db.Query(ctx, listRepositories)
+func (q *Queries) ListProjects(ctx context.Context) ([]Project, error) {
+	rows, err := q.db.Query(ctx, listProjects)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Repository{}
+	items := []Project{}
 	for rows.Next() {
-		var i Repository
+		var i Project
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
@@ -427,29 +427,29 @@ func (q *Queries) RenameColumn(ctx context.Context, arg RenameColumnParams) (Boa
 	return i, err
 }
 
-const searchRepositories = `-- name: SearchRepositories :many
-SELECT id, name, path, created_at FROM repositories
+const searchProjects = `-- name: SearchProjects :many
+SELECT id, name, path, created_at FROM projects
 WHERE name ILIKE '%' || $1::text || '%' OR path ILIKE '%' || $1::text || '%'
 ORDER BY name, id
 LIMIT $3 OFFSET $2
 `
 
-type SearchRepositoriesParams struct {
+type SearchProjectsParams struct {
 	Search   string `json:"search"`
 	Skip     int32  `json:"skip"`
 	PageSize int32  `json:"page_size"`
 }
 
 // Pelo nome ou pela pasta; "search" já chega com os curingas escapados.
-func (q *Queries) SearchRepositories(ctx context.Context, arg SearchRepositoriesParams) ([]Repository, error) {
-	rows, err := q.db.Query(ctx, searchRepositories, arg.Search, arg.Skip, arg.PageSize)
+func (q *Queries) SearchProjects(ctx context.Context, arg SearchProjectsParams) ([]Project, error) {
+	rows, err := q.db.Query(ctx, searchProjects, arg.Search, arg.Skip, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Repository{}
+	items := []Project{}
 	for rows.Next() {
-		var i Repository
+		var i Project
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
@@ -509,15 +509,15 @@ func (q *Queries) SetColumnPosition(ctx context.Context, arg SetColumnPositionPa
 }
 
 const updateCard = `-- name: UpdateCard :one
-UPDATE cards SET title = $2, description = $3, repository_id = $4, updated_at = now()
-WHERE id = $1 RETURNING id, board_id, column_id, repository_id, title, description, position, created_at, updated_at, pr_url
+UPDATE cards SET title = $2, description = $3, project_id = $4, updated_at = now()
+WHERE id = $1 RETURNING id, board_id, column_id, project_id, title, description, position, created_at, updated_at, pr_url
 `
 
 type UpdateCardParams struct {
-	ID           int64  `json:"id"`
-	Title        string `json:"title"`
-	Description  string `json:"description"`
-	RepositoryID int64  `json:"repository_id"`
+	ID          int64  `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	ProjectID   int64  `json:"project_id"`
 }
 
 func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (Card, error) {
@@ -525,14 +525,14 @@ func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (Card, e
 		arg.ID,
 		arg.Title,
 		arg.Description,
-		arg.RepositoryID,
+		arg.ProjectID,
 	)
 	var i Card
 	err := row.Scan(
 		&i.ID,
 		&i.BoardID,
 		&i.ColumnID,
-		&i.RepositoryID,
+		&i.ProjectID,
 		&i.Title,
 		&i.Description,
 		&i.Position,

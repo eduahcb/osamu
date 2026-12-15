@@ -6,7 +6,7 @@ import * as artifacts from './artifacts.ts';
 import * as boards from './boards.ts';
 import * as cards from './cards.ts';
 import * as columns from './columns.ts';
-import * as repositories from './repositories.ts';
+import * as projects from './projects.ts';
 import * as runs from './runs.ts';
 import * as skills from './skills.ts';
 
@@ -47,7 +47,7 @@ const writes: [string, () => Promise<unknown>, string, string, unknown?][] = [
 		() => cards.createCard(2, 't', 9, 'd'),
 		'POST',
 		'/columns/2/cards',
-		{ title: 't', repository_id: 9, description: 'd' }
+		{ title: 't', project_id: 9, description: 'd' }
 	],
 	['update card', () => cards.updateCard(5, { title: 'x' }), 'PATCH', '/cards/5', { title: 'x' }],
 	['publish card', () => cards.publishCard(5), 'POST', '/cards/5/publish', {}],
@@ -68,12 +68,12 @@ const writes: [string, () => Promise<unknown>, string, string, unknown?][] = [
 		'/cards/5/artifacts/Meu%20plano',
 		{ content: 'c' }
 	],
-	['delete repository', () => repositories.deleteRepository(9), 'DELETE', '/repositories/9'],
+	['delete project', () => projects.deleteProject(9), 'DELETE', '/projects/9'],
 	[
-		'create repository',
-		() => repositories.createRepository({ name: 'r', path: '/r' }),
+		'create project',
+		() => projects.createProject({ name: 'r', path: '/r' }),
 		'POST',
-		'/repositories',
+		'/projects',
 		{ name: 'r', path: '/r' }
 	]
 ];
@@ -96,7 +96,7 @@ describe('writes', () => {
 });
 
 const reads: [string, () => Promise<unknown>, string][] = [
-	['repositories', () => repositories.listRepositories(), '/repositories'],
+	['projects', () => projects.listProjects(), '/projects'],
 	['skills', () => skills.listSkills(), '/skills'],
 	['agents', () => agents.listAgents(), '/agents'],
 	['artifacts', () => artifacts.listArtifacts(5), '/cards/5/artifacts'],
@@ -124,11 +124,11 @@ describe('reads', () => {
 		expect(fetch.mock.calls[0][0]).toBe(`${API_URL}/api/agents/search?page=2`);
 	});
 
-	it('searches repositories', async () => {
+	it('searches projects', async () => {
 		const page = { items: [], total: 0, page: 1, page_size: 10 };
 		const fetch = server(page);
-		await expect(repositories.searchRepositories({ q: 'api' })).resolves.toEqual(page);
-		expect(fetch.mock.calls[0][0]).toBe(`${API_URL}/api/repositories/search?q=api`);
+		await expect(projects.searchProjects({ q: 'api' })).resolves.toEqual(page);
+		expect(fetch.mock.calls[0][0]).toBe(`${API_URL}/api/projects/search?q=api`);
 	});
 
 	it('lists boards with search and page', async () => {

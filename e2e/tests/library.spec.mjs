@@ -55,7 +55,7 @@ test('tema escuro por padrão, e o claro fica salvo', async ({ page }) => {
 	expect(await theme()).toBe('light');
 });
 
-test('repositórios e integrações ficam no menu Workspace', async ({ page }) => {
+test('projetos e integrações ficam no menu Workspace', async ({ page }) => {
 	await page.goto('/');
 	const menu = page.getByRole('button', { name: 'Workspace' });
 	const link = page.getByRole('link', { name: 'Integrations', exact: true });

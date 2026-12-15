@@ -1,6 +1,6 @@
 /** Um passo até um agente conseguir trabalhar no primeiro card. */
 export interface Step {
-	id: 'repository' | 'skill' | 'agent' | 'board';
+	id: 'project' | 'skill' | 'agent' | 'board';
 	title: string;
 	detail: string;
 	/** "now" é o próximo que você precisa fazer. */
@@ -12,8 +12,8 @@ type Counts = Record<Step['id'], number>;
 
 const text: [Step['id'], string, string][] = [
 	[
-		'repository',
-		'Add a repository',
+		'project',
+		'Add a project',
 		'A git folder on this machine. Cards work on it in a separate branch.'
 	],
 	['skill', 'Write a skill', 'Instructions an agent reads when it needs them. Optional.'],
@@ -35,19 +35,19 @@ export function setupSteps(counts: Counts): Step[] {
 }
 
 export interface Warning {
-	id: 'repository' | 'agent' | 'skill';
+	id: 'project' | 'agent' | 'skill';
 	message: string;
 	action: string;
-	path: '/repositories' | '/agents' | '/skills';
+	path: '/projects' | '/agents' | '/skills';
 }
 
-// Na ordem de importância: sem repositório não há card; sem agente nada roda.
+// Na ordem de importância: sem projeto não há card; sem agente nada roda.
 const warnings: Warning[] = [
 	{
-		id: 'repository',
-		message: 'No repository yet: cards need one.',
-		action: 'Add repository',
-		path: '/repositories'
+		id: 'project',
+		message: 'No project yet: cards need one.',
+		action: 'Add project',
+		path: '/projects'
 	},
 	{
 		id: 'agent',

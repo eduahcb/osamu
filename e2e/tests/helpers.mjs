@@ -30,7 +30,7 @@ export const test = base.extend({
 		{ auto: true }
 	],
 	// Um repositório git de verdade, cadastrado no Osamu.
-	repository: async ({}, use) => {
+	project: async ({}, use) => {
 		const path = mkdtempSync(join(tmpdir(), 'osamu-e2e-'));
 		const git = (...args) => execFileSync('git', ['-C', path, ...args]);
 		git('init', '-q');
@@ -43,7 +43,7 @@ export const test = base.extend({
 		git('remote', 'add', 'origin', origin);
 		git('push', '-q', 'origin', 'HEAD:main');
 		const name = path.split('-').at(-1);
-		await use({ ...(await api('POST', '/repositories', { name, path })), origin });
+		await use({ ...(await api('POST', '/projects', { name, path })), origin });
 		rmSync(origin, { recursive: true, force: true });
 		rmSync(path, { recursive: true, force: true });
 	},

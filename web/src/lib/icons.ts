@@ -6,7 +6,7 @@ import board from 'pixelarticons/svg/layout.svg?raw';
 import moon from 'pixelarticons/svg/moon.svg?raw';
 import more from 'pixelarticons/svg/more-vertical.svg?raw';
 import skill from 'pixelarticons/svg/book-open.svg?raw';
-import repository from 'pixelarticons/svg/git-branch.svg?raw';
+import project from 'pixelarticons/svg/git-branch.svg?raw';
 import agent from 'pixelarticons/svg/robot.svg?raw';
 import check from 'pixelarticons/svg/check.svg?raw';
 import clock from 'pixelarticons/svg/clock.svg?raw';
@@ -40,7 +40,7 @@ export const icons = {
 	more,
 	plus,
 	pr,
-	repository,
+	project,
 	skill,
 	sun,
 	trash,

@@ -9,7 +9,7 @@
 	import UnsavedGuard from '#lib/components/editor/unsaved-guard.svelte';
 	import Icon from '#lib/components/icon.svelte';
 	import { detailedTokens, totalUsage } from '#lib/token-usage.ts';
-	import type { Artifact, Card, Repository, Run } from '#lib/types.ts';
+	import type { Artifact, Card, Project, Run } from '#lib/types.ts';
 	import ArtifactView from './artifact-view.svelte';
 	import CardMenu from './card-menu.svelte';
 	import PullRequest from './pull-request.svelte';
@@ -22,7 +22,7 @@
 		run: Run | undefined;
 		/** Lido do quadro, para aparecer assim que o PR for aberto. */
 		prUrl: string;
-		repositories: Repository[];
+		projects: Project[];
 		/** Onde o card está e para onde a aprovação o leva. */
 		column: string;
 		next: string | undefined;
@@ -33,23 +33,13 @@
 		onchanged: () => Promise<void>;
 	}
 
-	let {
-		card,
-		run,
-		prUrl,
-		repositories,
-		column,
-		next,
-		onclose,
-		onsave,
-		ondelete,
-		onchanged
-	}: Props = $props();
+	let { card, run, prUrl, projects, column, next, onclose, onsave, ondelete, onchanged }: Props =
+		$props();
 
 	// O formulário começa com os valores do card e depois segue o que você digita.
 	let title = $state(untrack(() => card.title));
 	let description = $state(untrack(() => card.description));
-	let repositoryId = $state(untrack(() => card.repository_id));
+	let projectId = $state(untrack(() => card.project_id));
 
 	// Com o agente trabalhando, o server recusa mudanças no card.
 	let busy = $derived(run?.status === 'queued' || run?.status === 'running');
@@ -60,13 +50,11 @@
 		untrack(() => ({
 			title: card.title,
 			description: card.description,
-			repository_id: card.repository_id
+			project_id: card.project_id
 		}))
 	);
 	const dirty = () =>
-		title !== saved.title ||
-		description !== saved.description ||
-		repositoryId !== saved.repository_id;
+		title !== saved.title || description !== saved.description || projectId !== saved.project_id;
 	let discarding = $state(false);
 	let deleting = $state(false);
 
@@ -76,7 +64,7 @@
 	// Há o que publicar se alguma execução do card gerou commit.
 	let committed = $state(false);
 	let error = $state('');
-	let repository = $derived(repositories.find((r) => r.id === card.repository_id)?.name);
+	let project = $derived(projects.find((r) => r.id === card.project_id)?.name);
 
 	// Recarrega quando a execução muda de estado ou gasta mais.
 	let version = $derived(`${run?.id}:${run?.status}:${run?.tokens}`);
@@ -144,7 +132,7 @@
 
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
-		const changes = { title, description, repository_id: repositoryId };
+		const changes = { title, description, project_id: projectId };
 		await onsave(changes);
 		saved = changes;
 		onclose();
@@ -152,7 +140,7 @@
 
 	async function remove() {
 		await ondelete();
-		saved = { title, description, repository_id: repositoryId };
+		saved = { title, description, project_id: projectId };
 		onclose();
 	}
 </script>
@@ -169,7 +157,7 @@
 			<h2>{card.title}</h2>
 			<p class="meta">
 				<span class="code">#{card.id}</span>
-				<span>{repository}</span>
+				<span>{project}</span>
 				<span>{column}</span>
 				<span>branch osamu/card-{card.id}</span>
 				{#if run}<RunBadge {run} />{/if}
@@ -238,10 +226,10 @@
 			<form onsubmit={save}>
 				<label>Title <input bind:value={title} /></label>
 				<label>
-					Repository
-					<select bind:value={repositoryId}>
-						{#each repositories as repository (repository.id)}
-							<option value={repository.id}>{repository.name}</option>
+					Project
+					<select bind:value={projectId}>
+						{#each projects as project (project.id)}
+							<option value={project.id}>{project.name}</option>
 						{/each}
 					</select>
 				</label>

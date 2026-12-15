@@ -31,13 +31,13 @@ func (h *handler) listBoards(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, out, err)
 }
 
-func (h *handler) searchRepositories(w http.ResponseWriter, r *http.Request) {
+func (h *handler) searchProjects(w http.ResponseWriter, r *http.Request) {
 	page, err := pageParam(r)
 	if err != nil {
 		reply(w, 0, nil, err)
 		return
 	}
-	out, err := h.board.SearchRepositories(r.Context(), r.URL.Query().Get("q"), page)
+	out, err := h.board.SearchProjects(r.Context(), r.URL.Query().Get("q"), page)
 	reply(w, http.StatusOK, out, err)
 }
 
@@ -63,12 +63,12 @@ func (h *handler) getBoard(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, out, err)
 }
 
-func (h *handler) listRepositories(w http.ResponseWriter, r *http.Request) {
-	out, err := h.board.ListRepositories(r.Context())
+func (h *handler) listProjects(w http.ResponseWriter, r *http.Request) {
+	out, err := h.board.ListProjects(r.Context())
 	reply(w, http.StatusOK, out, err)
 }
 
-func (h *handler) createRepository(w http.ResponseWriter, r *http.Request) {
+func (h *handler) createProject(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Name string `json:"name"`
 		Path string `json:"path"`
@@ -77,14 +77,14 @@ func (h *handler) createRepository(w http.ResponseWriter, r *http.Request) {
 		reply(w, 0, nil, err)
 		return
 	}
-	out, err := h.board.CreateRepository(r.Context(), in.Name, in.Path)
+	out, err := h.board.CreateProject(r.Context(), in.Name, in.Path)
 	reply(w, http.StatusCreated, out, err)
 }
 
-func (h *handler) deleteRepository(w http.ResponseWriter, r *http.Request) {
+func (h *handler) deleteProject(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r)
 	if err == nil {
-		err = h.board.DeleteRepository(r.Context(), id)
+		err = h.board.DeleteProject(r.Context(), id)
 	}
 	reply(w, http.StatusNoContent, nil, err)
 }
@@ -149,13 +149,13 @@ func (h *handler) createCard(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Title        string `json:"title"`
 		Description  string `json:"description"`
-		RepositoryID int64  `json:"repository_id"`
+		ProjectID int64  `json:"project_id"`
 	}
 	id, ok := idAndBody(w, r, &in)
 	if !ok {
 		return
 	}
-	out, err := h.board.CreateCard(r.Context(), id, in.RepositoryID, in.Title, in.Description)
+	out, err := h.board.CreateCard(r.Context(), id, in.ProjectID, in.Title, in.Description)
 	reply(w, http.StatusCreated, out, err)
 }
 

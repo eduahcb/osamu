@@ -16,7 +16,7 @@ func TestApprovalAndAutoAdvance(t *testing.T) {
 	var repo, b, plan, doing, review, planner, dev, card struct {
 		ID int64 `json:"id"`
 	}
-	s.call("POST", "/api/repositories", fmt.Sprintf(`{"name":"r","path":%q}`, s.repo), 201, &repo)
+	s.call("POST", "/api/projects", fmt.Sprintf(`{"name":"r","path":%q}`, s.repo), 201, &repo)
 	s.call("POST", "/api/boards", `{"name":"b"}`, 201, &b)
 	cols := fmt.Sprintf("/api/boards/%d/columns", b.ID)
 	s.call("POST", cols, `{"name":"Plan"}`, 201, &plan)
@@ -68,7 +68,7 @@ func TestApprovalAndAutoAdvance(t *testing.T) {
 	}
 
 	// O planejador esquece o documento, é cobrado, grava e espera aprovação.
-	s.call("POST", fmt.Sprintf("/api/columns/%d/cards", plan.ID), fmt.Sprintf(`{"title":"login","repository_id":%d}`, repo.ID), 201, &card)
+	s.call("POST", fmt.Sprintf("/api/columns/%d/cards", plan.ID), fmt.Sprintf(`{"title":"login","project_id":%d}`, repo.ID), 201, &card)
 	first := s.waitRun(card.ID, "succeeded")
 	if got := document(); got.Name != "plan.md" || got.Version != 1 || got.Content != "PLANO-1" {
 		t.Errorf("documento = %+v", got)

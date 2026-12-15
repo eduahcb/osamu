@@ -16,8 +16,8 @@ Quando aprendizado e produto pronto entrarem em conflito, o aprendizado vence.
 
 ## O que o MVP faz
 
-Você cadastra repositórios git locais, monta um quadro com as colunas do kanban, atrela um agente
-a cada uma e move os cards. Cada card trabalha em um repositório. O agente roda quando o card entra na coluna,
+Você cadastra projetos (repositórios git locais), monta um quadro com as colunas do kanban, atrela um agente
+a cada uma e move os cards. Cada card trabalha em um projeto. O agente roda quando o card entra na coluna,
 o harness verifica o resultado, você revisa e avança o card, e no fim pede o PR.
 
 ## Decisões
@@ -44,7 +44,7 @@ o harness verifica o resultado, você revisa e avança o card, e no fim pede o P
 |---|---|---|
 | 0 ✅ | Runner chama o `claude -p` e mostra os eventos | O loop do agente visto por fora |
 | 1 ✅ | Agent Runtime mínimo, no terminal | O loop do agente por dentro |
-| 2 ✅ | Kanban: quadros, repositórios, colunas, cards (API e tela) | Go: HTTP, PostgreSQL, estrutura |
+| 2 ✅ | Kanban: quadros, projetos, colunas, cards (API e tela) | Go: HTTP, PostgreSQL, estrutura |
 | 3 ✅ | Server e runner conectados; card dispara o agente; log ao vivo na tela | Orquestração: fila, estados, falhas |
 | 4 ✅ | Skills, references e agentes versionados | Engenharia de contexto |
 | 5 (artefatos e aprovação ✅) | Artefatos entre etapas e comandos de verificação | Handoff e ciclos de correção |
@@ -52,9 +52,9 @@ o harness verifica o resultado, você revisa e avança o card, e no fim pede o P
 
 ## Iniciativas (depois da fatia 5)
 
-Uma iniciativa pode envolver vários repositórios (ex.: back e front), com `spec.md`, `plan.md` e o contrato
-da API compartilhados. Ao **promover** o plano, um agente cria os cards, cada um com o seu repositório.
-Dependência entre cards e leitura de outro repositório ficam para depois.
+Uma iniciativa pode envolver vários projetos (ex.: back e front), com `spec.md`, `plan.md` e o contrato
+da API compartilhados. Ao **promover** o plano, um agente cria os cards, cada um com o seu projeto.
+Dependência entre cards e leitura de outro projeto ficam para depois.
 
 ## Próximas waves
 
@@ -63,7 +63,7 @@ Dependência entre cards e leitura de outro repositório ficam para depois.
 | 2 | Sandbox em Docker, CLI `osamu`, servidor MCP |
 | 3 | Agent Runtime avançado: controle de contexto, mais ferramentas, outros executores (ex.: Codex) |
 | 4 | Vários agentes por coluna, times com login, runners remotos |
-| 5 | Integração com o GitHub (listar repositórios, PR automático), Jira, GitLab, visualização no estilo do Orca |
+| 5 | Integração com o GitHub (listar repositórios e preencher o projeto por URL, com clone e push, PR automático), Jira, GitLab, visualização no estilo do Orca |
 
 ## Fora do MVP
 

@@ -5,11 +5,11 @@
 	import MarkdownField from '#lib/components/editor/markdown-field.svelte';
 	import UnsavedGuard from '#lib/components/editor/unsaved-guard.svelte';
 	import Icon from '#lib/components/icon.svelte';
-	import type { Agent, Column, NewCard, Repository } from '#lib/types.ts';
+	import type { Agent, Column, NewCard, Project } from '#lib/types.ts';
 
 	interface Props {
 		columns: Column[];
-		repositories: Repository[];
+		projects: Project[];
 		agents: Agent[];
 		/** A coluna que começa escolhida. */
 		columnId: number;
@@ -18,12 +18,12 @@
 		oncreate: (card: NewCard) => Promise<void>;
 	}
 
-	let { columns, repositories, agents, columnId, onclose, oncreate }: Props = $props();
+	let { columns, projects, agents, columnId, onclose, oncreate }: Props = $props();
 
 	let title = $state('');
 	let description = $state('');
 	let column = $state(untrack(() => columnId));
-	let repositoryId = $state(untrack(() => repositories[0]?.id));
+	let projectId = $state(untrack(() => projects[0]?.id));
 	let saving = $state(false);
 	let discarding = $state(false);
 	let error = $state('');
@@ -53,7 +53,7 @@
 		error = '';
 		saving = true;
 		try {
-			await oncreate({ columnId: column, title, description, repositoryId });
+			await oncreate({ columnId: column, title, description, projectId });
 			onclose();
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : String(cause);
@@ -97,10 +97,10 @@
 					<p class="hint" role="status">{agent.name} starts as soon as you create it.</p>
 				{/if}
 				<label>
-					Repository
-					<select bind:value={repositoryId}>
-						{#each repositories as repository (repository.id)}
-							<option value={repository.id}>{repository.name}</option>
+					Project
+					<select bind:value={projectId}>
+						{#each projects as project (project.id)}
+							<option value={project.id}>{project.name}</option>
 						{/each}
 					</select>
 				</label>

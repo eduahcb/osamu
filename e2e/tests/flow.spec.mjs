@@ -13,7 +13,7 @@ async function board(name, columns) {
 const agent = (name, tools) =>
 	api('POST', '/agents', { name, instructions: name, model: '', tools, skill_ids: [] });
 
-test('plano com aprovação e avanço automático', async ({ page, repository, startRunner }) => {
+test('plano com aprovação e avanço automático', async ({ page, project, startRunner }) => {
 	await agent('planejador', ['read']);
 	await agent('dev', ['read', 'edit']);
 	const { id } = await board('fluxo', ['To Do', 'Doing', 'Review']);
@@ -54,7 +54,7 @@ test('plano com aprovação e avanço automático', async ({ page, repository, s
 	await expect(dialog.getByRole('heading', { name: 'Objetivo' })).toBeVisible();
 	await dialog.getByRole('heading', { name: 'Objetivo' }).dblclick();
 	await expect(dialog.getByLabel('Description text')).toBeFocused();
-	await dialog.getByLabel('Repository').selectOption({ label: repository.name });
+	await dialog.getByLabel('Project').selectOption({ label: project.name });
 	await dialog.getByRole('button', { name: 'Create card' }).click();
 	await expect(column('To Do').getByText('Awaiting approval')).toBeVisible();
 
@@ -86,7 +86,7 @@ test('plano com aprovação e avanço automático', async ({ page, repository, s
 	await expect(dialog.getByText('tool call write_file feito.md')).toBeVisible();
 });
 
-test('cancelar uma execução', async ({ page, repository, startRunner }) => {
+test('cancelar uma execução', async ({ page, project, startRunner }) => {
 	const dev = await agent('lentidao', ['read']);
 	const { id, ids } = await board('cancelar', ['Doing']);
 	await api('PUT', `/columns/${ids.Doing}/agent`, {
@@ -97,7 +97,7 @@ test('cancelar uma execução', async ({ page, repository, startRunner }) => {
 	startRunner();
 	await api('POST', `/columns/${ids.Doing}/cards`, {
 		title: 'card lento',
-		repository_id: repository.id
+		project_id: project.id
 	});
 
 	await page.goto(`/boards/${id}`);
@@ -155,7 +155,7 @@ test('reordenar colunas', async ({ page }) => {
 	await expect.poll(names).toEqual(['To Do', 'Doing', 'Review']);
 });
 
-test('abrir o pull request do card', async ({ page, repository, startRunner }) => {
+test('abrir o pull request do card', async ({ page, project, startRunner }) => {
 	const dev = await agent('publicador', ['read', 'edit']);
 	const { id, ids } = await board('publicar', ['Doing']);
 	await api('PUT', `/columns/${ids.Doing}/agent`, {
@@ -166,10 +166,10 @@ test('abrir o pull request do card', async ({ page, repository, startRunner }) =
 	startRunner();
 	const card = await api('POST', `/columns/${ids.Doing}/cards`, {
 		title: 'publicar',
-		repository_id: repository.id
+		project_id: project.id
 	});
 	const branches = () =>
-		execFileSync('git', ['-C', repository.origin, 'branch', '--list', 'osamu/*']).toString().trim();
+		execFileSync('git', ['-C', project.origin, 'branch', '--list', 'osamu/*']).toString().trim();
 
 	await page.goto(`/boards/${id}`);
 	await expect(page.getByText('Success')).toBeVisible();

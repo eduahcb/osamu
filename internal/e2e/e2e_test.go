@@ -223,7 +223,7 @@ func TestCardTriggersAgent(t *testing.T) {
 	var repo, b, backlog, plan, card, slow struct {
 		ID int64 `json:"id"`
 	}
-	s.call("POST", "/api/repositories", fmt.Sprintf(`{"name":"r","path":%q}`, s.repo), 201, &repo)
+	s.call("POST", "/api/projects", fmt.Sprintf(`{"name":"r","path":%q}`, s.repo), 201, &repo)
 	s.call("POST", "/api/boards", `{"name":"b"}`, 201, &b)
 	cols := fmt.Sprintf("/api/boards/%d/columns", b.ID)
 	s.call("POST", cols, `{"name":"Backlog"}`, 201, &backlog)
@@ -251,7 +251,7 @@ func TestCardTriggersAgent(t *testing.T) {
 	s.call("DELETE", fmt.Sprintf("/api/skills/%d", skill.ID), "", 409, nil)
 
 	cards := fmt.Sprintf("/api/columns/%d/cards", backlog.ID)
-	s.call("POST", cards, fmt.Sprintf(`{"title":"login","repository_id":%d}`, repo.ID), 201, &card)
+	s.call("POST", cards, fmt.Sprintf(`{"title":"login","project_id":%d}`, repo.ID), 201, &card)
 	move := func(card, column int64, status int) {
 		t.Helper()
 		s.call("POST", fmt.Sprintf("/api/cards/%d/move", card), fmt.Sprintf(`{"column_id":%d,"position":0}`, column), status, nil)
@@ -315,7 +315,7 @@ func TestCardTriggersAgent(t *testing.T) {
 	state.expect(`data: {"runner_connected":true}`)
 
 	// Enquanto roda, o card fica travado; cancelar o libera.
-	s.call("POST", cards, fmt.Sprintf(`{"title":"lento","repository_id":%d}`, repo.ID), 201, &slow)
+	s.call("POST", cards, fmt.Sprintf(`{"title":"lento","project_id":%d}`, repo.ID), 201, &slow)
 	move(slow.ID, plan.ID, 200)
 	running := s.waitRun(slow.ID, "running")
 	// Ao vivo: o stream entrega o começo agora e o fim quando ele acontecer.

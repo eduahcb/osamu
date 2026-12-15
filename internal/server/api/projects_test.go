@@ -6,13 +6,13 @@ import (
 	"testing"
 )
 
-func TestSearchRepositories(t *testing.T) {
+func TestSearchProjects(t *testing.T) {
 	srv := newServer(t)
 	for i := 1; i <= 11; i++ {
 		body := fmt.Sprintf(`{"name":"repo %02d","path":"/srv/loja/%02d"}`, i, i)
-		call(t, srv, "POST", "/api/repositories", body, 201, nil)
+		call(t, srv, "POST", "/api/projects", body, 201, nil)
 	}
-	call(t, srv, "POST", "/api/repositories", `{"name":"api_go","path":"/home/eu/backend"}`, 201, nil)
+	call(t, srv, "POST", "/api/projects", `{"name":"api_go","path":"/home/eu/backend"}`, 201, nil)
 
 	type page struct {
 		Items []struct {
@@ -24,7 +24,7 @@ func TestSearchRepositories(t *testing.T) {
 	}
 	search := func(query string) page {
 		var out page
-		call(t, srv, "GET", "/api/repositories/search"+query, "", 200, &out)
+		call(t, srv, "GET", "/api/projects/search"+query, "", 200, &out)
 		return out
 	}
 
@@ -45,12 +45,12 @@ func TestSearchRepositories(t *testing.T) {
 		}
 	}
 	for _, bad := range []string{"0", "x"} {
-		call(t, srv, "GET", "/api/repositories/search?page="+bad, "", 400, nil)
+		call(t, srv, "GET", "/api/projects/search?page="+bad, "", 400, nil)
 	}
 
 	// A lista completa continua como era, para o campo de escolha dos cards.
 	var all []struct{}
-	call(t, srv, "GET", "/api/repositories", "", 200, &all)
+	call(t, srv, "GET", "/api/projects", "", 200, &all)
 	if len(all) != 12 {
 		t.Errorf("lista completa = %d", len(all))
 	}

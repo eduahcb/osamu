@@ -9,7 +9,7 @@
 	let trigger: HTMLButtonElement;
 
 	const links = [
-		['/repositories', 'Repositories', 'repository'],
+		['/projects', 'Projects', 'project'],
 		['/integrations', 'Integrations', 'integration']
 	] as const;
 	const current = (path: string) => page.url.pathname.startsWith(path);

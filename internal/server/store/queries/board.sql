@@ -18,25 +18,25 @@ SELECT * FROM boards WHERE id = $1;
 -- Trava o quadro até o fim da transação: dois movimentos nele não se atropelam.
 SELECT id FROM boards WHERE id = $1 FOR UPDATE;
 
--- name: CreateRepository :one
-INSERT INTO repositories (name, path) VALUES ($1, $2) RETURNING *;
+-- name: CreateProject :one
+INSERT INTO projects (name, path) VALUES ($1, $2) RETURNING *;
 
--- name: ListRepositories :many
-SELECT * FROM repositories ORDER BY name, id;
+-- name: ListProjects :many
+SELECT * FROM projects ORDER BY name, id;
 
--- name: SearchRepositories :many
+-- name: SearchProjects :many
 -- Pelo nome ou pela pasta; "search" já chega com os curingas escapados.
-SELECT * FROM repositories
+SELECT * FROM projects
 WHERE name ILIKE '%' || sqlc.arg(search)::text || '%' OR path ILIKE '%' || sqlc.arg(search)::text || '%'
 ORDER BY name, id
 LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(skip);
 
--- name: CountRepositories :one
-SELECT count(*) FROM repositories
+-- name: CountProjects :one
+SELECT count(*) FROM projects
 WHERE name ILIKE '%' || sqlc.arg(search)::text || '%' OR path ILIKE '%' || sqlc.arg(search)::text || '%';
 
--- name: DeleteRepository :execrows
-DELETE FROM repositories WHERE id = $1;
+-- name: DeleteProject :execrows
+DELETE FROM projects WHERE id = $1;
 
 -- name: CreateColumn :one
 INSERT INTO board_columns (board_id, name, position)
@@ -65,9 +65,9 @@ DELETE FROM board_columns WHERE id = $1;
 SELECT count(*) FROM cards WHERE column_id = $1;
 
 -- name: CreateCard :one
-INSERT INTO cards (board_id, column_id, repository_id, title, description, position)
+INSERT INTO cards (board_id, column_id, project_id, title, description, position)
 VALUES (
-    @board_id, @column_id, @repository_id, @title, @description,
+    @board_id, @column_id, @project_id, @title, @description,
     (SELECT COALESCE(MAX(position) + 1, 0) FROM cards WHERE column_id = @column_id)
 )
 RETURNING *;
@@ -82,7 +82,7 @@ SELECT * FROM cards WHERE board_id = $1 ORDER BY column_id, position, id;
 SELECT id FROM cards WHERE column_id = $1 ORDER BY position, id;
 
 -- name: UpdateCard :one
-UPDATE cards SET title = $2, description = $3, repository_id = $4, updated_at = now()
+UPDATE cards SET title = $2, description = $3, project_id = $4, updated_at = now()
 WHERE id = $1 RETURNING *;
 
 -- name: SetCardColumn :exec
