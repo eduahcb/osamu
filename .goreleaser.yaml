@@ -16,7 +16,7 @@ builds:
 
 archives:
   - formats: [tar.gz]
-    # Sem a versão no nome: o install.sh baixa de releases/latest/download/.
+    # Sem a versão no nome: o install.sh pede sempre os mesmos arquivos ao server.
     name_template: "osamu_{{ .Os }}_{{ .Arch }}"
 
 checksum:

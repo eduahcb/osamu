@@ -22,7 +22,6 @@ Lista do que ficou fora de propósito e por quê. Cada item entra quando houver 
 | Roteamento por dono | Sem dono nos dados, não há o que rotear; depende de vários runners |
 | Lista de permitidos, times e papéis | O uso é de uma pessoa só; permissões só fazem sentido com mais gente |
 | E-mail e senha | O login só com o Google já resolve e evita guardar senhas |
-| Rota para baixar o binário | Os binários saem pelas GitHub Releases (goreleaser); servir pelo server pode vir depois |
 | Sandbox | O isolamento atual é um git worktree por card, que **não é sandbox**: use só em repositórios próprios |
 | Iniciativas | Uma iniciativa reúne vários projetos (ex.: back e front) com `spec.md`, `plan.md` e contrato da API; só depois de artefatos e aprovação estáveis |
 | Verificação por comandos | O harness rodar comandos por coluna (ex.: `go test ./...`), com a falha voltando ao agente e limite de tentativas |

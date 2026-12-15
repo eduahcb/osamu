@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { API_URL } from '$app/env/public';
-	import { checksums, downloads, installSteps } from '#lib/cli-install.ts';
+	import { getCli } from '#lib/api/cli.ts';
+	import { checksumsUrl, installSteps, toDownloads } from '#lib/cli-install.ts';
 	import Icon from '#lib/components/icon.svelte';
 
 	let { onclose }: { onclose: () => void } = $props();
 
-	const steps = installSteps(location.origin, API_URL);
+	// Tudo vem do server: o install.sh, os arquivos e os endereços dos comandos.
+	const steps = installSteps(API_URL);
+	const listing = getCli();
 
 	let copied = $state<number>();
 	let error = $state('');
@@ -73,22 +76,35 @@
 
 	<section aria-labelledby="downloads-title">
 		<h3 id="downloads-title">Downloads</h3>
-		<p>
-			Prefer not to pipe a script? Download the file for your system, extract it and put <code>
-				osamu
-			</code> in your PATH.
-		</p>
-		<ul>
-			{#each downloads as item (item.file)}
-				<li>
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- arquivo externo, nas Releases do GitHub -->
-					<a href={item.href}><Icon name="download" />{item.label}</a>
-					<small>{item.file}</small>
-				</li>
-			{/each}
-		</ul>
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- arquivo externo, nas Releases do GitHub -->
-		<p><a href={checksums}>checksums.txt</a> has the SHA-256 of each file.</p>
+		{#await listing}
+			<p>Loading…</p>
+		{:then cli}
+			{@const downloads = toDownloads(cli, API_URL)}
+			{#if downloads.length === 0}
+				<p>This server has no CLI builds. Ask whoever runs it to set up the downloads folder.</p>
+			{:else}
+				<p>
+					Prefer not to pipe a script? Download the file for your system, extract it and put <code>
+						osamu
+					</code> in your PATH.
+				</p>
+				<ul>
+					{#each downloads as item (item.file)}
+						<li>
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- arquivo do server, não uma rota da tela -->
+							<a href={item.href}><Icon name="download" />{item.label}</a>
+							<small>{item.file} · {item.size}</small>
+						</li>
+					{/each}
+				</ul>
+				{#if cli.checksums}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- arquivo do server, não uma rota da tela -->
+					<p><a href={checksumsUrl(API_URL)}>checksums.txt</a> has the SHA-256 of each file.</p>
+				{/if}
+			{/if}
+		{:catch}
+			<p class="error" role="alert">Could not load the downloads.</p>
+		{/await}
 	</section>
 </dialog>
 

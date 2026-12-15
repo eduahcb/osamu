@@ -41,3 +41,25 @@ test('a CLI entra com a chave, cadastra o clone e para quando a chave é revogad
 		rmSync(home, { recursive: true, force: true });
 	}
 });
+
+test('o curl do server instala o osamu, confere o checksum e o binário roda', async () => {
+	const dir = mkdtempSync(join(tmpdir(), 'osamu-install-'));
+	try {
+		// O comando que a drawer mostra, de ponta a ponta, sem sudo e sem tocar no PATH.
+		const run = spawnSync('sh', ['-c', `curl -fsSL ${server}/install.sh | sh`], {
+			env: { PATH: process.env.PATH, HOME: dir, OSAMU_INSTALL_DIR: join(dir, 'bin') },
+			encoding: 'utf8',
+			timeout: 30_000
+		});
+		expect(run.status, run.stderr).toBe(0);
+		expect(run.stdout + run.stderr).toContain('checking the checksum');
+		const version = spawnSync(join(dir, 'bin', 'osamu'), ['--version'], { encoding: 'utf8' });
+		expect(version.stdout).toContain('osamu version');
+
+		// Um arquivo que o server não lista não sai.
+		const other = await fetch(`${server}/downloads/..%2F.env`);
+		expect(other.status).toBe(404);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});

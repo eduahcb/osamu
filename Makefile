@@ -47,4 +47,8 @@ cover:
 e2e:
 	pnpm test:e2e
 
-.PHONY: cover e2e
+# Gera em dist/ os arquivos da CLI que o server entrega (OSAMU_DOWNLOADS_DIR=dist). Precisa do goreleaser.
+cli-dist:
+	goreleaser release --snapshot --clean --skip=publish
+
+.PHONY: cover e2e cli-dist

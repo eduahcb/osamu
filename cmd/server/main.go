@@ -16,6 +16,7 @@ import (
 	"github.com/eduahcb/osamu/internal/server/api"
 	"github.com/eduahcb/osamu/internal/server/auth"
 	"github.com/eduahcb/osamu/internal/server/board"
+	"github.com/eduahcb/osamu/internal/server/clidist"
 	"github.com/eduahcb/osamu/internal/server/hub"
 	"github.com/eduahcb/osamu/internal/server/library"
 	"github.com/eduahcb/osamu/internal/server/orchestrator"
@@ -95,7 +96,13 @@ func run() error {
 			return u.Email, err
 		})
 
-	handler, err := api.WithCORS(api.New(ctx, boards, library.NewService(st), runs, runner, login), origins)
+	// A CLI é entregue pelo próprio server: o install.sh e os binários da pasta.
+	cli := &clidist.Dist{Dir: os.Getenv("OSAMU_DOWNLOADS_DIR"), PublicURL: publicURL}
+	if cli.Dir == "" {
+		slog.Warn("no CLI builds to download: set OSAMU_DOWNLOADS_DIR")
+	}
+
+	handler, err := api.WithCORS(cli.Handler(api.New(ctx, boards, library.NewService(st), runs, runner, login)), origins)
 	if err != nil {
 		return err
 	}
