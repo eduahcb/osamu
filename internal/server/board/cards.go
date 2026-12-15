@@ -31,9 +31,9 @@ func (s *Service) CreateCard(ctx context.Context, columnID, projectID int64, tit
 
 // CardChanges são os campos editáveis; nil mantém o valor atual.
 type CardChanges struct {
-	Title        *string `json:"title"`
-	Description  *string `json:"description"`
-	ProjectID *int64  `json:"project_id"`
+	Title       *string `json:"title"`
+	Description *string `json:"description"`
+	ProjectID   *int64  `json:"project_id"`
 }
 
 func (s *Service) UpdateCard(ctx context.Context, id int64, changes CardChanges) (db.Card, error) {

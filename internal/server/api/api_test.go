@@ -85,7 +85,7 @@ func TestKanbanFlow(t *testing.T) {
 		Columns []struct {
 			Name  string `json:"name"`
 			Cards []struct {
-				Title        string `json:"title"`
+				Title     string `json:"title"`
 				ProjectID int64  `json:"project_id"`
 			} `json:"cards"`
 		} `json:"columns"`

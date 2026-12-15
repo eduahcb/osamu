@@ -147,9 +147,9 @@ func (h *handler) deleteColumn(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) createCard(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Title        string `json:"title"`
-		Description  string `json:"description"`
-		ProjectID int64  `json:"project_id"`
+		Title       string `json:"title"`
+		Description string `json:"description"`
+		ProjectID   int64  `json:"project_id"`
 	}
 	id, ok := idAndBody(w, r, &in)
 	if !ok {
