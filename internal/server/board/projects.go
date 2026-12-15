@@ -3,8 +3,8 @@ package board
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 
+	"github.com/eduahcb/osamu/internal/gitorigin"
 	"github.com/eduahcb/osamu/internal/server/store/db"
 )
 
@@ -14,18 +14,16 @@ const (
 	uniqueViolation     = "23505"
 )
 
-func (s *Service) CreateProject(ctx context.Context, name, path string) (db.Project, error) {
-	name, err := required("name", name)
+// CreateProject cadastra o repositório pela URL do origin. As formas ssh e https
+// da mesma URL dão um projeto só, e o nome vem do repositório.
+func (s *Service) CreateProject(ctx context.Context, origin string) (db.Project, error) {
+	normalized, err := gitorigin.Normalize(origin)
 	if err != nil {
-		return db.Project{}, err
+		return db.Project{}, fmt.Errorf("%w: origin: %v", ErrInvalid, err)
 	}
-	// O caminho é da máquina do runner, então o server só confere o formato.
-	if !filepath.IsAbs(path) {
-		return db.Project{}, fmt.Errorf("%w: path must be an absolute path", ErrInvalid)
-	}
-	out, err := s.store.Queries().CreateProject(ctx, db.CreateProjectParams{Name: name, Path: filepath.Clean(path)})
+	out, err := s.store.Queries().CreateProject(ctx, db.CreateProjectParams{Name: gitorigin.Name(normalized), Origin: normalized})
 	if hasCode(err, uniqueViolation) {
-		return db.Project{}, fmt.Errorf("%w: this path is already registered", ErrConflict)
+		return db.Project{}, fmt.Errorf("%w: this repository is already registered", ErrConflict)
 	}
 	return out, err
 }
@@ -34,7 +32,7 @@ func (s *Service) ListProjects(ctx context.Context) ([]db.Project, error) {
 	return s.store.Queries().ListProjects(ctx)
 }
 
-// SearchProjects procura no nome e na pasta, em ordem de nome. A página começa em 1.
+// SearchProjects procura no nome e na URL, em ordem de nome. A página começa em 1.
 func (s *Service) SearchProjects(ctx context.Context, search string, page int) (Page[db.Project], error) {
 	search, skip, err := PageArgs(search, page)
 	if err != nil {

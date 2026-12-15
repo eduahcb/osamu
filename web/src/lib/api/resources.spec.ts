@@ -1,6 +1,7 @@
 // Cada função de recurso: método, caminho e corpo que o server espera.
 import { API_URL } from '$app/env/public';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as apiKeys from './api-keys.ts';
 import * as agents from './agents.ts';
 import * as artifacts from './artifacts.ts';
 import * as boards from './boards.ts';
@@ -68,13 +69,14 @@ const writes: [string, () => Promise<unknown>, string, string, unknown?][] = [
 		'/cards/5/artifacts/Meu%20plano',
 		{ content: 'c' }
 	],
+	['revoke api key', () => apiKeys.revokeApiKey(7), 'DELETE', '/api-keys/7'],
 	['delete project', () => projects.deleteProject(9), 'DELETE', '/projects/9'],
 	[
 		'create project',
-		() => projects.createProject({ name: 'r', path: '/r' }),
+		() => projects.createProject({ origin: 'git@github.com:o/r.git' }),
 		'POST',
 		'/projects',
-		{ name: 'r', path: '/r' }
+		{ origin: 'git@github.com:o/r.git' }
 	]
 ];
 
@@ -88,6 +90,23 @@ describe('writes', () => {
 		expect(init?.body).toBe(body === undefined ? undefined : JSON.stringify(body));
 	});
 
+	it('creates an api key and returns the secret', async () => {
+		const created = {
+			id: 1,
+			name: 'laptop',
+			last4: 'abcd',
+			expires_at: null,
+			revoked_at: null,
+			last_used_at: null,
+			created_at: '2026-01-10T12:00:00Z',
+			key: 'osu_secret'
+		};
+		const fetch = server(created);
+		const input = { name: 'laptop', expires_in_days: null };
+		await expect(apiKeys.createApiKey(input)).resolves.toEqual(created);
+		expect(fetch.mock.calls[0][1]?.body).toBe(JSON.stringify(input));
+	});
+
 	it('returns the board that was created', async () => {
 		const created = { id: 1, name: 'b', created_at: '2026-01-10T12:00:00Z' };
 		server(created);
@@ -96,6 +115,7 @@ describe('writes', () => {
 });
 
 const reads: [string, () => Promise<unknown>, string][] = [
+	['api keys', () => apiKeys.listApiKeys(), '/api-keys'],
 	['projects', () => projects.listProjects(), '/projects'],
 	['skills', () => skills.listSkills(), '/skills'],
 	['agents', () => agents.listAgents(), '/agents'],

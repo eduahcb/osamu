@@ -1,5 +1,5 @@
 import { expect, test as base } from '@playwright/test';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,7 +30,12 @@ export const test = base.extend({
 	problems: [
 		async ({ page }, use) => {
 			const problems = [];
-			page.on('console', (m) => ['error', 'warning'].includes(m.type()) && problems.push(`${m.text()} ${m.location().url}`));
+			page.on(
+				'console',
+				(m) =>
+					['error', 'warning'].includes(m.type()) &&
+					problems.push(`${m.text()} ${m.location().url}`)
+			);
 			page.on('pageerror', (e) => problems.push(e.message));
 			await use(problems);
 			expect(problems).toEqual([]);
@@ -50,39 +55,44 @@ export const test = base.extend({
 		execFileSync('git', ['-C', origin, 'init', '-q', '--bare']);
 		git('remote', 'add', 'origin', origin);
 		git('push', '-q', 'origin', 'HEAD:main');
-		const name = path.split('-').at(-1);
-		await use({ ...(await api('POST', '/projects', { name, path })), origin });
+		// O server conhece só o origin; a pasta do clone é do runner (projects.json).
+		await use({ ...(await api('POST', '/projects', { origin })), origin, path });
 		rmSync(origin, { recursive: true, force: true });
 		rmSync(path, { recursive: true, force: true });
 	},
 	// Liga o runner quando o teste pedir, e o desliga no fim.
-	startRunner: async ({}, use) => {
+	startRunner: async ({ project }, use) => {
 		const home = mkdtempSync(join(tmpdir(), 'osamu-home-'));
-		let runner;
+		let runnerEnv;
 		// Um "gh" de mentira: nenhum teste fala com o GitHub.
 		writeFileSync(
 			join(home, 'gh'),
 			'#!/bin/sh\n[ "$2" = create ] && echo https://github.example/pull/1\nexit 0\n',
 			{ mode: 0o700 }
 		);
-		await use(() => {
-			runner = spawn(`${e2e}.bin/runner`, ['--connect'], {
+		await use(async () => {
+			// Como uma pessoa faria: cria uma chave, entra com a CLI e registra o clone.
+			const { key } = await api('POST', '/api-keys', { name: 'runner', expires_in_days: null });
+			const env = { PATH: `${home}:${process.env.PATH}`, HOME: home, OSAMU_HOME: home };
+			const osamu = (...args) =>
+				execFileSync(`${e2e}.bin/osamu`, args, { cwd: project.path, env, stdio: 'pipe' });
+			osamu('login', '--server', 'http://127.0.0.1:8081', '--key', key);
+			osamu('project', 'add');
+			// Em segundo plano, como uma pessoa o liga: o comando só volta quando ele conectou.
+			runnerEnv = { ...env, OSAMU_BASE_URL: 'http://127.0.0.1:5198', OSAMU_MODEL: 'falso' };
+			const started = execFileSync(`${e2e}.bin/osamu`, ['runner'], {
 				cwd: `${e2e}.tmp`,
-				stdio: 'ignore',
-				env: {
-					PATH: `${home}:${process.env.PATH}`,
-					HOME: home,
-					OSAMU_HOME: home,
-					OSAMU_BASE_URL: 'http://127.0.0.1:5198',
-					OSAMU_MODEL: 'falso',
-					OSAMU_SERVER_URL: 'ws://127.0.0.1:8081/api/runner/ws'
-				}
+				env: runnerEnv,
+				encoding: 'utf8'
 			});
+			expect(started).toContain('runner is connected to http://127.0.0.1:8081');
 		});
-		if (runner) {
-			const exited = new Promise((resolve) => runner.once('exit', resolve));
-			runner.kill('SIGINT');
-			await exited;
+		if (runnerEnv) {
+			const stopped = execFileSync(`${e2e}.bin/osamu`, ['runner', 'stop'], {
+				env: runnerEnv,
+				encoding: 'utf8'
+			});
+			expect(stopped).toContain('runner stopped');
 		}
 		rmSync(home, { recursive: true, force: true });
 	}

@@ -157,7 +157,7 @@ func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (int64, er
 
 const getJob = `-- name: GetJob :one
 SELECT r.id AS run_id, c.id AS card_id, c.title, c.description,
-       p.path AS repo_path, col.agent_id::bigint AS agent_id, col.produces, r.feedback
+       p.origin, col.agent_id::bigint AS agent_id, col.produces, r.feedback
 FROM runs r
 JOIN cards c ON c.id = r.card_id
 JOIN projects p ON p.id = c.project_id
@@ -170,7 +170,7 @@ type GetJobRow struct {
 	CardID      int64  `json:"card_id"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
-	RepoPath    string `json:"repo_path"`
+	Origin      string `json:"origin"`
 	AgentID     int64  `json:"agent_id"`
 	Produces    string `json:"produces"`
 	Feedback    string `json:"feedback"`
@@ -185,7 +185,7 @@ func (q *Queries) GetJob(ctx context.Context, id int64) (GetJobRow, error) {
 		&i.CardID,
 		&i.Title,
 		&i.Description,
-		&i.RepoPath,
+		&i.Origin,
 		&i.AgentID,
 		&i.Produces,
 		&i.Feedback,

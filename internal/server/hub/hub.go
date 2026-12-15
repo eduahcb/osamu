@@ -3,9 +3,9 @@ package hub
 
 import (
 	"context"
-	"crypto/subtle"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
@@ -26,12 +26,27 @@ func (c conn) Receive(ctx context.Context) (protocol.Message, error) {
 	return msg, err
 }
 
+// Authenticator confere uma chave de API e devolve o e-mail do dono.
+type Authenticator func(ctx context.Context, key string) (email string, err error)
+
 // Handler aceita o runner. app é o contexto do server: cancelá-lo encerra a conexão.
-func Handler(app context.Context, o *orchestrator.Orchestrator, token string) http.Handler {
+// O runner entra com uma chave de API, conferida por keys. Sem keys (nulo), qualquer
+// um entra: só para testes e uso local sem login.
+func Handler(app context.Context, o *orchestrator.Orchestrator, keys Authenticator) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if token != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) != 1 {
-			http.Error(w, "invalid runner token", http.StatusUnauthorized)
-			return
+		who := "anonymous"
+		if keys != nil {
+			bearer, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+			if bearer == "" {
+				http.Error(w, "invalid runner credentials", http.StatusUnauthorized)
+				return
+			}
+			email, err := keys(r.Context(), bearer)
+			if err != nil {
+				http.Error(w, "invalid runner credentials", http.StatusUnauthorized)
+				return
+			}
+			who = email
 		}
 		// Accept recusa, por padrão, páginas web de outra origem.
 		ws, err := websocket.Accept(w, r, nil)
@@ -42,7 +57,7 @@ func Handler(app context.Context, o *orchestrator.Orchestrator, token string) ht
 		defer ws.CloseNow()
 		ws.SetReadLimit(4 << 20)
 
-		slog.Info("runner connected")
+		slog.Info("runner connected", "user", who)
 		err = o.Serve(app, conn{ws})
 		slog.Info("runner disconnected", "reason", err)
 		if err != nil {

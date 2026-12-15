@@ -69,7 +69,7 @@ func TestListsAndEdits(t *testing.T) {
 func TestPublishNeedsACommit(t *testing.T) {
 	srv := newServer(t)
 	var repo, board, column, card id
-	call(t, srv, "POST", "/api/projects", `{"name":"r","path":"/tmp/r"}`, 201, &repo)
+	call(t, srv, "POST", "/api/projects", `{"origin":"git@github.com:o/r.git"}`, 201, &repo)
 	call(t, srv, "POST", "/api/boards", `{"name":"b"}`, 201, &board)
 	call(t, srv, "POST", fmt.Sprintf("/api/boards/%d/columns", board.ID), `{"name":"A"}`, 201, &column)
 	call(t, srv, "POST", fmt.Sprintf("/api/columns/%d/cards", column.ID), fmt.Sprintf(`{"title":"t","project_id":%d}`, repo.ID), 201, &card)

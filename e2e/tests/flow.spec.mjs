@@ -36,7 +36,7 @@ test('plano com aprovação e avanço automático', async ({ page, project, star
 		await expect(dialog).toBeHidden();
 	}
 
-	startRunner();
+	await startRunner();
 	// A modal começa na primeira coluna; fechar com texto digitado pergunta antes.
 	await page.getByRole('button', { name: 'New card' }).click();
 	await expect(dialog.getByLabel('Column')).toHaveValue(/\d+/);
@@ -94,7 +94,7 @@ test('cancelar uma execução', async ({ page, project, startRunner }) => {
 		produces: '',
 		advance: 'manual'
 	});
-	startRunner();
+	await startRunner();
 	await api('POST', `/columns/${ids.Doing}/cards`, {
 		title: 'card lento',
 		project_id: project.id
@@ -163,7 +163,7 @@ test('abrir o pull request do card', async ({ page, project, startRunner }) => {
 		produces: '',
 		advance: 'manual'
 	});
-	startRunner();
+	await startRunner();
 	const card = await api('POST', `/columns/${ids.Doing}/cards`, {
 		title: 'publicar',
 		project_id: project.id

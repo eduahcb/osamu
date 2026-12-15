@@ -170,12 +170,15 @@ Isso **não é um sandbox** completo. Use em repositórios seus, sem segredos em
 Precisa de Go 1.27 e de um modelo: uma chave de API compatível com o formato da OpenAI, ou um modelo local (Ollama).
 
 ```bash
-cp .env.example .env                    # preencha a chave
-go run ./cmd/runner --list-models       # escolha um modelo para OSAMU_MODEL
-go run ./cmd/runner --repo /caminho/de/um/repo-de-teste --prompt "Explique este projeto"
+go run ./cmd/osamu config set base-url https://generativelanguage.googleapis.com/v1beta/openai
+go run ./cmd/osamu config set api-key       # a chave é lida da entrada, fora do histórico
+go run ./cmd/osamu models                   # escolha um modelo
+go run ./cmd/osamu config set model <modelo>
+go run ./cmd/osamu exec --repo /caminho/de/um/repo-de-teste --prompt "Explique este projeto"
 ```
 
 Para rodar o mesmo pedido no Claude Code, se você o tiver instalado, acrescente `--executor claude`.
+Em desenvolvimento, `--env-file .env` carrega as variáveis do `.env` (o `make run-runner` faz isso).
 
 Para entender o runtime pelo código, leia em `internal/runner/executor/agentruntime/`, nesta ordem:
 `loop.go`, `tools.go`, `model.go`.
@@ -206,11 +209,35 @@ Como funciona, em ordem:
    e só o **hash** dele fica no banco. A sessão vale 30 dias e é renovada com o uso.
 
 As tabelas são `users`, `accounts` (o jeito de entrar) e `sessions`, no modelo do Better Auth. Toda a API
-exige sessão (401 sem ela), menos o login e o WebSocket do runner, que tem o próprio token. `GET /api/me`
+exige sessão ou chave de API (401 sem elas), menos o login e o WebSocket do runner, que confere a própria credencial. `GET /api/me`
 diz quem está logado, e `POST /api/auth/logout` apaga a sessão.
 
 A tela e o server precisam estar no mesmo *site* para o cookie viajar: use `localhost` nos dois, ou `127.0.0.1`
 nos dois. Misturar não funciona.
+
+### Chaves de API
+
+Para a CLI e o runner, que não têm navegador, existe a **chave de API**: pessoal, com o mesmo acesso da sua
+sessão e sem escopos. Você cria em **Settings** (menu da conta), em `/settings/api-keys`, com um nome e uma
+validade opcional (90 dias vêm sugeridos; "Never" também vale).
+
+- O formato é `osu_` + 43 caracteres. A chave inteira aparece **uma vez**, ao criar. O banco guarda só o hash
+  (SHA-256) e os 4 últimos caracteres, que a lista mostra para você reconhecê-la.
+- Vale em `Authorization: Bearer osu_...` em qualquer rota da API. Chave revogada, vencida ou desconhecida dá 401,
+  e uma chave ruim não cai para o cookie.
+- Chave não cria nem revoga chaves (403): isso é só pela sessão do navegador.
+- O botão **CLI setup**, na mesma página, abre uma drawer com os três passos (instalar, `osamu login --server`,
+  `osamu project add`), cada um com um botão de copiar, e a lista de downloads por plataforma, que vem do server (`GET /api/cli`): só
+  aparecem os arquivos que existem na pasta dele, e sem nenhum a drawer avisa que o server não tem builds. Os
+  comandos usam o endereço do server, e nenhum leva a chave. O passo do runner não está lá.
+- Rotas: `GET /api/api-keys`, `POST /api/api-keys` (`{"name", "expires_in_days"}`; nulo é "nunca vence") e
+  `DELETE /api/api-keys/{id}` (revoga).
+- O WebSocket do runner exige a chave (não há mais `OSAMU_RUNNER_TOKEN`); o server registra no log de
+  quem é a chave que conectou.
+
+```sh
+curl -H "Authorization: Bearer osu_..." http://localhost:8080/api/me
+```
 
 Por enquanto qualquer conta Google entra, e os dados (quadros, projetos, agentes, skills) são de todos.
 Lista de permitidos, times e papéis ficam para depois, assim como e-mail e senha.
@@ -235,11 +262,12 @@ api=http://localhost:8080/api
 json='Content-Type: application/json'
 session='Cookie: osamu_session=COLE_AQUI'   # vale 30 dias
 
-curl -X POST $api/projects -H "$session" -H "$json" -d '{"name":"backend","path":"/tmp/backend"}'
+curl -X POST $api/projects -H "$session" -H "$json" -d '{"origin":"git@github.com:acme/backend.git"}'
 curl -X POST $api/boards -H "$session" -H "$json" -d '{"name":"time"}'
 curl -X POST $api/boards/1/columns -H "$session" -H "$json" -d '{"name":"Especificar"}'
 curl -X POST $api/boards/1/columns -H "$session" -H "$json" -d '{"name":"Planejar"}'
 curl -X POST $api/columns/1/cards -H "$session" -H "$json" -d '{"title":"Adicionar login","project_id":1}'
+curl $api/cards/1 -H "$session"                  # um card (a CLI usa isto no `card show`)
 curl -X POST $api/cards/1/move -H "$session" -H "$json" -d '{"column_id":2,"position":0}'
 curl -H "$session" $api/boards/1
 ```
@@ -280,13 +308,154 @@ As mensagens seguem o padrão [Conventional Commits](https://www.conventionalcom
 como `feat: ...` e `fix: ...`, e o commitlint recusa as demais. O release-please usa essas mensagens
 para calcular a versão e abrir um pull request de release no GitHub.
 
-## Rodar um agente a partir do quadro
+## Instalar a CLI
 
-Com o server (`make dev`) e a tela (`pnpm dev`) no ar, ligue o runner em um terceiro terminal:
+O server entrega a CLI: não precisa do GitHub nem de a release ser pública.
 
 ```bash
-make runner     # usa o .env: chave e modelo
+curl -fsSL http://localhost:8080/install.sh | sh      # use o endereço do seu server
 ```
+
+O `install.sh` é embutido no server (`internal/server/clidist`), que escreve o próprio endereço
+(`OSAMU_PUBLIC_URL`) dentro dele. Ele detecta macOS ou Linux e amd64 ou arm64, baixa o arquivo de
+`<server>/downloads/`, **confere o checksum** (`checksums.txt`) e instala em `~/.local/bin`, sem `sudo`.
+Não mexe no seu `.zshrc`: se a pasta não estiver no `PATH`, mostra a linha `export PATH=...` para você colar.
+Variáveis: `OSAMU_INSTALL_DIR` e `OSAMU_DOWNLOAD_URL` (um espelho). Windows não tem binário.
+Confira com `osamu --version`.
+
+As rotas são públicas (o `curl` não tem sessão, e o binário é aberto): `GET /install.sh`,
+`GET /downloads/<arquivo>` (só os quatro `osamu_<os>_<arch>.tar.gz` e o `checksums.txt`) e `GET /api/cli`, que
+lista o que existe e alimenta a drawer **CLI setup**.
+
+### De onde vêm os binários
+
+O server lê os arquivos de uma pasta, `OSAMU_DOWNLOADS_DIR`, com a saída do **goreleaser**
+(`.goreleaser.yaml`): os quatro `osamu_<os>_<arch>.tar.gz` e o `checksums.txt`. Sem a variável, `/downloads`
+responde 404 e a drawer avisa "This server has no CLI builds".
+
+- **Dev:** `make cli-dist` gera os arquivos em `dist/`; use `OSAMU_DOWNLOADS_DIR=dist`.
+- **VPS:** a cada release, o deploy copia os arquivos para a pasta, por exemplo
+  `gh release download --repo eduahcb/osamu --clobber --pattern 'osamu_*' --pattern checksums.txt --dir /var/lib/osamu/downloads`
+  (o workflow `release-please` compila o `osamu` e anexa os arquivos à release, que é onde eles nascem).
+- **Testar sem publicar:** `make cli-dist` e `scripts/test-install.sh` (o CI faz o mesmo).
+
+### O runner como serviço (systemd)
+
+Para um runner que fica ligado numa VPS ou numa máquina sua, depois de `osamu login` e `osamu project add`
+com o mesmo usuário. O serviço usa `--foreground`: o systemd é quem cuida do processo. Salve como `/etc/systemd/system/osamu-runner.service`, troque `eu` e o caminho:
+
+```ini
+[Unit]
+Description=Osamu runner
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=eu
+ExecStart=/home/eu/.local/bin/osamu runner --foreground
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`sudo systemctl enable --now osamu-runner` liga, e `journalctl -u osamu-runner -f` mostra o log. O serviço lê
+`~/.osamu` do usuário `eu`. Se a chave for revogada, o runner sai com a mensagem para rodar `osamu login`
+(e o `Restart=always` tenta de novo a cada 5 s até você entrar).
+
+## A CLI `osamu`
+
+Um só binário (`cmd/osamu`, com [cobra](https://cobra.dev)) faz a CLI e o runner. O server é outro binário (`cmd/server`).
+Todo comando funciona sem tela, e os que devolvem dados aceitam `--json`.
+
+| Comando | O que faz |
+|---|---|
+| `osamu login [--server URL] [--key osu_...]` | Confere a chave no server e a guarda em `~/.osamu/credentials` (0600). Sem `--key`, lê da entrada padrão |
+| `osamu logout` | Apaga a chave guardada aqui. Ela continua valendo até você revogá-la em Settings |
+| `osamu config set\|get\|list` | Provedor e chave do **modelo** (`base-url`, `api-key`, `model`), em `~/.osamu/config.json` (0600). O server nunca as vê. `OSAMU_BASE_URL`, `OSAMU_API_KEY` e `OSAMU_MODEL` valem mais que o arquivo |
+| `osamu project add [pasta]` | Cadastra o repositório e liga o projeto a este clone |
+| `osamu card create\|move\|show\|list` | Cria, move, mostra e lista cards (veja abaixo) |
+| `osamu runner` | Conecta ao server com a chave, avisa `runner is connected` e passa para **segundo plano**, devolvendo o terminal. Se o server estiver fora do ar (ou não responder em 10 s) ou a chave for recusada, falha na hora dizendo o motivo, e não sobe |
+| `osamu runner status [--json]` · `logs [-f] [-n 50]` · `stop` | Vê se está rodando (pid, desde quando), lê o log e o encerra. `stop` cancela a execução em andamento antes de sair |
+| `osamu runner --foreground` | Fica neste terminal, com os eventos na tela (Ctrl+C sai). É o que o systemd e o `make runner` usam. Sem rede, tenta de novo com espera crescente (até 30 s); chave recusada: para e manda rodar `osamu login` |
+| `osamu exec --repo --prompt` | Roda um pedido numa pasta, sem server |
+| `osamu models` | Lista os modelos do provedor configurado |
+
+### Cards pela CLI
+
+Fala com a API usando a chave, então o que você faz aqui aparece na tela na hora. Quadro, coluna e projeto
+aceitam o **nome** (inteiro, sem diferenciar maiúsculas; ou um pedaço que só uma opção tenha) ou o **id**.
+Nome ambíguo ou inexistente dá um erro que lista as opções com os ids.
+
+```bash
+osamu card create "Corrigir o login" -d "o formulário quebra" --board Time --column Todo --project loja
+osamu card move 12 --column Doing            # --position 1 leva ao topo; sem ela, vai para o fim
+osamu card show 12                           # coluna, projeto, PR e o estado da execução
+osamu card list --board Time --status running
+```
+
+- `create <título>`: sem `--board`, usa o único quadro que existir; sem `--column`, a primeira coluna; sem
+  `--project`, o projeto **do clone onde o comando roda** (pelo `origin`). Entrar numa coluna com agente já coloca o
+  card na fila, como na tela.
+- `move <id> --column X [--position N]`: a coluna é a do quadro do card. Um card com execução em andamento não
+  muda de coluna (o server explica o motivo).
+- `list`: `--column` e `--status` filtram; `--status` é o estado da última execução (`queued`, `running`,
+  `succeeded`, `failed`, `canceled`) ou `none`, para os que nunca rodaram.
+
+**Saída `--json`** (estável: os campos só ganham novos, não mudam de nome). `create`, `move` e `show` devolvem
+um card; `list` devolve `{"board", "cards"}`.
+
+```jsonc
+// create, move, show
+{
+  "id": 12, "title": "Corrigir o login", "description": "o formulário quebra",
+  "board":   { "id": 1, "name": "Time" },
+  "column":  { "id": 3, "name": "Doing" },
+  "project": { "id": 2, "name": "loja" }, "project_origin": "github.com/acme/loja",
+  "position": 1,                       // começa em 1
+  "pr_url": "", "created_at": "...", "updated_at": "...",
+  "run": {                             // null se o card nunca rodou
+    "id": 40, "kind": "agent",         // agent ou publish
+    "status": "running",               // queued, running, succeeded, failed, canceled
+    "review": "",                      // "", pending, approved ou rejected
+    "error": "", "turns": 3, "tokens": 1200,
+    "created_at": "...", "started_at": "...", "finished_at": null
+  }
+}
+
+// list
+{ "board": { "id": 1, "name": "Time" },
+  "cards": [ { "id": 12, "title": "...", "column": "Doing", "project": "loja",
+               "position": 1, "status": "running", "review": null } ] }   // status e review: null se não há
+```
+
+Sem login, os comandos que precisam da chave dizem: "you are not logged in: run `osamu login`". A pasta
+`~/.osamu` pode mudar com `OSAMU_HOME`. Por enquanto a CLI não lê o `.env` sozinha (um clone seu poderia ter
+um): só com `--env-file`.
+
+## Rodar um agente a partir do quadro
+
+Com o server (`make dev`) e a tela (`pnpm dev`) no ar, prepare a CLI uma vez e ligue o runner:
+
+```bash
+# 1. Crie uma chave em Settings (menu da conta) e entre com ela:
+go run ./cmd/osamu login --key osu_...
+# 2. Dentro do clone de cada projeto, registre-o (cadastra no server e anota a pasta):
+cd ~/code/backend && osamu project add
+# 3. Ligue o runner:
+osamu runner       # conecta e volta ao terminal; em desenvolvimento: make runner (fica na tela, usa o .env)
+```
+
+`osamu` é o binário de `cmd/osamu` (`go build -o osamu ./cmd/osamu`); com `go run ./cmd/osamu` vale o mesmo.
+
+O runner em segundo plano guarda o pid em `~/.osamu/runner.pid` e o log em `~/.osamu/runner.log` (0600, trocado
+por `runner.log.1` ao passar de 5 MB). O `stop` só envia o sinal se o pid for mesmo de um `osamu runner`: um arquivo
+que sobrou de antes de reiniciar a máquina é ignorado. Ele sobrevive ao fechar o terminal, mas não ao reiniciar a
+máquina: para isso, use o serviço do systemd acima.
+
+Antes do primeiro card, diga ao runner onde está o clone de cada projeto (veja
+[Projetos na API](#projetos-na-api)). Sem isso o card falha com o motivo na tela.
 
 1. Em **Skills**, cadastre o passo a passo de uma tarefa (ou importe um `SKILL.md`) e as references.
    Em **Agents**, crie o agente: instruções, skills em ordem, modelo e permissões. Na coluna, escolha-o.
@@ -373,13 +542,32 @@ integrações mostra o GitHub, ainda sem conexão de verdade.
 ## Projetos na API
 
 `GET /api/projects` devolve todos, para o campo de escolha dos cards.
-`GET /api/projects/search?q=&page=` procura no nome e na pasta, 10 por página.
+`GET /api/projects/search?q=&page=` procura no nome e na URL, 10 por página.
+
+Um projeto é um repositório git, identificado pela **URL do `origin`** normalizada: `POST /api/projects`
+recebe só `{"origin": "..."}` e o nome vem do repositório. `git@github.com:o/r.git`,
+`https://github.com/o/r` e `HTTPS://GitHub.com/o/r.git/` viram `github.com/o/r`, então são o mesmo projeto
+(repetir dá 409). O host fica em minúsculas, e o caminho mantém as maiúsculas. Um repositório no disco
+(`/caminho` ou `file://`) também vale, e é como os testes simulam o GitHub. O código está em `internal/gitorigin`.
+
+O server não sabe em que pasta está o clone: isso é de cada runner. O runner lê o mapa
+`$OSAMU_HOME/projects.json` (`~/.osamu/projects.json`), de URL normalizada para pasta, a cada trabalho,
+e confere que a pasta ainda tem aquele `origin`:
+
+```json
+{ "github.com/acme/backend": "/Users/eu/code/backend" }
+```
+
+O comando `osamu project add`, dentro do clone, cadastra o projeto no server (ou reaproveita o que já
+existe) e preenche esse arquivo. Ele recusa um repositório sem `origin` e, se outra pasta já é o clone do
+projeto, pede `--force` para trocá-la. Sem entrada no mapa, o card falha com "run `osamu project add`".
+O job que o server manda ao runner leva o `origin`, no lugar do antigo caminho.
 
 ## Tela de projetos
 
 Sem nenhum projeto, a tela convida a conectar o GitHub (ainda sem conexão de verdade) e deixa
-adicionar uma pasta local. Depois, é uma tabela com busca por nome ou pasta. **Remove** pede
-confirmação e só faz o Osamu esquecer o projeto: a pasta não é tocada.
+adicionar pela URL do repositório. Depois, é uma tabela com busca por nome ou URL. **Remove** pede
+confirmação e só faz o Osamu esquecer o projeto: o seu clone não é tocado.
 
 ## Telas de agentes e skills
 
@@ -409,6 +597,7 @@ se ela for cancelada). Custo em dinheiro não é calculado.
 
 | Comando | O que roda |
 |---|---|
+| `make cli-dist` | gera em `dist/` os arquivos da CLI que o server entrega (precisa do goreleaser) |
 | `make cover` | testes em Go, com cobertura (precisa do `make db`) |
 | `pnpm test:coverage` | testes unitários do front, com cobertura |
 | `make e2e` | navegador de verdade, com server, runner, banco e git; só o modelo e o Google são falsos |
@@ -423,6 +612,6 @@ nas linhas da lógica do front; as telas são cobertas pelo e2e.
 
 | Documento | Conteúdo |
 |---|---|
-| [mvp.md](mvp.md) | Escopo, decisões, fatias e waves |
+| [futuro.md](futuro.md) | O que ficou de fora e entra no futuro |
 | [arquitetura.md](arquitetura.md) | Diagramas, artefatos e contratos de coluna |
 | [estrutura.md](estrutura.md) | Pastas do projeto (parte ainda planejada) |

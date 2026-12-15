@@ -43,7 +43,7 @@ func buildJob(ctx context.Context, q *db.Queries, row db.GetJobRow) (*protocol.J
 
 	job := &protocol.Job{
 		Produces: row.Produces, Feedback: row.Feedback,
-		RunID: row.RunID, CardID: row.CardID, RepoPath: row.RepoPath,
+		RunID: row.RunID, CardID: row.CardID, Origin: row.Origin,
 		Title: row.Title, Description: row.Description,
 		Instructions: agent.Instructions, Model: agent.Model, Tools: agent.Tools,
 	}
@@ -79,6 +79,6 @@ func buildPublishJob(ctx context.Context, q *db.Queries, runID int64) (*protocol
 	}
 	return &protocol.Job{
 		RunID: row.RunID, Kind: protocol.KindPublish, CardID: row.CardID,
-		RepoPath: row.RepoPath, Title: row.Title, Description: row.Description,
+		Origin: row.Origin, Title: row.Title, Description: row.Description,
 	}, nil
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/eduahcb/osamu/internal/server/api"
 	"github.com/eduahcb/osamu/internal/server/auth"
 	"github.com/eduahcb/osamu/internal/server/board"
+	"github.com/eduahcb/osamu/internal/server/clidist"
 	"github.com/eduahcb/osamu/internal/server/hub"
 	"github.com/eduahcb/osamu/internal/server/library"
 	"github.com/eduahcb/osamu/internal/server/orchestrator"
@@ -66,7 +67,6 @@ func run() error {
 		runs.Changes.Publish()
 		runs.Wake()
 	}
-	runner := hub.Handler(ctx, runs, os.Getenv("OSAMU_RUNNER_TOKEN"))
 
 	// Endereço público do server (o callback do Google volta para ele) e da tela.
 	publicURL := strings.TrimRight(env("OSAMU_PUBLIC_URL", "http://localhost:8080"), "/")
@@ -89,7 +89,20 @@ func run() error {
 		slog.Warn("google login is not configured: set OSAMU_GOOGLE_CLIENT_ID and OSAMU_GOOGLE_CLIENT_SECRET")
 	}
 
-	handler, err := api.WithCORS(api.New(ctx, boards, library.NewService(st), runs, runner, login), origins)
+	// O runner entra com a chave de API do dono.
+	runner := hub.Handler(ctx, runs,
+		func(ctx context.Context, key string) (string, error) {
+			u, err := login.Service.AuthenticateKey(ctx, key)
+			return u.Email, err
+		})
+
+	// A CLI é entregue pelo próprio server: o install.sh e os binários da pasta.
+	cli := &clidist.Dist{Dir: os.Getenv("OSAMU_DOWNLOADS_DIR"), PublicURL: publicURL}
+	if cli.Dir == "" {
+		slog.Warn("no CLI builds to download: set OSAMU_DOWNLOADS_DIR")
+	}
+
+	handler, err := api.WithCORS(cli.Handler(api.New(ctx, boards, library.NewService(st), runs, runner, login)), origins)
 	if err != nil {
 		return err
 	}

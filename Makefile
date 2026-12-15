@@ -24,7 +24,7 @@ test:
 	go test ./...
 
 run-runner:
-	go run ./cmd/runner --repo $(repo) --prompt "$(prompt)"
+	go run ./cmd/osamu exec --env-file .env --repo $(repo) --prompt "$(prompt)"
 
 .PHONY: db db-stop db-reset dev generate migration test run-runner
 
@@ -34,7 +34,7 @@ web:
 .PHONY: web
 
 runner:
-	go run ./cmd/runner --connect
+	go run ./cmd/osamu runner --foreground --env-file .env
 
 .PHONY: runner
 
@@ -47,4 +47,8 @@ cover:
 e2e:
 	pnpm test:e2e
 
-.PHONY: cover e2e
+# Gera em dist/ os arquivos da CLI que o server entrega (OSAMU_DOWNLOADS_DIR=dist). Precisa do goreleaser.
+cli-dist:
+	goreleaser release --snapshot --clean --skip=publish
+
+.PHONY: cover e2e cli-dist

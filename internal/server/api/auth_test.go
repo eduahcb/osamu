@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -14,8 +15,10 @@ import (
 	"github.com/eduahcb/osamu/internal/server/auth"
 	"github.com/eduahcb/osamu/internal/server/auth/authtest"
 	"github.com/eduahcb/osamu/internal/server/board"
+	"github.com/eduahcb/osamu/internal/server/hub"
 	"github.com/eduahcb/osamu/internal/server/library"
 	"github.com/eduahcb/osamu/internal/server/orchestrator"
+	"github.com/eduahcb/osamu/internal/server/store"
 	"github.com/eduahcb/osamu/internal/server/store/storetest"
 )
 
@@ -25,6 +28,8 @@ const webURL = "http://web.test"
 type loginRig struct {
 	t       *testing.T
 	srv     *httptest.Server
+	st      *store.Store
+	service *auth.Service
 	issuer  *authtest.Issuer
 	browser *http.Client
 }
@@ -43,14 +48,20 @@ func newLoginRig(t *testing.T, configured bool) *loginRig {
 		cfg.ClientID, cfg.ClientSecret = authtest.ClientID, authtest.ClientSecret
 		cfg.RedirectURL = srv.URL + "/api/auth/google/callback"
 	}
-	handler = api.New(context.Background(), board.NewService(st), library.NewService(st), orchestrator.New(st),
-		http.NotFoundHandler(), &api.Auth{Service: auth.NewService(st, cfg), WebURL: webURL})
+	service := auth.NewService(st, cfg)
+	runs := orchestrator.New(st)
+	runner := hub.Handler(context.Background(), runs, func(ctx context.Context, key string) (string, error) {
+		u, err := service.AuthenticateKey(ctx, key)
+		return u.Email, err
+	})
+	handler = api.New(context.Background(), board.NewService(st), library.NewService(st), runs,
+		runner, &api.Auth{Service: service, WebURL: webURL})
 
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &loginRig{t: t, srv: srv, issuer: issuer, browser: &http.Client{
+	return &loginRig{t: t, srv: srv, st: st, service: service, issuer: issuer, browser: &http.Client{
 		Jar:           jar,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
@@ -277,9 +288,11 @@ func TestAPIRequiresASession(t *testing.T) {
 	if resp := r.do("POST", r.srv.URL+"/api/cards/1/publish"); resp.StatusCode != http.StatusUnauthorized {
 		t.Errorf("POST without a session = %d, want 401", resp.StatusCode)
 	}
-	// O login e o runner continuam abertos (o runner tem o próprio token).
-	if resp := r.do("GET", r.srv.URL+"/api/runner/ws"); resp.StatusCode != http.StatusNotFound {
-		t.Errorf("runner route = %d, want it to reach its own handler", resp.StatusCode)
+	// O runner não usa a sessão: ele confere a própria chave, com a própria resposta.
+	resp := r.do("GET", r.srv.URL+"/api/runner/ws")
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(string(body), "runner credentials") {
+		t.Errorf("runner route = %d %q, want its own 401", resp.StatusCode, body)
 	}
 
 	r.signIn(ana)

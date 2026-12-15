@@ -16,7 +16,7 @@ func TestApprovalAndAutoAdvance(t *testing.T) {
 	var repo, b, plan, doing, review, planner, dev, card struct {
 		ID int64 `json:"id"`
 	}
-	s.call("POST", "/api/projects", fmt.Sprintf(`{"name":"r","path":%q}`, s.repo), 201, &repo)
+	s.call("POST", "/api/projects", `{"origin":"git@github.com:o/r.git"}`, 201, &repo)
 	s.call("POST", "/api/boards", `{"name":"b"}`, 201, &b)
 	cols := fmt.Sprintf("/api/boards/%d/columns", b.ID)
 	s.call("POST", cols, `{"name":"Plan"}`, 201, &plan)

@@ -19,21 +19,21 @@ SELECT * FROM boards WHERE id = $1;
 SELECT id FROM boards WHERE id = $1 FOR UPDATE;
 
 -- name: CreateProject :one
-INSERT INTO projects (name, path) VALUES ($1, $2) RETURNING *;
+INSERT INTO projects (name, origin) VALUES ($1, $2) RETURNING *;
 
 -- name: ListProjects :many
 SELECT * FROM projects ORDER BY name, id;
 
 -- name: SearchProjects :many
--- Pelo nome ou pela pasta; "search" já chega com os curingas escapados.
+-- Pelo nome ou pela URL do origin; "search" já chega com os curingas escapados.
 SELECT * FROM projects
-WHERE name ILIKE '%' || sqlc.arg(search)::text || '%' OR path ILIKE '%' || sqlc.arg(search)::text || '%'
+WHERE name ILIKE '%' || sqlc.arg(search)::text || '%' OR origin ILIKE '%' || sqlc.arg(search)::text || '%'
 ORDER BY name, id
 LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(skip);
 
 -- name: CountProjects :one
 SELECT count(*) FROM projects
-WHERE name ILIKE '%' || sqlc.arg(search)::text || '%' OR path ILIKE '%' || sqlc.arg(search)::text || '%';
+WHERE name ILIKE '%' || sqlc.arg(search)::text || '%' OR origin ILIKE '%' || sqlc.arg(search)::text || '%';
 
 -- name: DeleteProject :execrows
 DELETE FROM projects WHERE id = $1;

@@ -40,7 +40,7 @@ func (q *Queries) CreatePublishRun(ctx context.Context, cardID int64) (Run, erro
 }
 
 const getPublishJob = `-- name: GetPublishJob :one
-SELECT r.id AS run_id, c.id AS card_id, c.title, c.description, p.path AS repo_path
+SELECT r.id AS run_id, c.id AS card_id, c.title, c.description, p.origin
 FROM runs r
 JOIN cards c ON c.id = r.card_id
 JOIN projects p ON p.id = c.project_id
@@ -52,7 +52,7 @@ type GetPublishJobRow struct {
 	CardID      int64  `json:"card_id"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
-	RepoPath    string `json:"repo_path"`
+	Origin      string `json:"origin"`
 }
 
 func (q *Queries) GetPublishJob(ctx context.Context, id int64) (GetPublishJobRow, error) {
@@ -63,7 +63,7 @@ func (q *Queries) GetPublishJob(ctx context.Context, id int64) (GetPublishJobRow
 		&i.CardID,
 		&i.Title,
 		&i.Description,
-		&i.RepoPath,
+		&i.Origin,
 	)
 	return i, err
 }

@@ -33,7 +33,7 @@ func (q *Queries) CountCardsInColumn(ctx context.Context, columnID int64) (int64
 
 const countProjects = `-- name: CountProjects :one
 SELECT count(*) FROM projects
-WHERE name ILIKE '%' || $1::text || '%' OR path ILIKE '%' || $1::text || '%'
+WHERE name ILIKE '%' || $1::text || '%' OR origin ILIKE '%' || $1::text || '%'
 `
 
 func (q *Queries) CountProjects(ctx context.Context, search string) (int64, error) {
@@ -126,21 +126,21 @@ func (q *Queries) CreateColumn(ctx context.Context, arg CreateColumnParams) (Boa
 }
 
 const createProject = `-- name: CreateProject :one
-INSERT INTO projects (name, path) VALUES ($1, $2) RETURNING id, name, path, created_at
+INSERT INTO projects (name, origin) VALUES ($1, $2) RETURNING id, name, origin, created_at
 `
 
 type CreateProjectParams struct {
-	Name string `json:"name"`
-	Path string `json:"path"`
+	Name   string `json:"name"`
+	Origin string `json:"origin"`
 }
 
 func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (Project, error) {
-	row := q.db.QueryRow(ctx, createProject, arg.Name, arg.Path)
+	row := q.db.QueryRow(ctx, createProject, arg.Name, arg.Origin)
 	var i Project
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.Path,
+		&i.Origin,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -362,7 +362,7 @@ func (q *Queries) ListColumns(ctx context.Context, boardID int64) ([]BoardColumn
 }
 
 const listProjects = `-- name: ListProjects :many
-SELECT id, name, path, created_at FROM projects ORDER BY name, id
+SELECT id, name, origin, created_at FROM projects ORDER BY name, id
 `
 
 func (q *Queries) ListProjects(ctx context.Context) ([]Project, error) {
@@ -377,7 +377,7 @@ func (q *Queries) ListProjects(ctx context.Context) ([]Project, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
-			&i.Path,
+			&i.Origin,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -428,8 +428,8 @@ func (q *Queries) RenameColumn(ctx context.Context, arg RenameColumnParams) (Boa
 }
 
 const searchProjects = `-- name: SearchProjects :many
-SELECT id, name, path, created_at FROM projects
-WHERE name ILIKE '%' || $1::text || '%' OR path ILIKE '%' || $1::text || '%'
+SELECT id, name, origin, created_at FROM projects
+WHERE name ILIKE '%' || $1::text || '%' OR origin ILIKE '%' || $1::text || '%'
 ORDER BY name, id
 LIMIT $3 OFFSET $2
 `
@@ -440,7 +440,7 @@ type SearchProjectsParams struct {
 	PageSize int32  `json:"page_size"`
 }
 
-// Pelo nome ou pela pasta; "search" já chega com os curingas escapados.
+// Pelo nome ou pela URL do origin; "search" já chega com os curingas escapados.
 func (q *Queries) SearchProjects(ctx context.Context, arg SearchProjectsParams) ([]Project, error) {
 	rows, err := q.db.Query(ctx, searchProjects, arg.Search, arg.Skip, arg.PageSize)
 	if err != nil {
@@ -453,7 +453,7 @@ func (q *Queries) SearchProjects(ctx context.Context, arg SearchProjectsParams) 
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
-			&i.Path,
+			&i.Origin,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err

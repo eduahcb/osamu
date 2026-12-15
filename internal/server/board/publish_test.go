@@ -13,7 +13,7 @@ func TestPublishWithoutPullRequestFails(t *testing.T) {
 	st := storetest.Open(t)
 	boards := board.NewService(st)
 
-	repo, err := boards.CreateProject(ctx, "r", "/tmp/r")
+	repo, err := boards.CreateProject(ctx, "git@github.com:o/r.git")
 	if err != nil {
 		t.Fatal(err)
 	}

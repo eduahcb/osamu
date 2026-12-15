@@ -3,6 +3,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -18,10 +19,15 @@ import (
 // Handler executa um trabalho, chamando emit a cada evento.
 type Handler func(ctx context.Context, job protocol.Job, emit func(protocol.Event)) protocol.Done
 
+// ErrUnauthorized: o server recusou a chave do runner. Tentar de novo não adianta.
+var ErrUnauthorized = errors.New("the server rejected the runner's API key: run `osamu login` with a valid key")
+
 type Client struct {
 	URL    string // ex.: ws://127.0.0.1:8080/api/runner/ws
 	Token  string
 	Handle Handler
+	// OnConnect é chamado a cada conexão feita. Sem ele, a conexão vai para o log.
+	OnConnect func()
 }
 
 // Run mantém o runner conectado até o contexto acabar, reconectando quando cair.
@@ -29,6 +35,9 @@ func (c Client) Run(ctx context.Context) error {
 	wait := time.Second
 	for ctx.Err() == nil {
 		connected, err := c.session(ctx)
+		if errors.Is(err, ErrUnauthorized) {
+			return err
+		}
 		if ctx.Err() != nil {
 			break
 		}
@@ -50,13 +59,20 @@ func (c Client) session(ctx context.Context) (bool, error) {
 	if c.Token != "" {
 		opts.HTTPHeader.Set("Authorization", "Bearer "+c.Token)
 	}
-	ws, _, err := websocket.Dial(ctx, c.URL, opts)
+	ws, resp, err := websocket.Dial(ctx, c.URL, opts)
 	if err != nil {
+		if resp != nil && resp.StatusCode == http.StatusUnauthorized {
+			return false, ErrUnauthorized
+		}
 		return false, fmt.Errorf("connect: %w", err)
 	}
 	defer ws.CloseNow()
 	ws.SetReadLimit(4 << 20)
-	slog.Info("connected", "server", c.URL)
+	if c.OnConnect != nil {
+		c.OnConnect()
+	} else {
+		slog.Info("connected", "server", c.URL)
+	}
 
 	// Se a conexão cair, o trabalho em andamento é cancelado junto.
 	ctx, cancelSession := context.WithCancel(ctx)

@@ -1,0 +1,34 @@
+# Osamu: o que ficou para o futuro
+
+Lista do que ficou fora de propósito e por quê. Cada item entra quando houver necessidade real.
+
+## Limite de hoje
+
+- Os dados (quadros, projetos, cards, biblioteca) são **globais**: quem entra com o Google vê tudo. Não há dono.
+- O server aceita **um runner por vez**, e o status "runner conectado" é global, não por usuário.
+- Para uso pessoal isso basta. Os itens de roteamento e de times, abaixo, é que mudam isso.
+
+## Itens
+
+| Item | Por que ficou de fora |
+|---|---|
+| `osamu claude` | Abrir o `claude` na pasta atual, com contexto sobre os comandos `osamu card ... --json`. Fica para a próxima wave (issue #52) |
+| MCP (`osamu mcp`) | Os comandos `osamu card ...` já dão ao agente o acesso ao quadro; o MCP é um segundo formato para a mesma coisa |
+| Login da CLI pelo navegador (device flow) | Colar uma API key criada na tela é mais simples e cobre o uso inicial |
+| Telas com Bubble Tea | A CLI nasce não interativa, com `--json`; TUI entra só onde ajudar de verdade |
+| Aba Models com chaves guardadas no server | As chaves de modelo ficam no runner (`osamu config`) e o server nunca as vê; guardá-las exige criptografia em repouso |
+| Clone automático e push | Hoje o projeto aponta para um clone que você já tem; clonar e enviar branches depende da integração com o Git |
+| GitHub e GitLab | Listar repositórios e preencher o projeto pela URL pede OAuth de cada provedor |
+| Vários runners | O server hoje recusa o segundo runner; suportar vários pede fila e escolha de runner |
+| Roteamento por dono | Sem dono nos dados, não há o que rotear; depende de vários runners |
+| Lista de permitidos, times e papéis | O uso é de uma pessoa só; permissões só fazem sentido com mais gente |
+| E-mail e senha | O login só com o Google já resolve e evita guardar senhas |
+| Sandbox | O isolamento atual é um git worktree por card, que **não é sandbox**: use só em repositórios próprios |
+| Iniciativas | Uma iniciativa reúne vários projetos (ex.: back e front) com `spec.md`, `plan.md` e contrato da API; só depois de artefatos e aprovação estáveis |
+| Verificação por comandos | O harness rodar comandos por coluna (ex.: `go test ./...`), com a falha voltando ao agente e limite de tentativas |
+
+## Mais adiante
+
+- Agent Runtime avançado: controle de contexto, mais ferramentas, outros executores (ex.: Codex).
+- Vários agentes por coluna (o modelo de dados já aceita).
+- PR automático, Jira e uma visualização no estilo do Orca.

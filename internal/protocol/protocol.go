@@ -24,7 +24,7 @@ type Job struct {
 	RunID        int64    `json:"run_id"`
 	Kind         string   `json:"kind,omitempty"`
 	CardID       int64    `json:"card_id"`
-	RepoPath     string   `json:"repo_path"`
+	Origin       string   `json:"origin"` // URL normalizada do origin; o runner acha a pasta
 	Title        string   `json:"title"`
 	Description  string   `json:"description"`
 	Instructions string   `json:"instructions"` // o papel do agente

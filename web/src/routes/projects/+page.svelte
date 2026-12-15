@@ -39,18 +39,18 @@
 		<EmptyState
 			icon="github"
 			title="Start with an integration"
-			message="Connect GitHub to pick your projects instead of typing local paths."
+			message="Connect GitHub to pick your projects instead of typing the repository URL."
 		>
 			<a class="button primary" href={resolve('/integrations')}>Connect GitHub</a>
 			<button type="button" class="icon" onclick={() => (adding = true)}>
-				Or add a local folder
+				Or add a repository URL
 			</button>
 		</EmptyState>
 	{:else}
 		<PagedList
 			caption="Projects"
 			noun="project"
-			columns={['Name', 'Path', 'Added', 'Actions']}
+			columns={['Name', 'Repository', 'Added', 'Actions']}
 			wide={1}
 			list={data.projects}
 			q={data.q}
@@ -58,7 +58,7 @@
 		>
 			{#snippet row(project: Project)}
 				<td><strong>{project.name}</strong></td>
-				<td><code>{project.path}</code></td>
+				<td><code>{project.origin}</code></td>
 				<td>
 					<time datetime={project.created_at}>
 						{date.format(new Date(project.created_at))}
@@ -88,7 +88,7 @@
 {#if removing}
 	<ConfirmDialog
 		title="Remove project"
-		message="Osamu forgets “{removing.name}”. The folder on your computer is not touched."
+		message="Osamu forgets “{removing.name}”. Your clone on disk is not touched."
 		action="Remove"
 		onclose={() => (removing = undefined)}
 		onconfirm={() => change(deleteProject(removing!.id))}
@@ -96,7 +96,7 @@
 {/if}
 
 <style>
-	/* no celular a pasta quebra, mas não vira uma coluna de letras: a tabela rola */
+	/* no celular a URL quebra, mas não vira uma coluna de letras: a tabela rola */
 	td code {
 		display: inline-block;
 		min-width: 16ch;

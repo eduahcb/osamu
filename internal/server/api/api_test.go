@@ -57,9 +57,10 @@ func TestKanbanFlow(t *testing.T) {
 	var board, other, backend, frontend, todo, done, foreign, first, second id
 	call(t, srv, "POST", "/api/boards", `{"name":"team"}`, 201, &board)
 	call(t, srv, "POST", "/api/boards", `{"name":"other"}`, 201, &other)
-	call(t, srv, "POST", "/api/projects", `{"name":"backend","path":"/tmp/backend"}`, 201, &backend)
-	call(t, srv, "POST", "/api/projects", `{"name":"frontend","path":"/tmp/frontend"}`, 201, &frontend)
-	call(t, srv, "POST", "/api/projects", `{"name":"again","path":"/tmp/backend/"}`, 409, nil)
+	call(t, srv, "POST", "/api/projects", `{"origin":"git@github.com:acme/backend.git"}`, 201, &backend)
+	call(t, srv, "POST", "/api/projects", `{"origin":"https://github.com/acme/frontend"}`, 201, &frontend)
+	// A mesma URL em outra forma é o mesmo projeto.
+	call(t, srv, "POST", "/api/projects", `{"origin":"HTTPS://GitHub.com/acme/backend.git/"}`, 409, nil)
 
 	cols := fmt.Sprintf("/api/boards/%d/columns", board.ID)
 	call(t, srv, "POST", cols, `{"name":"A fazer"}`, 201, &todo)
@@ -106,7 +107,7 @@ func TestKanbanFlow(t *testing.T) {
 func TestErrors(t *testing.T) {
 	srv := newServer(t)
 	call(t, srv, "POST", "/api/boards", `{"name":""}`, 400, nil)
-	call(t, srv, "POST", "/api/projects", `{"name":"x","path":"relativo"}`, 400, nil)
+	call(t, srv, "POST", "/api/projects", `{"origin":"relativo"}`, 400, nil)
 	call(t, srv, "GET", "/api/boards/999", "", 404, nil)
 	call(t, srv, "GET", "/api/boards/abc", "", 400, nil)
 
@@ -118,4 +119,28 @@ func TestErrors(t *testing.T) {
 	if res.StatusCode != 400 {
 		t.Errorf("Content-Type errado = %d, quero 400", res.StatusCode)
 	}
+}
+
+func TestGetCard(t *testing.T) {
+	srv := newServer(t)
+	var b, p, col, card struct {
+		ID      int64  `json:"id"`
+		Title   string `json:"title"`
+		BoardID int64  `json:"board_id"`
+	}
+	call(t, srv, "POST", "/api/boards", `{"name":"team"}`, 201, &b)
+	call(t, srv, "POST", "/api/projects", `{"origin":"git@github.com:acme/backend.git"}`, 201, &p)
+	call(t, srv, "POST", fmt.Sprintf("/api/boards/%d/columns", b.ID), `{"name":"Todo"}`, 201, &col)
+	call(t, srv, "POST", fmt.Sprintf("/api/columns/%d/cards", col.ID), fmt.Sprintf(`{"title":"Fix login","project_id":%d}`, p.ID), 201, &card)
+
+	var got struct {
+		ID      int64  `json:"id"`
+		Title   string `json:"title"`
+		BoardID int64  `json:"board_id"`
+	}
+	call(t, srv, "GET", fmt.Sprintf("/api/cards/%d", card.ID), "", 200, &got)
+	if got.ID != card.ID || got.Title != "Fix login" || got.BoardID != b.ID {
+		t.Fatalf("card = %+v", got)
+	}
+	call(t, srv, "GET", "/api/cards/999999", "", 404, nil)
 }
