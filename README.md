@@ -16,12 +16,23 @@ board where each column can have an agent, powered by its own Agent Runtime.
 You need Go 1.27, Node 24, pnpm, Docker and git (plus [`gh`](https://cli.github.com) to open pull requests).
 
 ```bash
-cp .env.example .env   # fill in your API key and model
+cp .env.example .env   # fill in your API key, model and Google credentials
 pnpm install
 make dev               # database and server
-pnpm dev               # web app at http://localhost:5173 (landing; o app fica em /dashboard)
+pnpm dev               # web app at http://localhost:5173 (landing page; the app is at /dashboard)
 make runner            # the process that runs the agents
 ```
+
+### Signing in
+
+Osamu signs you in with Google, so you need your own OAuth client (it takes a couple of minutes):
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), create an **OAuth client ID** of type **Web application**. If asked, set up the consent screen as *External* and add your own email under *Test users*.
+2. Under **Authorized redirect URIs**, add exactly `http://localhost:8080/api/auth/google/callback`. *Authorized JavaScript origins* can stay empty.
+3. Put the client ID and secret in `.env` as `OSAMU_GOOGLE_CLIENT_ID` and `OSAMU_GOOGLE_CLIENT_SECRET`, and restart `make dev`.
+4. Open **http://localhost:5173** (use `localhost`, not `127.0.0.1`: the session cookie only travels between addresses of the same site) and click **Sign in with Google**.
+
+Without the credentials the server still starts, and signing in answers with what is missing.
 
 The **[Osamu guide](docs/guia.md)** (in Portuguese) explains the concepts and how to use it.
 
@@ -37,7 +48,7 @@ make e2e             # browser tests with a fake model
 
 This is an MVP built for learning, meant for **local, single-user use**:
 
-- **there is no login**: do not expose the API to the network;
+- **anyone with a Google account can sign in**: there is no allowlist or roles yet, so do not expose the server to the network;
 - **there is no sandbox**: use it on your own repositories, with no secrets in files;
 - whatever the agent reads is **sent to the model provider** you configure.
 

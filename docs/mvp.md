@@ -24,7 +24,7 @@ o harness verifica o resultado, você revisa e avança o card, e no fim pede o P
 
 | Tema | Decisão |
 |---|---|
-| Usuários | Só você, local, sem login |
+| Usuários | Só você, local. Entra com o Google; os dados são de todos |
 | Execução | **Agent Runtime próprio** é a base; Claude Code é um executor opcional |
 | Modelos | Qualquer provedor compatível com a API da OpenAI (chave de API) ou modelo local |
 | Autonomia | Híbrida: o agente trabalha sozinho dentro dos limites do harness e das skills |
@@ -62,12 +62,12 @@ Dependência entre cards e leitura de outro projeto ficam para depois.
 |---|---|
 | 2 | Sandbox em Docker, CLI `osamu`, servidor MCP |
 | 3 | Agent Runtime avançado: controle de contexto, mais ferramentas, outros executores (ex.: Codex) |
-| 4 | Vários agentes por coluna, times com login, runners remotos |
+| 4 | Vários agentes por coluna, times e papéis, e-mail e senha, runners remotos |
 | 5 | Integração com o GitHub (listar repositórios e preencher o projeto por URL, com clone e push, PR automático), Jira, GitLab, visualização no estilo do Orca |
 
 ## Fora do MVP
 
-Login, times, sandbox, CLI, MCP, avanço automático e importação de issues.
+Times e papéis, lista de permitidos, e-mail e senha, sandbox, CLI, MCP, avanço automático e importação de issues.
 
 ## Jeito de trabalhar
 

@@ -11,6 +11,7 @@ factory/
 │   ├── protocol/         # mensagens entre server e runner
 │   ├── server/
 │   │   ├── api/          # HTTP e SSE
+│   │   ├── auth/         # login com o Google e sessões (authtest/ é um Google de mentira)
 │   │   ├── board/        # quadros, projetos, colunas, cards
 │   │   ├── library/      # código de skills, references e agentes
 │   │   ├── orchestrator/ # fila e estados das execuções
