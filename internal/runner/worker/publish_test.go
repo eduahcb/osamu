@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -39,7 +40,8 @@ func setup(t *testing.T) (w Worker, repo, origin string, tree worktree.Worktree)
 	if err := os.WriteFile(gh, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	w = Worker{Home: t.TempDir(), GH: gh, Timeout: time.Minute}
+	w = Worker{Home: t.TempDir(), GH: gh, Timeout: time.Minute,
+		Folder: func(context.Context, string) (string, error) { return repo, nil }}
 	tree, err := worktree.Prepare(context.Background(), w.Home, repo, 7)
 	if err != nil {
 		t.Fatal(err)
@@ -62,7 +64,7 @@ func commit(t *testing.T, tree worktree.Worktree, path, message string) {
 }
 
 func publish(w Worker, repo string) protocol.Done {
-	job := protocol.Job{Kind: protocol.KindPublish, CardID: 7, RepoPath: repo, Title: "um\ntitulo"}
+	job := protocol.Job{Kind: protocol.KindPublish, CardID: 7, Origin: "github.com/o/r", Title: "um\ntitulo"}
 	return w.Run(context.Background(), job, func(protocol.Event) {})
 }
 
@@ -108,5 +110,23 @@ func TestPublishRefusals(t *testing.T) {
 				t.Errorf("a branch foi enviada: %s", out)
 			}
 		})
+	}
+}
+
+func TestJobWithoutALocalFolderFailsWithTheReason(t *testing.T) {
+	w := Worker{Home: t.TempDir(), Timeout: time.Minute,
+		Folder: func(context.Context, string) (string, error) {
+			return "", errors.New("no local folder for github.com/o/r")
+		}}
+	for _, kind := range []string{"", protocol.KindPublish} {
+		done := w.Run(context.Background(), protocol.Job{Kind: kind, CardID: 1, Origin: "github.com/o/r"}, func(protocol.Event) {})
+		if !strings.Contains(done.Error, "no local folder") {
+			t.Errorf("kind %q: done = %+v", kind, done)
+		}
+	}
+	// Um runner sem mapa de projetos também explica o que falta.
+	done := Worker{Timeout: time.Minute}.Run(context.Background(), protocol.Job{CardID: 1}, func(protocol.Event) {})
+	if !strings.Contains(done.Error, "no projects configured") {
+		t.Errorf("done = %+v", done)
 	}
 }

@@ -16,7 +16,11 @@ import (
 func (w Worker) publish(ctx context.Context, job protocol.Job, emit func(protocol.Event)) protocol.Done {
 	say := func(text string) { emit(protocol.Event{Kind: "message", Text: text}) }
 
-	tree, err := worktree.Prepare(ctx, w.Home, job.RepoPath, job.CardID)
+	repo, err := w.repo(ctx, job)
+	if err != nil {
+		return protocol.Done{Error: err.Error()}
+	}
+	tree, err := worktree.Prepare(ctx, w.Home, repo, job.CardID)
 	if err != nil {
 		return protocol.Done{Error: err.Error()}
 	}

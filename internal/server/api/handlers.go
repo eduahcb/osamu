@@ -70,14 +70,13 @@ func (h *handler) listProjects(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) createProject(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Name string `json:"name"`
-		Path string `json:"path"`
+		Origin string `json:"origin"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		reply(w, 0, nil, err)
 		return
 	}
-	out, err := h.board.CreateProject(r.Context(), in.Name, in.Path)
+	out, err := h.board.CreateProject(r.Context(), in.Origin)
 	reply(w, http.StatusCreated, out, err)
 }
 

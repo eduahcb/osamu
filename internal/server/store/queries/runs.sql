@@ -18,7 +18,7 @@ RETURNING id, kind;
 -- name: GetJob :one
 -- Não devolve linha se a coluna deixou de ter agente depois de o card entrar na fila.
 SELECT r.id AS run_id, c.id AS card_id, c.title, c.description,
-       p.path AS repo_path, col.agent_id::bigint AS agent_id, col.produces, r.feedback
+       p.origin, col.agent_id::bigint AS agent_id, col.produces, r.feedback
 FROM runs r
 JOIN cards c ON c.id = r.card_id
 JOIN projects p ON p.id = c.project_id

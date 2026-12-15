@@ -95,6 +95,16 @@ func start(t *testing.T) *system {
 	boards.OnQueued = runs.Wake
 	srv := httptest.NewServer(api.New(ctx, boards, library.NewService(st), runs, hub.Handler(ctx, runs, "segredo", nil), nil))
 
+	repo := t.TempDir()
+	for _, args := range [][]string{
+		{"init", "-q"}, {"config", "user.email", "teste@example.com"}, {"config", "user.name", "teste"},
+		{"commit", "-q", "--allow-empty", "-m", "inicial"},
+	} {
+		if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+
 	release := make(chan struct{})
 	requests := &[]string{}
 	model := fakeModel(t, release, requests)
@@ -103,6 +113,7 @@ func start(t *testing.T) *system {
 		Home:         t.TempDir(),
 		DefaultModel: "falso",
 		Timeout:      time.Minute,
+		Folder:       func(context.Context, string) (string, error) { return repo, nil },
 	}
 	stopped := make(chan struct{})
 	go func() {
@@ -119,15 +130,6 @@ func start(t *testing.T) *system {
 		srv.Close()
 	})
 
-	repo := t.TempDir()
-	for _, args := range [][]string{
-		{"init", "-q"}, {"config", "user.email", "teste@example.com"}, {"config", "user.name", "teste"},
-		{"commit", "-q", "--allow-empty", "-m", "inicial"},
-	} {
-		if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %s", args, out)
-		}
-	}
 	return &system{t: t, url: srv.URL, repo: repo, release: release, requests: requests}
 }
 
@@ -223,7 +225,7 @@ func TestCardTriggersAgent(t *testing.T) {
 	var repo, b, backlog, plan, card, slow struct {
 		ID int64 `json:"id"`
 	}
-	s.call("POST", "/api/projects", fmt.Sprintf(`{"name":"r","path":%q}`, s.repo), 201, &repo)
+	s.call("POST", "/api/projects", `{"origin":"git@github.com:o/r.git"}`, 201, &repo)
 	s.call("POST", "/api/boards", `{"name":"b"}`, 201, &b)
 	cols := fmt.Sprintf("/api/boards/%d/columns", b.ID)
 	s.call("POST", cols, `{"name":"Backlog"}`, 201, &backlog)

@@ -10,8 +10,7 @@
 
 	let { onclose, oncreate }: Props = $props();
 
-	let name = $state('');
-	let path = $state('');
+	let origin = $state('');
 	let error = $state('');
 
 	function open(dialog: HTMLDialogElement) {
@@ -21,7 +20,7 @@
 	async function create(event: SubmitEvent) {
 		event.preventDefault();
 		error = '';
-		const input = v.safeParse(ProjectInputSchema, { name, path });
+		const input = v.safeParse(ProjectInputSchema, { origin });
 		if (!input.success) {
 			error = input.issues[0].message;
 			return;
@@ -38,8 +37,14 @@
 <dialog class="modal" {@attach open} {onclose} aria-label="Add project">
 	<form onsubmit={create} novalidate>
 		<h2>Add project</h2>
-		<label>Name <input bind:value={name} placeholder="backend" /></label>
-		<label>Path <input bind:value={path} placeholder="/path/to/repo" /></label>
+		<label>
+			Repository URL
+			<input bind:value={origin} placeholder="git@github.com:owner/repo.git" />
+		</label>
+		<p class="hint">
+			The same address <code>git remote get-url origin</code> shows. SSH and HTTPS forms are the same
+			project.
+		</p>
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 		<div class="actions">
 			<button type="button" onclick={onclose}>Cancel</button>
@@ -47,3 +52,10 @@
 		</div>
 	</form>
 </dialog>
+
+<style>
+	.hint {
+		margin: 0;
+		color: var(--color-text-muted);
+	}
+</style>

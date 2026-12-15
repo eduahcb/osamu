@@ -18,6 +18,7 @@ import (
 	"github.com/eduahcb/osamu/internal/runner/executor"
 	"github.com/eduahcb/osamu/internal/runner/executor/agentruntime"
 	"github.com/eduahcb/osamu/internal/runner/executor/claudecode"
+	"github.com/eduahcb/osamu/internal/runner/projects"
 	"github.com/eduahcb/osamu/internal/runner/worker"
 )
 
@@ -124,12 +125,15 @@ func serve(ex executor.Executor, model string, timeout time.Duration) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	w := worker.Worker{Executor: ex, Home: home, DefaultModel: model, Timeout: timeout}
+	w := worker.Worker{
+		Executor: ex, Home: home, DefaultModel: model, Timeout: timeout,
+		Folder: projects.Map{Home: home}.Folder,
+	}
 	return client.Client{
 		URL:   url,
 		Token: os.Getenv("OSAMU_RUNNER_TOKEN"),
 		Handle: func(ctx context.Context, job protocol.Job, emit func(protocol.Event)) protocol.Done {
-			fmt.Printf("\n== run %d: card %d in %s\n", job.RunID, job.CardID, job.RepoPath)
+			fmt.Printf("\n== run %d: card %d of %s\n", job.RunID, job.CardID, job.Origin)
 			done := w.Run(ctx, job, func(e protocol.Event) {
 				printEvent("", executor.Event{Kind: executor.Kind(e.Kind), Text: e.Text, Tool: e.Tool, Input: e.Input, IsError: e.IsError})
 				emit(e)

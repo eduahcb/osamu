@@ -50,13 +50,13 @@ export const test = base.extend({
 		execFileSync('git', ['-C', origin, 'init', '-q', '--bare']);
 		git('remote', 'add', 'origin', origin);
 		git('push', '-q', 'origin', 'HEAD:main');
-		const name = path.split('-').at(-1);
-		await use({ ...(await api('POST', '/projects', { name, path })), origin });
+		// O server conhece só o origin; a pasta do clone é do runner (projects.json).
+		await use({ ...(await api('POST', '/projects', { origin })), origin, path });
 		rmSync(origin, { recursive: true, force: true });
 		rmSync(path, { recursive: true, force: true });
 	},
 	// Liga o runner quando o teste pedir, e o desliga no fim.
-	startRunner: async ({}, use) => {
+	startRunner: async ({ project }, use) => {
 		const home = mkdtempSync(join(tmpdir(), 'osamu-home-'));
 		let runner;
 		// Um "gh" de mentira: nenhum teste fala com o GitHub.
@@ -65,6 +65,7 @@ export const test = base.extend({
 			'#!/bin/sh\n[ "$2" = create ] && echo https://github.example/pull/1\nexit 0\n',
 			{ mode: 0o700 }
 		);
+		writeFileSync(join(home, 'projects.json'), JSON.stringify({ [project.origin]: project.path }));
 		await use(async () => {
 			// O runner entra com uma chave de API, como o de verdade.
 			const { key } = await api('POST', '/api-keys', { name: 'runner', expires_in_days: null });

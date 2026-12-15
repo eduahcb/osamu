@@ -73,10 +73,10 @@ const writes: [string, () => Promise<unknown>, string, string, unknown?][] = [
 	['delete project', () => projects.deleteProject(9), 'DELETE', '/projects/9'],
 	[
 		'create project',
-		() => projects.createProject({ name: 'r', path: '/r' }),
+		() => projects.createProject({ origin: 'git@github.com:o/r.git' }),
 		'POST',
 		'/projects',
-		{ name: 'r', path: '/r' }
+		{ origin: 'git@github.com:o/r.git' }
 	]
 ];
 
