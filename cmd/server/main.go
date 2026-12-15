@@ -14,6 +14,7 @@ import (
 
 	"github.com/eduahcb/osamu/internal/envfile"
 	"github.com/eduahcb/osamu/internal/server/api"
+	"github.com/eduahcb/osamu/internal/server/auth"
 	"github.com/eduahcb/osamu/internal/server/board"
 	"github.com/eduahcb/osamu/internal/server/hub"
 	"github.com/eduahcb/osamu/internal/server/library"
@@ -39,7 +40,7 @@ func run() error {
 	defer stop()
 
 	dbURL := env("OSAMU_DATABASE_URL", "postgres://osamu:osamu@127.0.0.1:5432/osamu?sslmode=disable")
-	// Só escuta na própria máquina: ainda não há login.
+	// Só escuta na própria máquina.
 	addr := env("OSAMU_ADDR", "127.0.0.1:8080")
 
 	// Origens da tela autorizadas a chamar a API pelo navegador.
@@ -67,7 +68,28 @@ func run() error {
 	}
 	runner := hub.Handler(ctx, runs, os.Getenv("OSAMU_RUNNER_TOKEN"))
 
-	handler, err := api.WithCORS(api.New(ctx, boards, library.NewService(st), runs, runner), origins)
+	// Endereço público do server (o callback do Google volta para ele) e da tela.
+	publicURL := strings.TrimRight(env("OSAMU_PUBLIC_URL", "http://localhost:8080"), "/")
+	login := &api.Auth{
+		Service: auth.NewService(st, auth.Config{
+			ClientID:     os.Getenv("OSAMU_GOOGLE_CLIENT_ID"),
+			ClientSecret: os.Getenv("OSAMU_GOOGLE_CLIENT_SECRET"),
+			RedirectURL:  publicURL + "/api/auth/google/callback",
+			Issuer:       os.Getenv("OSAMU_OIDC_ISSUER"),
+		}),
+		WebURL: env("OSAMU_WEB_URL", "http://localhost:5173"),
+		Secure: strings.HasPrefix(publicURL, "https://"),
+	}
+	if n, err := login.Service.PurgeExpired(ctx); err != nil {
+		return err
+	} else if n > 0 {
+		slog.Info("expired sessions removed", "count", n)
+	}
+	if !login.Service.Configured() {
+		slog.Warn("google login is not configured: set OSAMU_GOOGLE_CLIENT_ID and OSAMU_GOOGLE_CLIENT_SECRET")
+	}
+
+	handler, err := api.WithCORS(api.New(ctx, boards, library.NewService(st), runs, runner, login), origins)
 	if err != nil {
 		return err
 	}
