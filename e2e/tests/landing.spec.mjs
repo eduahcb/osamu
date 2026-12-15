@@ -100,8 +100,18 @@ test('um nome longo não passa da barra lateral', async ({ page, problems }) => 
 	problems.length = 0;
 });
 
-test('o e-mail aparece inteiro no cabeçalho do menu', async ({ page, problems }) => {
-	for (const email of ['dev_eduardo@hotmail.com', 'maria.fernanda.albuquerque.cavalcanti.neto@empresa-exemplo.com.br']) {
+test('no cabeçalho do menu, o e-mail cabe inteiro ou termina em reticências', async ({
+	page,
+	problems
+}) => {
+	const cases = [
+		{ email: 'dev_eduardo@hotmail.com', truncated: false },
+		{
+			email: 'maria.fernanda.albuquerque.cavalcanti.neto@empresa-exemplo.com.br',
+			truncated: true
+		}
+	];
+	for (const { email, truncated } of cases) {
 		await page.route(/\/api\/me$/, (route) =>
 			route.fulfill({
 				json: { id: 1, name: 'Eduardo Henrique', email, image: 'http://127.0.0.1:5197/avatar.png' },
@@ -110,11 +120,12 @@ test('o e-mail aparece inteiro no cabeçalho do menu', async ({ page, problems }
 		);
 		await page.goto('/dashboard');
 		await page.getByRole('button', { name: 'Account menu' }).click();
-		const who = page.locator('#account-menu .who');
-		await expect(who).toContainText(email);
-		// Nada fica escondido: o conteúdo cabe na própria caixa, e a caixa cabe na tela.
-		const clipped = await who.evaluate((el) => el.scrollWidth > el.clientWidth);
-		expect(clipped, email).toBe(false);
+		const line = page.locator('#account-menu .who span');
+		// O texto inteiro está sempre à mão, no title.
+		await expect(line).toHaveAttribute('title', email);
+		// Curto: aparece inteiro. Longo: não cabe e é cortado (o CSS põe o "…").
+		const clipped = await line.evaluate((el) => el.scrollWidth > el.clientWidth);
+		expect(clipped, email).toBe(truncated);
 		const box = await page.locator('#account-menu').boundingBox();
 		expect(box.x).toBeGreaterThanOrEqual(0);
 		expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width);

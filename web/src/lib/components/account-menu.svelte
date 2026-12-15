@@ -86,8 +86,8 @@
 	{#if open}
 		<div id="account-menu" class="frame menu">
 			<div class="who">
-				<strong>{user.name}</strong>
-				<span>{user.email}</span>
+				<strong title={user.name}>{user.name}</strong>
+				<span title={user.email}>{user.email}</span>
 			</div>
 			<hr />
 			{#each links as [path, label, icon] (path)}
@@ -152,11 +152,18 @@
 		line-clamp: 2;
 	}
 
-	/* o e-mail aparece inteiro: se não couber, quebra em vez de ser cortado */
+	/* uma linha para cada: o que não couber vira "…", e o texto inteiro fica no title */
 	.who {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		padding: var(--space-2);
-		overflow-wrap: anywhere;
+	}
+
+	.who strong,
+	.who span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.who span {
