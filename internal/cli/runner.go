@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -72,17 +73,24 @@ func (f *agentFlags) executor() (executor.Executor, string, error) {
 
 func runnerCmd(s streams) *cobra.Command {
 	var f agentFlags
+	var foreground bool
 	cmd := &cobra.Command{
 		Use:   "runner",
 		Short: "Liga o runner: conecta ao server e executa os agentes nesta máquina",
 		Long: "O runner conecta ao server com a sua chave de API e executa os cards nos clones que você\n" +
-			"registrou com `osamu project add`. Sem rede, tenta de novo com espera crescente;\n" +
-			"com a chave recusada, para e pede um novo login.",
+			"registrou com `osamu project add`.\n\n" +
+			"Por padrão ele conecta, avisa \"runner is connected\" e passa para segundo plano, devolvendo o terminal.\n" +
+			"Se não conseguir conectar, diz o motivo e não fica tentando em silêncio. Veja `osamu runner status`,\n" +
+			"`logs` e `stop`. Com --foreground ele fica neste terminal (para o systemd e para desenvolvimento):\n" +
+			"sem rede, tenta de novo com espera crescente; com a chave recusada, para e pede um novo login.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			creds, err := LoadCredentials()
 			if err != nil {
 				return err
+			}
+			if !foreground {
+				return startInBackground(cmd.Context(), s, creds, f)
 			}
 			ex, model, err := f.executor()
 			if err != nil {
@@ -92,7 +100,8 @@ func runnerCmd(s streams) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
+			// SIGTERM é o que o `osamu runner stop` e o systemd enviam.
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 
 			p := printer{w: s.out}
@@ -104,6 +113,10 @@ func runnerCmd(s streams) *cobra.Command {
 			return client.Client{
 				URL:   runnerURL(creds.Server),
 				Token: creds.Key,
+				// A linha que quem liga o runner espera (o modo em segundo plano a procura no log).
+				OnConnect: func() {
+					fmt.Fprintf(s.out, "%s%s. Waiting for cards (Ctrl+C to stop)\n", connectedMarker, creds.Server)
+				},
 				Handle: func(ctx context.Context, job protocol.Job, emit func(protocol.Event)) protocol.Done {
 					fmt.Fprintf(s.out, "\n== run %d: card %d of %s\n", job.RunID, job.CardID, job.Origin)
 					done := w.Run(ctx, job, func(e protocol.Event) {
@@ -124,6 +137,8 @@ func runnerCmd(s streams) *cobra.Command {
 		},
 	}
 	f.bind(cmd)
+	cmd.Flags().BoolVar(&foreground, "foreground", false, "fica neste terminal em vez de ir para segundo plano")
+	cmd.AddCommand(runnerStopCmd(s), runnerStatusCmd(s), runnerLogsCmd(s))
 	return cmd
 }
 

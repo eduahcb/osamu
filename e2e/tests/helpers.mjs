@@ -1,5 +1,5 @@
 import { expect, test as base } from '@playwright/test';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,7 +30,12 @@ export const test = base.extend({
 	problems: [
 		async ({ page }, use) => {
 			const problems = [];
-			page.on('console', (m) => ['error', 'warning'].includes(m.type()) && problems.push(`${m.text()} ${m.location().url}`));
+			page.on(
+				'console',
+				(m) =>
+					['error', 'warning'].includes(m.type()) &&
+					problems.push(`${m.text()} ${m.location().url}`)
+			);
 			page.on('pageerror', (e) => problems.push(e.message));
 			await use(problems);
 			expect(problems).toEqual([]);
@@ -58,7 +63,7 @@ export const test = base.extend({
 	// Liga o runner quando o teste pedir, e o desliga no fim.
 	startRunner: async ({ project }, use) => {
 		const home = mkdtempSync(join(tmpdir(), 'osamu-home-'));
-		let runner;
+		let runnerEnv;
 		// Um "gh" de mentira: nenhum teste fala com o GitHub.
 		writeFileSync(
 			join(home, 'gh'),
@@ -73,16 +78,21 @@ export const test = base.extend({
 				execFileSync(`${e2e}.bin/osamu`, args, { cwd: project.path, env, stdio: 'pipe' });
 			osamu('login', '--server', 'http://127.0.0.1:8081', '--key', key);
 			osamu('project', 'add');
-			runner = spawn(`${e2e}.bin/osamu`, ['runner'], {
+			// Em segundo plano, como uma pessoa o liga: o comando só volta quando ele conectou.
+			runnerEnv = { ...env, OSAMU_BASE_URL: 'http://127.0.0.1:5198', OSAMU_MODEL: 'falso' };
+			const started = execFileSync(`${e2e}.bin/osamu`, ['runner'], {
 				cwd: `${e2e}.tmp`,
-				stdio: 'ignore',
-				env: { ...env, OSAMU_BASE_URL: 'http://127.0.0.1:5198', OSAMU_MODEL: 'falso' }
+				env: runnerEnv,
+				encoding: 'utf8'
 			});
+			expect(started).toContain('runner is connected to http://127.0.0.1:8081');
 		});
-		if (runner) {
-			const exited = new Promise((resolve) => runner.once('exit', resolve));
-			runner.kill('SIGINT');
-			await exited;
+		if (runnerEnv) {
+			const stopped = execFileSync(`${e2e}.bin/osamu`, ['runner', 'stop'], {
+				env: runnerEnv,
+				encoding: 'utf8'
+			});
+			expect(stopped).toContain('runner stopped');
 		}
 		rmSync(home, { recursive: true, force: true });
 	}
