@@ -65,7 +65,9 @@ export const test = base.extend({
 			'#!/bin/sh\n[ "$2" = create ] && echo https://github.example/pull/1\nexit 0\n',
 			{ mode: 0o700 }
 		);
-		await use(() => {
+		await use(async () => {
+			// O runner entra com uma chave de API, como o de verdade.
+			const { key } = await api('POST', '/api-keys', { name: 'runner', expires_in_days: null });
 			runner = spawn(`${e2e}.bin/runner`, ['--connect'], {
 				cwd: `${e2e}.tmp`,
 				stdio: 'ignore',
@@ -75,6 +77,7 @@ export const test = base.extend({
 					OSAMU_HOME: home,
 					OSAMU_BASE_URL: 'http://127.0.0.1:5198',
 					OSAMU_MODEL: 'falso',
+					OSAMU_RUNNER_TOKEN: key,
 					OSAMU_SERVER_URL: 'ws://127.0.0.1:8081/api/runner/ws'
 				}
 			});

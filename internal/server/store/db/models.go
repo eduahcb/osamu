@@ -36,6 +36,18 @@ type AgentVersion struct {
 	Description  string    `json:"description"`
 }
 
+type ApiKey struct {
+	ID         int64      `json:"id"`
+	UserID     int64      `json:"user_id"`
+	Name       string     `json:"name"`
+	KeyHash    []byte     `json:"key_hash"`
+	Last4      string     `json:"last4"`
+	ExpiresAt  *time.Time `json:"expires_at"`
+	RevokedAt  *time.Time `json:"revoked_at"`
+	LastUsedAt *time.Time `json:"last_used_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+}
+
 type Artifact struct {
 	ID        int64     `json:"id"`
 	CardID    int64     `json:"card_id"`
