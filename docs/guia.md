@@ -170,12 +170,15 @@ Isso **não é um sandbox** completo. Use em repositórios seus, sem segredos em
 Precisa de Go 1.27 e de um modelo: uma chave de API compatível com o formato da OpenAI, ou um modelo local (Ollama).
 
 ```bash
-cp .env.example .env                    # preencha a chave
-go run ./cmd/runner --list-models       # escolha um modelo para OSAMU_MODEL
-go run ./cmd/runner --repo /caminho/de/um/repo-de-teste --prompt "Explique este projeto"
+go run ./cmd/osamu config set base-url https://generativelanguage.googleapis.com/v1beta/openai
+go run ./cmd/osamu config set api-key       # a chave é lida da entrada, fora do histórico
+go run ./cmd/osamu models                   # escolha um modelo
+go run ./cmd/osamu config set model <modelo>
+go run ./cmd/osamu exec --repo /caminho/de/um/repo-de-teste --prompt "Explique este projeto"
 ```
 
 Para rodar o mesmo pedido no Claude Code, se você o tiver instalado, acrescente `--executor claude`.
+Em desenvolvimento, `--env-file .env` carrega as variáveis do `.env` (o `make run-runner` faz isso).
 
 Para entender o runtime pelo código, leia em `internal/runner/executor/agentruntime/`, nesta ordem:
 `loop.go`, `tools.go`, `model.go`.
@@ -225,8 +228,8 @@ validade opcional (90 dias vêm sugeridos; "Never" também vale).
 - Chave não cria nem revoga chaves (403): isso é só pela sessão do navegador.
 - Rotas: `GET /api/api-keys`, `POST /api/api-keys` (`{"name", "expires_in_days"}`; nulo é "nunca vence") e
   `DELETE /api/api-keys/{id}` (revoga).
-- O WebSocket do runner aceita a chave. Até a CLI chegar, ponha a chave em `OSAMU_RUNNER_TOKEN` do runner;
-  o server registra no log de quem é a chave que conectou.
+- O WebSocket do runner exige a chave (não há mais `OSAMU_RUNNER_TOKEN`); o server registra no log de
+  quem é a chave que conectou.
 
 ```sh
 curl -H "Authorization: Bearer osu_..." http://localhost:8080/api/me
@@ -300,13 +303,39 @@ As mensagens seguem o padrão [Conventional Commits](https://www.conventionalcom
 como `feat: ...` e `fix: ...`, e o commitlint recusa as demais. O release-please usa essas mensagens
 para calcular a versão e abrir um pull request de release no GitHub.
 
+## A CLI `osamu`
+
+Um só binário (`cmd/osamu`, com [cobra](https://cobra.dev)) faz a CLI e o runner. O server é outro binário (`cmd/server`).
+Todo comando funciona sem tela, e os que devolvem dados aceitam `--json`.
+
+| Comando | O que faz |
+|---|---|
+| `osamu login [--server URL] [--key osu_...]` | Confere a chave no server e a guarda em `~/.osamu/credentials` (0600). Sem `--key`, lê da entrada padrão |
+| `osamu logout` | Apaga a chave guardada aqui. Ela continua valendo até você revogá-la em Settings |
+| `osamu config set\|get\|list` | Provedor e chave do **modelo** (`base-url`, `api-key`, `model`), em `~/.osamu/config.json` (0600). O server nunca as vê. `OSAMU_BASE_URL`, `OSAMU_API_KEY` e `OSAMU_MODEL` valem mais que o arquivo |
+| `osamu project add [pasta]` | Cadastra o repositório e liga o projeto a este clone |
+| `osamu runner` | Conecta ao server com a chave e executa os cards. Sem rede, tenta de novo com espera crescente (até 30 s). Chave recusada: para e manda rodar `osamu login` |
+| `osamu exec --repo --prompt` | Roda um pedido numa pasta, sem server |
+| `osamu models` | Lista os modelos do provedor configurado |
+
+Sem login, os comandos que precisam da chave dizem: "you are not logged in: run `osamu login`". A pasta
+`~/.osamu` pode mudar com `OSAMU_HOME`. Por enquanto a CLI não lê o `.env` sozinha (um clone seu poderia ter
+um): só com `--env-file`.
+
 ## Rodar um agente a partir do quadro
 
-Com o server (`make dev`) e a tela (`pnpm dev`) no ar, ligue o runner em um terceiro terminal:
+Com o server (`make dev`) e a tela (`pnpm dev`) no ar, prepare a CLI uma vez e ligue o runner:
 
 ```bash
-make runner     # usa o .env: chave e modelo
+# 1. Crie uma chave em Settings (menu da conta) e entre com ela:
+go run ./cmd/osamu login --key osu_...
+# 2. Dentro do clone de cada projeto, registre-o (cadastra no server e anota a pasta):
+cd ~/code/backend && osamu project add
+# 3. Ligue o runner:
+osamu runner       # em desenvolvimento: make runner (usa o .env para o modelo)
 ```
+
+`osamu` é o binário de `cmd/osamu` (`go build -o osamu ./cmd/osamu`); com `go run ./cmd/osamu` vale o mesmo.
 
 Antes do primeiro card, diga ao runner onde está o clone de cada projeto (veja
 [Projetos na API](#projetos-na-api)). Sem isso o card falha com o motivo na tela.
@@ -412,7 +441,9 @@ e confere que a pasta ainda tem aquele `origin`:
 { "github.com/acme/backend": "/Users/eu/code/backend" }
 ```
 
-O comando `osamu project add`, dentro do clone, vai preencher esse arquivo quando a CLI chegar.
+O comando `osamu project add`, dentro do clone, cadastra o projeto no server (ou reaproveita o que já
+existe) e preenche esse arquivo. Ele recusa um repositório sem `origin` e, se outra pasta já é o clone do
+projeto, pede `--force` para trocá-la. Sem entrada no mapa, o card falha com "run `osamu project add`".
 O job que o server manda ao runner leva o `origin`, no lugar do antigo caminho.
 
 ## Tela de projetos

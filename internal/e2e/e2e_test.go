@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -93,7 +94,12 @@ func start(t *testing.T) *system {
 	runs := orchestrator.New(st)
 	boards := board.NewService(st)
 	boards.OnQueued = runs.Wake
-	srv := httptest.NewServer(api.New(ctx, boards, library.NewService(st), runs, hub.Handler(ctx, runs, "segredo", nil), nil))
+	srv := httptest.NewServer(api.New(ctx, boards, library.NewService(st), runs, hub.Handler(ctx, runs, func(_ context.Context, key string) (string, error) {
+		if key != "segredo" {
+			return "", errors.New("chave errada")
+		}
+		return "teste", nil
+	}), nil))
 
 	repo := t.TempDir()
 	for _, args := range [][]string{

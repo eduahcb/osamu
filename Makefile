@@ -24,7 +24,7 @@ test:
 	go test ./...
 
 run-runner:
-	go run ./cmd/runner --repo $(repo) --prompt "$(prompt)"
+	go run ./cmd/osamu exec --env-file .env --repo $(repo) --prompt "$(prompt)"
 
 .PHONY: db db-stop db-reset dev generate migration test run-runner
 
@@ -34,7 +34,7 @@ web:
 .PHONY: web
 
 runner:
-	go run ./cmd/runner --connect
+	go run ./cmd/osamu runner --env-file .env
 
 .PHONY: runner
 

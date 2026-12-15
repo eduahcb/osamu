@@ -6,8 +6,10 @@ As pastas guardam **código**. Skills, references, agentes e artefatos são **da
 factory/
 ├── cmd/
 │   ├── server/           # main do servidor
-│   └── runner/           # main do runner
+│   └── osamu/            # main da CLI e do runner
 ├── internal/
+│   ├── cli/              # comandos: login, config, project, runner, exec
+│   ├── gitorigin/        # normaliza a URL do origin (server e runner usam)
 │   ├── protocol/         # mensagens entre server e runner
 │   ├── server/
 │   │   ├── api/          # HTTP e SSE
@@ -19,6 +21,7 @@ factory/
 │   │   └── store/        # migrations/, queries/ e db/ (gerado pelo sqlc)
 │   └── runner/
 │       ├── client/       # conexão com o server
+│       ├── projects/     # mapa origin -> pasta do clone (projects.json)
 │       ├── worktree/     # cópia de trabalho de cada card
 │       ├── executor/     # interface + agentruntime/ e claudecode/
 │       └── verify/       # comandos de verificação

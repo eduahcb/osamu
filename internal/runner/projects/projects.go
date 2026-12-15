@@ -41,13 +41,22 @@ func (m Map) load() (map[string]string, error) {
 	return out, nil
 }
 
-// OriginOf lê o "origin" do repositório na pasta e o normaliza.
-func OriginOf(ctx context.Context, folder string) (string, error) {
+// RawOrigin lê a URL do "origin" do repositório na pasta, como está no git.
+func RawOrigin(ctx context.Context, folder string) (string, error) {
 	out, err := exec.CommandContext(ctx, "git", "-C", folder, "remote", "get-url", "origin").Output()
 	if err != nil {
 		return "", fmt.Errorf("%s must be a git repository with an origin remote", folder)
 	}
-	return gitorigin.Normalize(strings.TrimSpace(string(out)))
+	return strings.TrimSpace(string(out)), nil
+}
+
+// OriginOf lê o "origin" do repositório na pasta e o normaliza.
+func OriginOf(ctx context.Context, folder string) (string, error) {
+	raw, err := RawOrigin(ctx, folder)
+	if err != nil {
+		return "", err
+	}
+	return gitorigin.Normalize(raw)
 }
 
 // Add registra a pasta (um clone) sob o origin que ela mesma tem.

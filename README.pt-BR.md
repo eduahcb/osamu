@@ -20,7 +20,7 @@ cp .env.example .env   # preencha a chave, o modelo e as credenciais do Google
 pnpm install
 make dev               # banco e server
 pnpm dev               # tela, em http://localhost:5173 (landing; o app fica em /dashboard)
-make runner            # quem executa os agentes
+make runner            # quem executa os agentes (veja abaixo)
 ```
 
 ### Entrar
@@ -33,6 +33,15 @@ O Osamu entra com o Google, então você precisa do seu próprio cliente OAuth (
 4. Abra **http://localhost:5173** (use `localhost`, e não `127.0.0.1`: o cookie da sessão só acompanha chamadas entre endereços do mesmo site) e clique em **Sign in with Google**.
 
 Sem as credenciais o server sobe do mesmo jeito, e o login responde dizendo o que falta.
+
+### Ligar o runner
+
+O runner faz parte da CLI `osamu` e entra com uma chave de API, não com o navegador:
+
+1. No app, abra **Settings** (menu da conta) e crie uma chave de API. Ela aparece uma única vez.
+2. `go run ./cmd/osamu login --key osu_...` guarda a chave em `~/.osamu/credentials`.
+3. Dentro do clone de cada projeto, rode `osamu project add`. Ele cadastra o repositório pela URL do `origin`.
+4. `make runner` (ou `osamu runner`) conecta e executa os cards. A chave do modelo fica na sua máquina (`osamu config`).
 
 O **[Guia do Osamu](docs/guia.md)** explica os conceitos e como usar.
 
