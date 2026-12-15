@@ -30,7 +30,13 @@ func New(app context.Context, b *board.Service, lib *library.Service, o *orchest
 	h := &handler{app: app, board: b, library: lib, runs: o}
 	mux := http.NewServeMux()
 
+	// Com login, toda rota da API exige sessão, menos as de login e a do runner
+	// (o runner é um processo, e se identifica com o próprio token).
+	route := mux.HandleFunc
 	if a != nil {
+		route = func(pattern string, handler func(http.ResponseWriter, *http.Request)) {
+			mux.HandleFunc(pattern, a.requireUser(handler))
+		}
 		mux.HandleFunc("GET /api/auth/google", a.login)
 		mux.HandleFunc("GET /api/auth/google/callback", a.callback)
 		mux.HandleFunc("POST /api/auth/logout", a.logout)
@@ -38,47 +44,47 @@ func New(app context.Context, b *board.Service, lib *library.Service, o *orchest
 	}
 
 	mux.Handle("GET /api/runner/ws", runner)
-	mux.HandleFunc("PUT /api/columns/{id}/agent", h.setColumnAgent)
-	mux.HandleFunc("POST /api/cards/{id}/publish", h.publishCard)
-	mux.HandleFunc("GET /api/cards/{id}/artifacts", h.listArtifacts)
-	mux.HandleFunc("PUT /api/cards/{id}/artifacts/{name}", h.editArtifact)
-	mux.HandleFunc("POST /api/runs/{id}/approve", h.approveRun)
-	mux.HandleFunc("POST /api/runs/{id}/request-changes", h.requestChanges)
-	mux.HandleFunc("GET /api/cards/{id}/runs", h.listRuns)
-	mux.HandleFunc("GET /api/runs/{id}/events", h.listRunEvents)
-	mux.HandleFunc("POST /api/runs/{id}/cancel", h.cancelRun)
-	mux.HandleFunc("GET /api/runs/{id}/stream", h.streamRun)
-	mux.HandleFunc("GET /api/stream", h.streamState)
+	route("PUT /api/columns/{id}/agent", h.setColumnAgent)
+	route("POST /api/cards/{id}/publish", h.publishCard)
+	route("GET /api/cards/{id}/artifacts", h.listArtifacts)
+	route("PUT /api/cards/{id}/artifacts/{name}", h.editArtifact)
+	route("POST /api/runs/{id}/approve", h.approveRun)
+	route("POST /api/runs/{id}/request-changes", h.requestChanges)
+	route("GET /api/cards/{id}/runs", h.listRuns)
+	route("GET /api/runs/{id}/events", h.listRunEvents)
+	route("POST /api/runs/{id}/cancel", h.cancelRun)
+	route("GET /api/runs/{id}/stream", h.streamRun)
+	route("GET /api/stream", h.streamState)
 
-	mux.HandleFunc("GET /api/skills", h.listSkills)
-	mux.HandleFunc("GET /api/skills/search", h.searchSkills)
-	mux.HandleFunc("POST /api/skills", h.createSkill)
-	mux.HandleFunc("PUT /api/skills/{id}", h.updateSkill)
-	mux.HandleFunc("DELETE /api/skills/{id}", deleteByID(lib.DeleteSkill))
-	mux.HandleFunc("GET /api/agents", h.listAgents)
-	mux.HandleFunc("GET /api/agents/search", h.searchAgents)
-	mux.HandleFunc("POST /api/agents", h.createAgent)
-	mux.HandleFunc("PUT /api/agents/{id}", h.updateAgent)
-	mux.HandleFunc("DELETE /api/agents/{id}", deleteByID(lib.DeleteAgent))
+	route("GET /api/skills", h.listSkills)
+	route("GET /api/skills/search", h.searchSkills)
+	route("POST /api/skills", h.createSkill)
+	route("PUT /api/skills/{id}", h.updateSkill)
+	route("DELETE /api/skills/{id}", deleteByID(lib.DeleteSkill))
+	route("GET /api/agents", h.listAgents)
+	route("GET /api/agents/search", h.searchAgents)
+	route("POST /api/agents", h.createAgent)
+	route("PUT /api/agents/{id}", h.updateAgent)
+	route("DELETE /api/agents/{id}", deleteByID(lib.DeleteAgent))
 
-	mux.HandleFunc("GET /api/boards", h.listBoards)
-	mux.HandleFunc("POST /api/boards", h.createBoard)
-	mux.HandleFunc("GET /api/boards/{id}", h.getBoard)
+	route("GET /api/boards", h.listBoards)
+	route("POST /api/boards", h.createBoard)
+	route("GET /api/boards/{id}", h.getBoard)
 
-	mux.HandleFunc("GET /api/projects", h.listProjects)
-	mux.HandleFunc("GET /api/projects/search", h.searchProjects)
-	mux.HandleFunc("POST /api/projects", h.createProject)
-	mux.HandleFunc("DELETE /api/projects/{id}", h.deleteProject)
+	route("GET /api/projects", h.listProjects)
+	route("GET /api/projects/search", h.searchProjects)
+	route("POST /api/projects", h.createProject)
+	route("DELETE /api/projects/{id}", h.deleteProject)
 
-	mux.HandleFunc("POST /api/boards/{id}/columns", h.createColumn)
-	mux.HandleFunc("PATCH /api/columns/{id}", h.renameColumn)
-	mux.HandleFunc("POST /api/columns/{id}/move", h.moveColumn)
-	mux.HandleFunc("DELETE /api/columns/{id}", h.deleteColumn)
+	route("POST /api/boards/{id}/columns", h.createColumn)
+	route("PATCH /api/columns/{id}", h.renameColumn)
+	route("POST /api/columns/{id}/move", h.moveColumn)
+	route("DELETE /api/columns/{id}", h.deleteColumn)
 
-	mux.HandleFunc("POST /api/columns/{id}/cards", h.createCard)
-	mux.HandleFunc("PATCH /api/cards/{id}", h.updateCard)
-	mux.HandleFunc("POST /api/cards/{id}/move", h.moveCard)
-	mux.HandleFunc("DELETE /api/cards/{id}", h.deleteCard)
+	route("POST /api/columns/{id}/cards", h.createCard)
+	route("PATCH /api/cards/{id}", h.updateCard)
+	route("POST /api/cards/{id}/move", h.moveCard)
+	route("DELETE /api/cards/{id}", h.deleteCard)
 
 	return mux
 }

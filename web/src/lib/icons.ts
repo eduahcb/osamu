@@ -19,6 +19,7 @@ import plus from 'pixelarticons/svg/plus.svg?raw';
 import sun from 'pixelarticons/svg/sun.svg?raw';
 import pr from 'pixelarticons/svg/git-pull-request.svg?raw';
 import trash from 'pixelarticons/svg/trash.svg?raw';
+import logout from 'pixelarticons/svg/logout.svg?raw';
 import user from 'pixelarticons/svg/user.svg?raw';
 import warning from 'pixelarticons/svg/warning-diamond.svg?raw';
 import zap from 'pixelarticons/svg/zap.svg?raw';
@@ -44,6 +45,7 @@ export const icons = {
 	skill,
 	sun,
 	trash,
+	logout,
 	user,
 	warning,
 	zap

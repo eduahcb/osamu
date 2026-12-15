@@ -45,6 +45,14 @@ func TestCORS(t *testing.T) {
 			if got := res.Header().Get("Access-Control-Allow-Origin"); got != c.allowOrigin {
 				t.Errorf("Allow-Origin = %q, quero %q", got, c.allowOrigin)
 			}
+			// Credenciais (o cookie de sessão) só para a origem permitida.
+			wantCreds := ""
+			if c.allowOrigin != "" {
+				wantCreds = "true"
+			}
+			if got := res.Header().Get("Access-Control-Allow-Credentials"); got != wantCreds {
+				t.Errorf("Allow-Credentials = %q, quero %q", got, wantCreds)
+			}
 		})
 	}
 

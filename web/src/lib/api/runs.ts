@@ -48,7 +48,7 @@ export const requestChanges = (id: number, comment: string) =>
 
 /** Chama `onstate` a cada mudança de execução ou de runner. Devolve quem fecha. */
 export function streamState(onstate: (state: v.InferOutput<typeof StateSchema>) => void) {
-	const source = new EventSource(http.url('/stream'));
+	const source = new EventSource(http.url('/stream'), { withCredentials: true });
 	source.addEventListener('state', (message: MessageEvent<string>) => {
 		onstate(v.parse(StateSchema, JSON.parse(message.data)));
 	});
@@ -57,7 +57,7 @@ export function streamState(onstate: (state: v.InferOutput<typeof StateSchema>) 
 
 /** Entrega o log desde o começo e segue ao vivo até a execução terminar. */
 export function streamRun(id: number, onevent: (event: RunEvent) => void) {
-	const source = new EventSource(http.url(`/runs/${id}/stream`));
+	const source = new EventSource(http.url(`/runs/${id}/stream`), { withCredentials: true });
 	source.addEventListener('log', (message: MessageEvent<string>) => {
 		onevent(v.parse(RunEventSchema, JSON.parse(message.data)));
 	});

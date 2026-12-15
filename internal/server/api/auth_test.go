@@ -264,3 +264,26 @@ func TestForgedSessionCookie(t *testing.T) {
 		t.Fatalf("status = %d, want 401", resp.StatusCode)
 	}
 }
+
+func TestAPIRequiresASession(t *testing.T) {
+	r := newLoginRig(t, true)
+	// Cada rota da API que o app usa: sem sessão, 401; com, passa.
+	paths := []string{"/api/boards", "/api/projects", "/api/agents", "/api/skills", "/api/stream"}
+	for _, path := range paths {
+		if resp := r.do("GET", r.srv.URL+path); resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("GET %s without a session = %d, want 401", path, resp.StatusCode)
+		}
+	}
+	if resp := r.do("POST", r.srv.URL+"/api/cards/1/publish"); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("POST without a session = %d, want 401", resp.StatusCode)
+	}
+	// O login e o runner continuam abertos (o runner tem o próprio token).
+	if resp := r.do("GET", r.srv.URL+"/api/runner/ws"); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("runner route = %d, want it to reach its own handler", resp.StatusCode)
+	}
+
+	r.signIn(ana)
+	if resp := r.do("GET", r.srv.URL+"/api/boards"); resp.StatusCode != http.StatusOK {
+		t.Errorf("GET /api/boards with a session = %d, want 200", resp.StatusCode)
+	}
+}

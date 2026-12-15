@@ -9,7 +9,7 @@ export const variables = defineEnvVars({
 		static: true,
 		description: 'Endereço do server do Osamu, sem /api no fim',
 		schema: v.pipe(
-			v.optional(v.string(), 'http://127.0.0.1:8080'),
+			v.optional(v.string(), 'http://localhost:8080'),
 			v.url('API_URL precisa ser uma URL'),
 			v.transform((url) => url.replace(/\/+$/, ''))
 		)

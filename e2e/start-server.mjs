@@ -34,7 +34,13 @@ const server = spawn(`${here}.bin/server`, {
 		PATH: process.env.PATH,
 		OSAMU_ADDR: '127.0.0.1:8081',
 		OSAMU_DATABASE_URL: url.href,
-		OSAMU_ALLOWED_ORIGINS: 'http://127.0.0.1:5199'
+		OSAMU_ALLOWED_ORIGINS: 'http://127.0.0.1:5199',
+		// O login é o de verdade; só o "Google" é de mentira (fake-oidc.mjs).
+		OSAMU_PUBLIC_URL: 'http://127.0.0.1:8081',
+		OSAMU_WEB_URL: 'http://127.0.0.1:5199',
+		OSAMU_OIDC_ISSUER: 'http://127.0.0.1:5197',
+		OSAMU_GOOGLE_CLIENT_ID: 'e2e-client',
+		OSAMU_GOOGLE_CLIENT_SECRET: 'e2e-secret'
 	}
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.kill(signal));

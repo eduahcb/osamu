@@ -1,5 +1,13 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { loginUrl } from '#lib/api/auth.ts';
+
+	const problems: Record<string, string> = {
+		login_denied: 'Google did not let you in. Try again.',
+		login_expired: 'The sign-in took too long. Try again.',
+		login_failed: 'Something went wrong while signing in. Try again.'
+	};
+	let problem = $derived(problems[page.url.searchParams.get('error') ?? '']);
 </script>
 
 <svelte:head>
@@ -12,9 +20,10 @@
 		An open source product factory that orchestrates AI agents across the development flow: a kanban
 		board where each column can have an agent.
 	</p>
+	{#if problem}<p class="error" role="alert">{problem}</p>{/if}
 	<p class="actions">
-		<!-- Troca por "Sign in with Google" quando o login existir. -->
-		<a class="button primary" href={resolve('/dashboard')}>Open dashboard</a>
+		<!-- O login sai da tela: o navegador vai ao Google e volta pelo server. -->
+		<a class="button primary" href={loginUrl()} rel="external">Sign in with Google</a>
 		<a href="https://github.com/eduahcb/osamu" rel="external noopener">GitHub</a>
 	</p>
 </main>
@@ -36,6 +45,10 @@
 
 	p {
 		margin: 0;
+	}
+
+	.error {
+		color: var(--color-danger);
 	}
 
 	.actions {

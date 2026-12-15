@@ -1,6 +1,6 @@
-import { api, expect, test } from './helpers.mjs';
+import { api, expect, test, mockHeaders } from './helpers.mjs';
 
-const headers = { 'Access-Control-Allow-Origin': '*' };
+const headers = mockHeaders;
 
 test('sem agentes, a tela convida a criar o primeiro', async ({ page }) => {
 	// O banco é compartilhado: as listas vazias são simuladas.

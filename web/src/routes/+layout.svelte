@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { onUnauthorized } from '#lib/api/http.ts';
 	import AppShell from '#lib/components/app-shell.svelte';
 	import '@fontsource/chivo/400.css';
 	import '@fontsource/chivo/700.css';
@@ -10,7 +13,13 @@
 	import '#lib/styles/base.css';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { children, data }: LayoutProps = $props();
+
+	// A sessão acabou no meio do uso: volta para a landing.
+	$effect(() => {
+		onUnauthorized(() => void goto(resolve('/'), { invalidateAll: true }));
+		return () => onUnauthorized(undefined);
+	});
 </script>
 
 <svelte:head>
@@ -21,5 +30,5 @@
 {#if page.url.pathname === '/'}
 	{@render children()}
 {:else}
-	<AppShell>{@render children()}</AppShell>
+	<AppShell user={data.user!}>{@render children()}</AppShell>
 {/if}
