@@ -423,6 +423,6 @@ nas linhas da lógica do front; as telas são cobertas pelo e2e.
 
 | Documento | Conteúdo |
 |---|---|
-| [mvp.md](mvp.md) | Escopo, decisões, fatias e waves |
+| [futuro.md](futuro.md) | O que ficou de fora e entra no futuro |
 | [arquitetura.md](arquitetura.md) | Diagramas, artefatos e contratos de coluna |
 | [estrutura.md](estrutura.md) | Pastas do projeto (parte ainda planejada) |
