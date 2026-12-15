@@ -12,6 +12,7 @@ Lista do que ficou fora de propósito e por quê. Cada item entra quando houver 
 
 | Item | Por que ficou de fora |
 |---|---|
+| `osamu claude` | Abrir o `claude` na pasta atual, com contexto sobre os comandos `osamu card ... --json`. Fica para a próxima wave (issue #52) |
 | MCP (`osamu mcp`) | Os comandos `osamu card ...` já dão ao agente o acesso ao quadro; o MCP é um segundo formato para a mesma coisa |
 | Login da CLI pelo navegador (device flow) | Colar uma API key criada na tela é mais simples e cobre o uso inicial |
 | Telas com Bubble Tea | A CLI nasce não interativa, com `--json`; TUI entra só onde ajudar de verdade |
