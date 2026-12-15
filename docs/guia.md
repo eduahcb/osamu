@@ -457,6 +457,19 @@ máquina: para isso, use o serviço do systemd acima.
 Antes do primeiro card, diga ao runner onde está o clone de cada projeto (veja
 [Projetos na API](#projetos-na-api)). Sem isso o card falha com o motivo na tela.
 
+**Agentes de exemplo.** Um banco novo já nasce com dois agentes, para testar sem cadastrar nada (o server os cria ao
+subir, só se a biblioteca estiver vazia: quem já tem agentes não ganha os outros de volta ao apagá-los):
+
+- **`dev-plan`** (permissão `read`): investiga o projeto e planeja a implementação ou a correção a partir do título e
+  da descrição do card. Entrega o plano como documento.
+- **`dev-implement`** (`read` e `edit`): recebe o card **com o plano** e implementa, escrevendo os testes previstos.
+  Não tem terminal, então diz no fim o que você deve rodar.
+
+Para ligá-los: crie duas colunas (por exemplo **Plan** e **Implement**); em **Plan** escolha o `dev-plan`, escreva
+`Plan` em "produces" e use aprovação; em **Implement** escolha o `dev-implement`. Aprove o plano e o card segue para a
+coluna da direita já com o documento. Os agentes são comuns: dá para editá-los em **Agents** (cada gravação cria uma
+versão). O texto deles está em `internal/server/library/seed.go`.
+
 1. Em **Skills**, cadastre o passo a passo de uma tarefa (ou importe um `SKILL.md`) e as references.
    Em **Agents**, crie o agente: instruções, skills em ordem, modelo e permissões. Na coluna, escolha-o.
 2. Arraste um card para essa coluna (ou crie um card nela).

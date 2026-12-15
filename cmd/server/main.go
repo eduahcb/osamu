@@ -96,13 +96,21 @@ func run() error {
 			return u.Email, err
 		})
 
+	// Um banco novo já tem dois agentes (dev-plan e dev-implement) para testar o fluxo.
+	lib := library.NewService(st)
+	if n, err := lib.SeedAgents(ctx); err != nil {
+		return err
+	} else if n > 0 {
+		slog.Info("sample agents created", "count", n)
+	}
+
 	// A CLI é entregue pelo próprio server: o install.sh e os binários da pasta.
 	cli := &clidist.Dist{Dir: os.Getenv("OSAMU_DOWNLOADS_DIR"), PublicURL: publicURL}
 	if cli.Dir == "" {
 		slog.Warn("no CLI builds to download: set OSAMU_DOWNLOADS_DIR")
 	}
 
-	handler, err := api.WithCORS(cli.Handler(api.New(ctx, boards, library.NewService(st), runs, runner, login)), origins)
+	handler, err := api.WithCORS(cli.Handler(api.New(ctx, boards, lib, runs, runner, login)), origins)
 	if err != nil {
 		return err
 	}
