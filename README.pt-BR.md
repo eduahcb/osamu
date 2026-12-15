@@ -38,7 +38,7 @@ Sem as credenciais o server sobe do mesmo jeito, e o login responde dizendo o qu
 
 O runner faz parte da CLI `osamu` e entra com uma chave de API, não com o navegador:
 
-0. Instale a CLI: `curl -fsSL http://localhost:5173/install.sh | sh` (a tela serve o script; ele instala o `osamu` em `~/.local/bin` a partir das Releases do GitHub, sem `sudo`). Ou compile: `go build -o osamu ./cmd/osamu`.
+0. Instale a CLI: `curl -fsSL http://localhost:8080/install.sh | sh` (o server serve o script e os binários da pasta `OSAMU_DOWNLOADS_DIR`, veja o guia; ele instala o `osamu` em `~/.local/bin`, sem `sudo`). Ou compile: `go build -o osamu ./cmd/osamu`.
 1. No app, abra **Settings** (menu da conta) e crie uma chave de API. Ela aparece uma única vez.
 2. `osamu login --server http://localhost:8080` pede a chave e a guarda em `~/.osamu/credentials`.
 3. Dentro do clone de cada projeto, rode `osamu project add`. Ele cadastra o repositório pela URL do `origin`.
