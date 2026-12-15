@@ -108,6 +108,7 @@
 	.account {
 		position: relative;
 		justify-self: stretch;
+		min-width: 0;
 	}
 
 	.trigger {
@@ -137,11 +138,18 @@
 		object-fit: cover;
 	}
 
+	/* o nome quebra em até duas linhas; passou disso, vira reticências */
 	.name {
+		display: -webkit-box;
 		min-width: 0;
 		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
+		line-height: 1.2;
+		text-align: left;
+		white-space: normal;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
 	}
 
 	.who {

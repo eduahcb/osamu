@@ -1,4 +1,4 @@
-import { expect, test } from './helpers.mjs';
+import { expect, mockHeaders, test } from './helpers.mjs';
 
 const loggedOut = { cookies: [], origins: [] };
 
@@ -82,4 +82,20 @@ test('sem a foto, o avatar volta para o ícone', async ({ page, problems }) => {
 	await expect(menu.locator('img')).toHaveCount(0);
 	await expect(menu.locator('svg')).toBeVisible();
 	problems.length = 0; // a imagem recusada aparece no console; é o esperado
+});
+
+test('um nome longo não passa da barra lateral', async ({ page, problems }) => {
+	const image = 'http://127.0.0.1:5197/avatar.png';
+	await page.route(/\/api\/me$/, (route) =>
+		route.fulfill({
+			json: { id: 1, name: 'Maria Fernanda de Albuquerque Cavalcanti Neto', email: 'm@example.com', image },
+			headers: mockHeaders
+		})
+	);
+	await page.goto('/dashboard');
+	const trigger = await page.getByRole('button', { name: 'Account menu' }).boundingBox();
+	const sidebar = await page.locator('header').first().boundingBox();
+	// O botão fica dentro da barra, com a folga do padding, e não encosta na linha.
+	expect(trigger.x + trigger.width).toBeLessThanOrEqual(sidebar.x + sidebar.width - 8);
+	problems.length = 0;
 });

@@ -105,6 +105,8 @@
 
 	.footer {
 		display: grid;
+		/* sem isto, um nome longo estica a coluna para além da barra */
+		grid-template-columns: minmax(0, 1fr);
 		justify-items: start;
 		gap: var(--space-3);
 		margin-top: auto;
