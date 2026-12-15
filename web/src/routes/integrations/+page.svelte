@@ -7,7 +7,7 @@
 		{
 			name: 'GitHub',
 			icon: 'github',
-			description: 'Pick projects from your account instead of typing local paths.'
+			description: 'Pick projects from your account instead of typing the repository URL.'
 		}
 	];
 </script>

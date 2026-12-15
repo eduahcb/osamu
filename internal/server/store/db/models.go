@@ -91,7 +91,7 @@ type Card struct {
 type Project struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
-	Path      string    `json:"path"`
+	Origin    string    `json:"origin"`
 	CreatedAt time.Time `json:"created_at"`
 }
 

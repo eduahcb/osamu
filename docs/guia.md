@@ -255,7 +255,7 @@ api=http://localhost:8080/api
 json='Content-Type: application/json'
 session='Cookie: osamu_session=COLE_AQUI'   # vale 30 dias
 
-curl -X POST $api/projects -H "$session" -H "$json" -d '{"name":"backend","path":"/tmp/backend"}'
+curl -X POST $api/projects -H "$session" -H "$json" -d '{"origin":"git@github.com:acme/backend.git"}'
 curl -X POST $api/boards -H "$session" -H "$json" -d '{"name":"time"}'
 curl -X POST $api/boards/1/columns -H "$session" -H "$json" -d '{"name":"Especificar"}'
 curl -X POST $api/boards/1/columns -H "$session" -H "$json" -d '{"name":"Planejar"}'
@@ -307,6 +307,9 @@ Com o server (`make dev`) e a tela (`pnpm dev`) no ar, ligue o runner em um terc
 ```bash
 make runner     # usa o .env: chave e modelo
 ```
+
+Antes do primeiro card, diga ao runner onde está o clone de cada projeto (veja
+[Projetos na API](#projetos-na-api)). Sem isso o card falha com o motivo na tela.
 
 1. Em **Skills**, cadastre o passo a passo de uma tarefa (ou importe um `SKILL.md`) e as references.
    Em **Agents**, crie o agente: instruções, skills em ordem, modelo e permissões. Na coluna, escolha-o.
@@ -393,13 +396,30 @@ integrações mostra o GitHub, ainda sem conexão de verdade.
 ## Projetos na API
 
 `GET /api/projects` devolve todos, para o campo de escolha dos cards.
-`GET /api/projects/search?q=&page=` procura no nome e na pasta, 10 por página.
+`GET /api/projects/search?q=&page=` procura no nome e na URL, 10 por página.
+
+Um projeto é um repositório git, identificado pela **URL do `origin`** normalizada: `POST /api/projects`
+recebe só `{"origin": "..."}` e o nome vem do repositório. `git@github.com:o/r.git`,
+`https://github.com/o/r` e `HTTPS://GitHub.com/o/r.git/` viram `github.com/o/r`, então são o mesmo projeto
+(repetir dá 409). O host fica em minúsculas, e o caminho mantém as maiúsculas. Um repositório no disco
+(`/caminho` ou `file://`) também vale, e é como os testes simulam o GitHub. O código está em `internal/gitorigin`.
+
+O server não sabe em que pasta está o clone: isso é de cada runner. O runner lê o mapa
+`$OSAMU_HOME/projects.json` (`~/.osamu/projects.json`), de URL normalizada para pasta, a cada trabalho,
+e confere que a pasta ainda tem aquele `origin`:
+
+```json
+{ "github.com/acme/backend": "/Users/eu/code/backend" }
+```
+
+O comando `osamu project add`, dentro do clone, vai preencher esse arquivo quando a CLI chegar.
+O job que o server manda ao runner leva o `origin`, no lugar do antigo caminho.
 
 ## Tela de projetos
 
 Sem nenhum projeto, a tela convida a conectar o GitHub (ainda sem conexão de verdade) e deixa
-adicionar uma pasta local. Depois, é uma tabela com busca por nome ou pasta. **Remove** pede
-confirmação e só faz o Osamu esquecer o projeto: a pasta não é tocada.
+adicionar pela URL do repositório. Depois, é uma tabela com busca por nome ou URL. **Remove** pede
+confirmação e só faz o Osamu esquecer o projeto: o seu clone não é tocado.
 
 ## Telas de agentes e skills
 

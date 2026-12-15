@@ -8,7 +8,7 @@ SELECT EXISTS (SELECT 1 FROM runs WHERE card_id = $1 AND commit_hash <> '');
 SELECT EXISTS (SELECT 1 FROM runs WHERE card_id = $1 AND review = 'pending');
 
 -- name: GetPublishJob :one
-SELECT r.id AS run_id, c.id AS card_id, c.title, c.description, p.path AS repo_path
+SELECT r.id AS run_id, c.id AS card_id, c.title, c.description, p.origin
 FROM runs r
 JOIN cards c ON c.id = r.card_id
 JOIN projects p ON p.id = c.project_id

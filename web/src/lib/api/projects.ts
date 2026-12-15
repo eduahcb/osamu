@@ -6,15 +6,14 @@ import { http, type RequestOptions } from './http.ts';
 export const ProjectSchema = v.object({
 	id: v.number(),
 	name: v.string(),
-	path: v.string(),
+	origin: v.string(),
 	created_at: v.string()
 });
 
 export const ProjectPageSchema = pageSchema(ProjectSchema);
 
 export const ProjectInputSchema = v.object({
-	name: v.pipe(v.string(), v.trim(), v.nonEmpty('Name is required')),
-	path: v.pipe(v.string(), v.trim(), v.startsWith('/', 'Use an absolute path'))
+	origin: v.pipe(v.string(), v.trim(), v.nonEmpty('Repository URL is required'))
 });
 
 export type Project = v.InferOutput<typeof ProjectSchema>;

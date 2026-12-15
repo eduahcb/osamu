@@ -6,10 +6,12 @@ CREATE TABLE boards (
 );
 
 -- Projetos são cadastrados à parte: um quadro reúne cards de vários deles.
+-- O projeto é o repositório, identificado pela URL do origin já normalizada
+-- (ver internal/gitorigin). A pasta no disco é problema de cada runner.
 CREATE TABLE projects (
     id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name       text        NOT NULL,
-    path       text        NOT NULL UNIQUE,
+    origin     text        NOT NULL UNIQUE,
     created_at timestamptz NOT NULL DEFAULT now()
 );
 

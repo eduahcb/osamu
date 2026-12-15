@@ -3,6 +3,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -18,6 +19,16 @@ type Worker struct {
 	DefaultModel string
 	Timeout      time.Duration
 	GH           string // o "gh" do GitHub; vazio usa o do PATH
+	// Folder acha, nesta máquina, a pasta do clone de um origin (URL normalizada).
+	Folder func(ctx context.Context, origin string) (string, error)
+}
+
+// repo devolve a pasta do clone do projeto do job.
+func (w Worker) repo(ctx context.Context, job protocol.Job) (string, error) {
+	if w.Folder == nil {
+		return "", errors.New("this runner has no projects configured")
+	}
+	return w.Folder(ctx, job.Origin)
 }
 
 // Run nunca devolve erro: a falha vai dentro do Done, para chegar ao server.
@@ -29,7 +40,11 @@ func (w Worker) Run(ctx context.Context, job protocol.Job, emit func(protocol.Ev
 		return w.publish(ctx, job, emit)
 	}
 
-	tree, err := worktree.Prepare(ctx, w.Home, job.RepoPath, job.CardID)
+	repo, err := w.repo(ctx, job)
+	if err != nil {
+		return protocol.Done{Error: err.Error()}
+	}
+	tree, err := worktree.Prepare(ctx, w.Home, repo, job.CardID)
 	if err != nil {
 		return protocol.Done{Error: err.Error()}
 	}
@@ -46,7 +61,7 @@ func (w Worker) Run(ctx context.Context, job protocol.Job, emit func(protocol.Ev
 	}
 
 	// O que já mudou neste card, para uma etapa de revisão saber o que olhar.
-	diff, err := tree.Diff(ctx, job.RepoPath)
+	diff, err := tree.Diff(ctx, repo)
 	if err != nil {
 		return protocol.Done{Error: err.Error()}
 	}
