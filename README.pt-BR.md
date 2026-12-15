@@ -19,7 +19,7 @@ Precisa de Go 1.27, Node 24, pnpm, Docker e git (e do [`gh`](https://cli.github.
 cp .env.example .env   # preencha a chave e o modelo
 pnpm install
 make dev               # banco e server
-pnpm dev               # tela, em http://localhost:5173
+pnpm dev               # tela, em http://localhost:5173 (landing; o app fica em /dashboard)
 make runner            # quem executa os agentes
 ```
 

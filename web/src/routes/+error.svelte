@@ -6,7 +6,7 @@
 <main>
 	<p class="error">{page.status}: {page.error?.message}</p>
 	<p>Is the server running? Try <code>make dev</code>.</p>
-	<a href={resolve('/')}>Back to projects</a>
+	<a href={resolve('/dashboard')}>Back to boards</a>
 </main>
 
 <style>

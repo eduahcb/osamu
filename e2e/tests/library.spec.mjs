@@ -42,7 +42,7 @@ test('tema escuro por padrão, e o claro fica salvo', async ({ page }) => {
 
 	// Mesmo com o sistema no claro, o padrão é o escuro.
 	await page.emulateMedia({ colorScheme: 'light' });
-	await page.goto('/');
+	await page.goto('/dashboard');
 	expect(await theme()).toBe('dark');
 
 	const menu = page.getByRole('button', { name: 'Workspace' });
@@ -56,7 +56,7 @@ test('tema escuro por padrão, e o claro fica salvo', async ({ page }) => {
 });
 
 test('projetos e integrações ficam no menu Workspace', async ({ page }) => {
-	await page.goto('/');
+	await page.goto('/dashboard');
 	const menu = page.getByRole('button', { name: 'Workspace' });
 	const link = page.getByRole('link', { name: 'Integrations', exact: true });
 	await expect(link).toBeHidden();

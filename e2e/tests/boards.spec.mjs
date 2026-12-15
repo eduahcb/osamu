@@ -10,7 +10,7 @@ test('buscar e paginar os quadros', async ({ page }) => {
 	await api('POST', '/boards', { name: 'fora da busca' });
 	const search = page.getByRole('searchbox', { name: 'Search boards' });
 
-	await page.goto('/');
+	await page.goto('/dashboard');
 	await search.pressSequentially('PAGINADO', { delay: 40 });
 	// A busca espera você parar de digitar antes de ir para a URL.
 	await expect(page).toHaveURL(/q=PAGINADO/);
@@ -38,7 +38,7 @@ test('buscar e paginar os quadros', async ({ page }) => {
 });
 
 test('criar um quadro pela modal', async ({ page, problems }) => {
-	await page.goto('/');
+	await page.goto('/dashboard');
 	const open = page.getByRole('button', { name: 'New board' });
 	const dialog = page.getByRole('dialog');
 
@@ -75,7 +75,7 @@ test('passos na primeira vez, aviso depois', async ({ page }) => {
 	);
 	const notice = page.getByRole('status').filter({ hasText: 'yet' });
 
-	await page.goto('/');
+	await page.goto('/dashboard');
 	await expect(page.getByRole('heading', { name: 'Set up your factory' })).toBeVisible();
 	await expect(page.getByRole('table')).toHaveCount(0);
 	await expect(notice).toHaveCount(0);
