@@ -221,7 +221,7 @@ Precisa de Node 24 e pnpm. Com o server no ar (`make dev`), em outro terminal:
 
 ```bash
 pnpm install    # também liga o hook que valida as mensagens de commit
-pnpm dev        # abre em http://localhost:5173
+pnpm dev        # abre em http://localhost:5173 (a landing; o app fica em /dashboard)
 ```
 
 ```bash

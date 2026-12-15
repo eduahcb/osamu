@@ -19,7 +19,7 @@ You need Go 1.27, Node 24, pnpm, Docker and git (plus [`gh`](https://cli.github.
 cp .env.example .env   # fill in your API key and model
 pnpm install
 make dev               # database and server
-pnpm dev               # web app at http://localhost:5173
+pnpm dev               # web app at http://localhost:5173 (landing; o app fica em /dashboard)
 make runner            # the process that runs the agents
 ```
 
