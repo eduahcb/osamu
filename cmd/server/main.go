@@ -66,7 +66,6 @@ func run() error {
 		runs.Changes.Publish()
 		runs.Wake()
 	}
-	runner := hub.Handler(ctx, runs, os.Getenv("OSAMU_RUNNER_TOKEN"))
 
 	// Endereço público do server (o callback do Google volta para ele) e da tela.
 	publicURL := strings.TrimRight(env("OSAMU_PUBLIC_URL", "http://localhost:8080"), "/")
@@ -88,6 +87,13 @@ func run() error {
 	if !login.Service.Configured() {
 		slog.Warn("google login is not configured: set OSAMU_GOOGLE_CLIENT_ID and OSAMU_GOOGLE_CLIENT_SECRET")
 	}
+
+	// O runner entra com uma chave de API (ou com o token fixo, até a CLI substituí-lo).
+	runner := hub.Handler(ctx, runs, os.Getenv("OSAMU_RUNNER_TOKEN"),
+		func(ctx context.Context, key string) (string, error) {
+			u, err := login.Service.AuthenticateKey(ctx, key)
+			return u.Email, err
+		})
 
 	handler, err := api.WithCORS(api.New(ctx, boards, library.NewService(st), runs, runner, login), origins)
 	if err != nil {

@@ -206,11 +206,31 @@ Como funciona, em ordem:
    e só o **hash** dele fica no banco. A sessão vale 30 dias e é renovada com o uso.
 
 As tabelas são `users`, `accounts` (o jeito de entrar) e `sessions`, no modelo do Better Auth. Toda a API
-exige sessão (401 sem ela), menos o login e o WebSocket do runner, que tem o próprio token. `GET /api/me`
+exige sessão ou chave de API (401 sem elas), menos o login e o WebSocket do runner, que confere a própria credencial. `GET /api/me`
 diz quem está logado, e `POST /api/auth/logout` apaga a sessão.
 
 A tela e o server precisam estar no mesmo *site* para o cookie viajar: use `localhost` nos dois, ou `127.0.0.1`
 nos dois. Misturar não funciona.
+
+### Chaves de API
+
+Para a CLI e o runner, que não têm navegador, existe a **chave de API**: pessoal, com o mesmo acesso da sua
+sessão e sem escopos. Você cria em **Settings** (menu da conta), em `/settings/api-keys`, com um nome e uma
+validade opcional (90 dias vêm sugeridos; "Never" também vale).
+
+- O formato é `osu_` + 43 caracteres. A chave inteira aparece **uma vez**, ao criar. O banco guarda só o hash
+  (SHA-256) e os 4 últimos caracteres, que a lista mostra para você reconhecê-la.
+- Vale em `Authorization: Bearer osu_...` em qualquer rota da API. Chave revogada, vencida ou desconhecida dá 401,
+  e uma chave ruim não cai para o cookie.
+- Chave não cria nem revoga chaves (403): isso é só pela sessão do navegador.
+- Rotas: `GET /api/api-keys`, `POST /api/api-keys` (`{"name", "expires_in_days"}`; nulo é "nunca vence") e
+  `DELETE /api/api-keys/{id}` (revoga).
+- O WebSocket do runner aceita a chave. Até a CLI chegar, ponha a chave em `OSAMU_RUNNER_TOKEN` do runner;
+  o server registra no log de quem é a chave que conectou.
+
+```sh
+curl -H "Authorization: Bearer osu_..." http://localhost:8080/api/me
+```
 
 Por enquanto qualquer conta Google entra, e os dados (quadros, projetos, agentes, skills) são de todos.
 Lista de permitidos, times e papéis ficam para depois, assim como e-mail e senha.

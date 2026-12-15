@@ -41,6 +41,9 @@ func New(app context.Context, b *board.Service, lib *library.Service, o *orchest
 		mux.HandleFunc("GET /api/auth/google/callback", a.callback)
 		mux.HandleFunc("POST /api/auth/logout", a.logout)
 		mux.HandleFunc("GET /api/me", a.requireUser(a.me))
+		mux.HandleFunc("GET /api/api-keys", a.requireUser(a.listKeys))
+		mux.HandleFunc("POST /api/api-keys", a.requireUser(a.createKey))
+		mux.HandleFunc("DELETE /api/api-keys/{id}", a.requireUser(a.revokeKey))
 	}
 
 	mux.Handle("GET /api/runner/ws", runner)
@@ -130,9 +133,9 @@ func reply(w http.ResponseWriter, status int, body any, err error) {
 	case err == nil:
 		respond(w, status, body)
 		return
-	case errors.Is(err, board.ErrInvalid):
+	case errors.Is(err, board.ErrInvalid), errors.Is(err, auth.ErrInvalid):
 		status = http.StatusBadRequest
-	case errors.Is(err, board.ErrNotFound):
+	case errors.Is(err, board.ErrNotFound), errors.Is(err, auth.ErrKeyNotFound):
 		status = http.StatusNotFound
 	case errors.Is(err, board.ErrConflict):
 		status = http.StatusConflict

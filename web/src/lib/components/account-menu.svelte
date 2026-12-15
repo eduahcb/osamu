@@ -22,7 +22,8 @@
 
 	const links = [
 		['/projects', 'Projects', 'project'],
-		['/integrations', 'Integrations', 'integration']
+		['/integrations', 'Integrations', 'integration'],
+		['/settings/api-keys', 'Settings', 'settings']
 	] as const;
 	const current = (path: string) => page.url.pathname.startsWith(path);
 

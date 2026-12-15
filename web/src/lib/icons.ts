@@ -19,6 +19,9 @@ import plus from 'pixelarticons/svg/plus.svg?raw';
 import sun from 'pixelarticons/svg/sun.svg?raw';
 import pr from 'pixelarticons/svg/git-pull-request.svg?raw';
 import trash from 'pixelarticons/svg/trash.svg?raw';
+import copy from 'pixelarticons/svg/copy.svg?raw';
+import key from 'pixelarticons/svg/key.svg?raw';
+import settings from 'pixelarticons/svg/settings-cog.svg?raw';
 import logout from 'pixelarticons/svg/logout.svg?raw';
 import user from 'pixelarticons/svg/user.svg?raw';
 import warning from 'pixelarticons/svg/warning-diamond.svg?raw';
@@ -33,15 +36,18 @@ export const icons = {
 	check,
 	clock,
 	close,
+	copy,
 	github,
 	hand,
 	integration,
+	key,
 	loader,
 	moon,
 	more,
 	plus,
 	pr,
 	project,
+	settings,
 	skill,
 	sun,
 	trash,

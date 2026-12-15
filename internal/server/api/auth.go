@@ -30,7 +30,16 @@ type Auth struct {
 	Secure bool
 }
 
-type userKey struct{}
+type (
+	userKey   struct{}
+	viaKeyKey struct{}
+)
+
+// viaKey diz se a requisição entrou com uma chave de API, e não com a sessão.
+func viaKey(ctx context.Context) bool {
+	v, _ := ctx.Value(viaKeyKey{}).(bool)
+	return v
+}
 
 // userFrom devolve quem está logado numa rota atrás do requireUser.
 func userFrom(ctx context.Context) (auth.User, bool) {
@@ -38,14 +47,33 @@ func userFrom(ctx context.Context) (auth.User, bool) {
 	return u, ok
 }
 
-// requireUser responde 401 a quem não tem sessão e passa o usuário adiante.
+// requireUser responde 401 a quem não tem sessão nem chave de API e passa o
+// usuário adiante. Se vier "Authorization: Bearer", só a chave vale: uma chave
+// ruim não cai para o cookie.
 func (a *Auth) requireUser(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		if header := r.Header.Get("Authorization"); header != "" {
+			key, ok := strings.CutPrefix(header, "Bearer ")
+			if !ok {
+				reply(w, 0, nil, auth.ErrUnauthenticated)
+				return
+			}
+			user, err := a.Service.AuthenticateKey(ctx, strings.TrimSpace(key))
+			if err != nil {
+				reply(w, 0, nil, err)
+				return
+			}
+			ctx = context.WithValue(context.WithValue(ctx, userKey{}, user), viaKeyKey{}, true)
+			next(w, r.WithContext(ctx))
+			return
+		}
+
 		var token string
 		if c, err := r.Cookie(sessionCookie); err == nil {
 			token = c.Value
 		}
-		user, renewed, err := a.Service.Authenticate(r.Context(), token)
+		user, renewed, err := a.Service.Authenticate(ctx, token)
 		if err != nil {
 			reply(w, 0, nil, err)
 			return
@@ -53,7 +81,7 @@ func (a *Auth) requireUser(next http.HandlerFunc) http.HandlerFunc {
 		if !renewed.IsZero() {
 			a.setSession(w, token, renewed)
 		}
-		next(w, r.WithContext(context.WithValue(r.Context(), userKey{}, user)))
+		next(w, r.WithContext(context.WithValue(ctx, userKey{}, user)))
 	}
 }
 
