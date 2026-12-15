@@ -42,7 +42,7 @@ O runner faz parte da CLI `osamu` e entra com uma chave de API, não com o naveg
 1. No app, abra **Settings** (menu da conta) e crie uma chave de API. Ela aparece uma única vez.
 2. `osamu login --server http://localhost:8080` pede a chave e a guarda em `~/.osamu/credentials`.
 3. Dentro do clone de cada projeto, rode `osamu project add`. Ele cadastra o repositório pela URL do `origin`.
-4. `make runner` (ou `osamu runner`) conecta e executa os cards. A chave do modelo fica na sua máquina (`osamu config`).
+4. `osamu runner` conecta, avisa `runner is connected` e vai para segundo plano (`osamu runner status|logs|stop`); `make runner` o deixa na tela, para desenvolvimento. Ele executa os cards. A chave do modelo fica na sua máquina (`osamu config`).
 
 O **[Guia do Osamu](docs/guia.md)** explica os conceitos e como usar.
 

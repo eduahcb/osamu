@@ -42,7 +42,7 @@ The runner is part of the `osamu` CLI and signs in with an API key, not a browse
 1. In the app, open **Settings** (account menu) and create an API key. It is shown once.
 2. `osamu login --server http://localhost:8080` asks for the key and stores it in `~/.osamu/credentials`.
 3. Inside the clone of each project, run `osamu project add`. It registers the repository by its `origin` URL.
-4. `make runner` (or `osamu runner`) connects and runs the cards. The model key stays on your machine (`osamu config`).
+4. `osamu runner` connects, prints `runner is connected` and goes to the background (`osamu runner status|logs|stop`); `make runner` keeps it in the foreground for development. It runs the cards. The model key stays on your machine (`osamu config`).
 
 The **[Osamu guide](docs/guia.md)** (in Portuguese) explains the concepts and how to use it.
 

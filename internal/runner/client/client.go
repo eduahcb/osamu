@@ -26,6 +26,8 @@ type Client struct {
 	URL    string // ex.: ws://127.0.0.1:8080/api/runner/ws
 	Token  string
 	Handle Handler
+	// OnConnect é chamado a cada conexão feita. Sem ele, a conexão vai para o log.
+	OnConnect func()
 }
 
 // Run mantém o runner conectado até o contexto acabar, reconectando quando cair.
@@ -66,7 +68,11 @@ func (c Client) session(ctx context.Context) (bool, error) {
 	}
 	defer ws.CloseNow()
 	ws.SetReadLimit(4 << 20)
-	slog.Info("connected", "server", c.URL)
+	if c.OnConnect != nil {
+		c.OnConnect()
+	} else {
+		slog.Info("connected", "server", c.URL)
+	}
 
 	// Se a conexão cair, o trabalho em andamento é cancelado junto.
 	ctx, cancelSession := context.WithCancel(ctx)

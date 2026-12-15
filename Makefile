@@ -34,7 +34,7 @@ web:
 .PHONY: web
 
 runner:
-	go run ./cmd/osamu runner --env-file .env
+	go run ./cmd/osamu runner --foreground --env-file .env
 
 .PHONY: runner
 

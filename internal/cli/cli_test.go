@@ -188,7 +188,7 @@ func TestLoginRefusals(t *testing.T) {
 
 func TestCommandsNeedALogin(t *testing.T) {
 	isolate(t)
-	for _, args := range [][]string{{"project", "add"}, {"runner"}} {
+	for _, args := range [][]string{{"project", "add"}, {"runner"}, {"runner", "--foreground"}} {
 		_, _, err := osamu(t, "", args...)
 		if !errors.Is(err, ErrNotLoggedIn) || !strings.Contains(err.Error(), "osamu login") {
 			t.Errorf("%v without a login: %v", args, err)
@@ -364,7 +364,7 @@ func TestRunnerStopsWhenTheKeyIsRejected(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := osamu(t, "", "runner")
+		_, _, err := osamu(t, "", "runner", "--foreground")
 		done <- err
 	}()
 	select {
@@ -377,12 +377,30 @@ func TestRunnerStopsWhenTheKeyIsRejected(t *testing.T) {
 	}
 }
 
+// syncBuffer deixa o teste ler a saída enquanto o comando ainda escreve nela.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
 func TestRunnerConnectsAndStops(t *testing.T) {
 	isolate(t)
 	srv := loggedIn(t)
-	var out, errOut bytes.Buffer
+	var out, errOut syncBuffer
 	root := NewRoot(strings.NewReader(""), &out, &errOut)
-	root.SetArgs([]string{"runner", "--executor", "claude"})
+	root.SetArgs([]string{"runner", "--foreground", "--executor", "claude"})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- root.ExecuteContext(ctx) }()
@@ -392,7 +410,12 @@ func TestRunnerConnectsAndStops(t *testing.T) {
 	for !strings.Contains(out.String(), "connecting to "+srv.URL) && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	time.Sleep(200 * time.Millisecond)
+	for !strings.Contains(out.String(), "runner is connected to "+srv.URL) && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.Contains(out.String(), "runner is connected to "+srv.URL+". Waiting for cards") {
+		t.Fatalf("no \"runner is connected\" message:\n%s", out.String())
+	}
 	cancel()
 	select {
 	case err := <-done:
@@ -449,7 +472,7 @@ func TestExecRefusals(t *testing.T) {
 		"models, no url": {"models"},
 		"bad env file":   {"models", "--env-file", t.TempDir()},
 		"exec bad env":   {"exec", "--repo", ".", "--prompt", "x", "--env-file", t.TempDir()},
-		"runner bad env": {"runner", "--env-file", t.TempDir()},
+		"runner bad env": {"runner", "--foreground", "--env-file", t.TempDir()},
 	} {
 		if _, _, err := osamu(t, "", args...); err == nil {
 			t.Errorf("%s was accepted", name)

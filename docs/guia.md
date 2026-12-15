@@ -342,7 +342,7 @@ responde 404 e a drawer avisa "This server has no CLI builds".
 ### O runner como serviço (systemd)
 
 Para um runner que fica ligado numa VPS ou numa máquina sua, depois de `osamu login` e `osamu project add`
-com o mesmo usuário. Salve como `/etc/systemd/system/osamu-runner.service`, troque `eu` e o caminho:
+com o mesmo usuário. O serviço usa `--foreground`: o systemd é quem cuida do processo. Salve como `/etc/systemd/system/osamu-runner.service`, troque `eu` e o caminho:
 
 ```ini
 [Unit]
@@ -352,7 +352,7 @@ Wants=network-online.target
 
 [Service]
 User=eu
-ExecStart=/home/eu/.local/bin/osamu runner
+ExecStart=/home/eu/.local/bin/osamu runner --foreground
 Restart=always
 RestartSec=5
 
@@ -376,7 +376,9 @@ Todo comando funciona sem tela, e os que devolvem dados aceitam `--json`.
 | `osamu config set\|get\|list` | Provedor e chave do **modelo** (`base-url`, `api-key`, `model`), em `~/.osamu/config.json` (0600). O server nunca as vê. `OSAMU_BASE_URL`, `OSAMU_API_KEY` e `OSAMU_MODEL` valem mais que o arquivo |
 | `osamu project add [pasta]` | Cadastra o repositório e liga o projeto a este clone |
 | `osamu card create\|move\|show\|list` | Cria, move, mostra e lista cards (veja abaixo) |
-| `osamu runner` | Conecta ao server com a chave e executa os cards. Sem rede, tenta de novo com espera crescente (até 30 s). Chave recusada: para e manda rodar `osamu login` |
+| `osamu runner` | Conecta ao server com a chave, avisa `runner is connected` e passa para **segundo plano**, devolvendo o terminal. Se o server estiver fora do ar (ou não responder em 10 s) ou a chave for recusada, falha na hora dizendo o motivo, e não sobe |
+| `osamu runner status [--json]` · `logs [-f] [-n 50]` · `stop` | Vê se está rodando (pid, desde quando), lê o log e o encerra. `stop` cancela a execução em andamento antes de sair |
+| `osamu runner --foreground` | Fica neste terminal, com os eventos na tela (Ctrl+C sai). É o que o systemd e o `make runner` usam. Sem rede, tenta de novo com espera crescente (até 30 s); chave recusada: para e manda rodar `osamu login` |
 | `osamu exec --repo --prompt` | Roda um pedido numa pasta, sem server |
 | `osamu models` | Lista os modelos do provedor configurado |
 
@@ -442,10 +444,15 @@ go run ./cmd/osamu login --key osu_...
 # 2. Dentro do clone de cada projeto, registre-o (cadastra no server e anota a pasta):
 cd ~/code/backend && osamu project add
 # 3. Ligue o runner:
-osamu runner       # em desenvolvimento: make runner (usa o .env para o modelo)
+osamu runner       # conecta e volta ao terminal; em desenvolvimento: make runner (fica na tela, usa o .env)
 ```
 
 `osamu` é o binário de `cmd/osamu` (`go build -o osamu ./cmd/osamu`); com `go run ./cmd/osamu` vale o mesmo.
+
+O runner em segundo plano guarda o pid em `~/.osamu/runner.pid` e o log em `~/.osamu/runner.log` (0600, trocado
+por `runner.log.1` ao passar de 5 MB). O `stop` só envia o sinal se o pid for mesmo de um `osamu runner`: um arquivo
+que sobrou de antes de reiniciar a máquina é ignorado. Ele sobrevive ao fechar o terminal, mas não ao reiniciar a
+máquina: para isso, use o serviço do systemd acima.
 
 Antes do primeiro card, diga ao runner onde está o clone de cada projeto (veja
 [Projetos na API](#projetos-na-api)). Sem isso o card falha com o motivo na tela.
