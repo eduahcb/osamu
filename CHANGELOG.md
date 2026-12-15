@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.3.0](https://github.com/eduahcb/osamu/compare/v0.2.0...v0.3.0) (2026-12-15)
+
+
+### Features
+
+* apagar o card pelo menu, com confirmação ([#39](https://github.com/eduahcb/osamu/issues/39)) ([17f3335](https://github.com/eduahcb/osamu/commit/17f3335de6b33502daf7c22841128b589ce1d509))
+* avatar com a foto do Google e Sign out no menu da conta ([#45](https://github.com/eduahcb/osamu/issues/45)) ([af4a019](https://github.com/eduahcb/osamu/commit/af4a01956024cb309494d2d94e215d86b08ae6e5))
+* criar card em uma modal ([#38](https://github.com/eduahcb/osamu/issues/38)) ([8af8aac](https://github.com/eduahcb/osamu/commit/8af8aacce74050514c7df1a29553a04ac78bbeaa))
+* landing em / e o app em /dashboard ([#41](https://github.com/eduahcb/osamu/issues/41)) ([25133d7](https://github.com/eduahcb/osamu/commit/25133d7542176e2ff45351d870d90f8a71dc223c))
+* login com o Google e sessões no server ([#42](https://github.com/eduahcb/osamu/issues/42)) ([97094f7](https://github.com/eduahcb/osamu/commit/97094f716eafe0d69a53b74eb4bab071a5e3c616))
+* login na tela e API exigindo sessão ([#43](https://github.com/eduahcb/osamu/issues/43)) ([22c3dff](https://github.com/eduahcb/osamu/commit/22c3dff8ddcc0d9d25c628837ef3bc45722c587c))
+* novo layout do card no quadro ([#37](https://github.com/eduahcb/osamu/issues/37)) ([f177867](https://github.com/eduahcb/osamu/commit/f177867cd353a009393aaeb206f5028492bfd897))
+* tokens gastos em cada card ([#35](https://github.com/eduahcb/osamu/issues/35)) ([18ee4d1](https://github.com/eduahcb/osamu/commit/18ee4d14ad23e321e04e8f7527596be86e4b0603))
+
+
+### Improvements
+
+* renomeia repository para project ([#40](https://github.com/eduahcb/osamu/issues/40)) ([10e29b0](https://github.com/eduahcb/osamu/commit/10e29b0d6043d272fc799b6c5cc89987d2a09b0f))
+
 ## [0.2.0](https://github.com/eduahcb/osamu/compare/v0.1.0...v0.2.0) (2026-12-13)
 
 
