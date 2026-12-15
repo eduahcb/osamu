@@ -120,3 +120,27 @@ func TestErrors(t *testing.T) {
 		t.Errorf("Content-Type errado = %d, quero 400", res.StatusCode)
 	}
 }
+
+func TestGetCard(t *testing.T) {
+	srv := newServer(t)
+	var b, p, col, card struct {
+		ID      int64  `json:"id"`
+		Title   string `json:"title"`
+		BoardID int64  `json:"board_id"`
+	}
+	call(t, srv, "POST", "/api/boards", `{"name":"team"}`, 201, &b)
+	call(t, srv, "POST", "/api/projects", `{"origin":"git@github.com:acme/backend.git"}`, 201, &p)
+	call(t, srv, "POST", fmt.Sprintf("/api/boards/%d/columns", b.ID), `{"name":"Todo"}`, 201, &col)
+	call(t, srv, "POST", fmt.Sprintf("/api/columns/%d/cards", col.ID), fmt.Sprintf(`{"title":"Fix login","project_id":%d}`, p.ID), 201, &card)
+
+	var got struct {
+		ID      int64  `json:"id"`
+		Title   string `json:"title"`
+		BoardID int64  `json:"board_id"`
+	}
+	call(t, srv, "GET", fmt.Sprintf("/api/cards/%d", card.ID), "", 200, &got)
+	if got.ID != card.ID || got.Title != "Fix login" || got.BoardID != b.ID {
+		t.Fatalf("card = %+v", got)
+	}
+	call(t, srv, "GET", "/api/cards/999999", "", 404, nil)
+}

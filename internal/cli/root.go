@@ -49,7 +49,7 @@ func NewRoot(in io.Reader, out, errOut io.Writer) *cobra.Command {
 	root.SetErr(errOut)
 	root.AddCommand(
 		loginCmd(s), logoutCmd(s), configCmd(s), projectCmd(s),
-		runnerCmd(s), execCmd(s), modelsCmd(s),
+		cardCmd(s), runnerCmd(s), execCmd(s), modelsCmd(s),
 	)
 	return root
 }

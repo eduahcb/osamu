@@ -158,6 +158,16 @@ func (h *handler) createCard(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusCreated, out, err)
 }
 
+func (h *handler) getCard(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		reply(w, 0, nil, err)
+		return
+	}
+	out, err := h.board.GetCard(r.Context(), id)
+	reply(w, http.StatusOK, out, err)
+}
+
 func (h *handler) updateCard(w http.ResponseWriter, r *http.Request) {
 	// Os campos são ponteiros para distinguir "não enviado" de "enviado vazio".
 	var in board.CardChanges
