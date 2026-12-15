@@ -88,8 +88,8 @@ func run() error {
 		slog.Warn("google login is not configured: set OSAMU_GOOGLE_CLIENT_ID and OSAMU_GOOGLE_CLIENT_SECRET")
 	}
 
-	// O runner entra com uma chave de API (ou com o token fixo, até a CLI substituí-lo).
-	runner := hub.Handler(ctx, runs, os.Getenv("OSAMU_RUNNER_TOKEN"),
+	// O runner entra com a chave de API do dono.
+	runner := hub.Handler(ctx, runs,
 		func(ctx context.Context, key string) (string, error) {
 			u, err := login.Service.AuthenticateKey(ctx, key)
 			return u.Email, err

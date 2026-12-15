@@ -1,4 +1,4 @@
-// Recria o banco de teste, compila server e runner e sobe o server.
+// Recria o banco de teste, compila o server e o osamu (CLI e runner) e sobe o server.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,7 @@ await admin.query('DROP DATABASE IF EXISTS osamu_e2e WITH (FORCE)');
 await admin.query('CREATE DATABASE osamu_e2e');
 await admin.end();
 
-for (const name of ['server', 'runner']) {
+for (const name of ['server', 'osamu']) {
 	execFileSync('go', ['build', '-o', `${here}.bin/${name}`, `./cmd/${name}`], {
 		cwd: root,
 		stdio: 'inherit'

@@ -20,7 +20,7 @@ cp .env.example .env   # fill in your API key, model and Google credentials
 pnpm install
 make dev               # database and server
 pnpm dev               # web app at http://localhost:5173 (landing page; the app is at /dashboard)
-make runner            # the process that runs the agents
+make runner            # the process that runs the agents (see below)
 ```
 
 ### Signing in
@@ -33,6 +33,15 @@ Osamu signs you in with Google, so you need your own OAuth client (it takes a co
 4. Open **http://localhost:5173** (use `localhost`, not `127.0.0.1`: the session cookie only travels between addresses of the same site) and click **Sign in with Google**.
 
 Without the credentials the server still starts, and signing in answers with what is missing.
+
+### Connecting the runner
+
+The runner is part of the `osamu` CLI and signs in with an API key, not a browser:
+
+1. In the app, open **Settings** (account menu) and create an API key. It is shown once.
+2. `go run ./cmd/osamu login --key osu_...` stores it in `~/.osamu/credentials`.
+3. Inside the clone of each project, run `osamu project add`. It registers the repository by its `origin` URL.
+4. `make runner` (or `osamu runner`) connects and runs the cards. The model key stays on your machine (`osamu config`).
 
 The **[Osamu guide](docs/guia.md)** (in Portuguese) explains the concepts and how to use it.
 

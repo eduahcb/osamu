@@ -65,22 +65,18 @@ export const test = base.extend({
 			'#!/bin/sh\n[ "$2" = create ] && echo https://github.example/pull/1\nexit 0\n',
 			{ mode: 0o700 }
 		);
-		writeFileSync(join(home, 'projects.json'), JSON.stringify({ [project.origin]: project.path }));
 		await use(async () => {
-			// O runner entra com uma chave de API, como o de verdade.
+			// Como uma pessoa faria: cria uma chave, entra com a CLI e registra o clone.
 			const { key } = await api('POST', '/api-keys', { name: 'runner', expires_in_days: null });
-			runner = spawn(`${e2e}.bin/runner`, ['--connect'], {
+			const env = { PATH: `${home}:${process.env.PATH}`, HOME: home, OSAMU_HOME: home };
+			const osamu = (...args) =>
+				execFileSync(`${e2e}.bin/osamu`, args, { cwd: project.path, env, stdio: 'pipe' });
+			osamu('login', '--server', 'http://127.0.0.1:8081', '--key', key);
+			osamu('project', 'add');
+			runner = spawn(`${e2e}.bin/osamu`, ['runner'], {
 				cwd: `${e2e}.tmp`,
 				stdio: 'ignore',
-				env: {
-					PATH: `${home}:${process.env.PATH}`,
-					HOME: home,
-					OSAMU_HOME: home,
-					OSAMU_BASE_URL: 'http://127.0.0.1:5198',
-					OSAMU_MODEL: 'falso',
-					OSAMU_RUNNER_TOKEN: key,
-					OSAMU_SERVER_URL: 'ws://127.0.0.1:8081/api/runner/ws'
-				}
+				env: { ...env, OSAMU_BASE_URL: 'http://127.0.0.1:5198', OSAMU_MODEL: 'falso' }
 			});
 		});
 		if (runner) {

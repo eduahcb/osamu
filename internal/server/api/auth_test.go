@@ -50,7 +50,7 @@ func newLoginRig(t *testing.T, configured bool) *loginRig {
 	}
 	service := auth.NewService(st, cfg)
 	runs := orchestrator.New(st)
-	runner := hub.Handler(context.Background(), runs, "", func(ctx context.Context, key string) (string, error) {
+	runner := hub.Handler(context.Background(), runs, func(ctx context.Context, key string) (string, error) {
 		u, err := service.AuthenticateKey(ctx, key)
 		return u.Email, err
 	})
