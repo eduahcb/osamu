@@ -38,9 +38,9 @@ inclusive local.
 
 ## Capabilities and Constraints
 
-- Telas: quadros, quadro, projetos, skills e agentes.
-- Hoje roda localmente, para uma pessoa, sem login e sem sandbox. A participação de várias pessoas
-  depende de login e times, que ainda não existem.
+- Telas: landing pública, dashboard (quadros), quadro, projetos, skills e agentes.
+- Hoje roda localmente e sem sandbox. A entrada é por login com o Google, mas os dados são de todos:
+  a participação de várias pessoas ainda depende de lista de permitidos, times e papéis.
 - Interface em inglês; documentação em português; README em inglês e português.
 - Front em SvelteKit, renderizado no cliente, com CSS puro e design tokens, sem biblioteca de
   componentes.

@@ -183,6 +183,38 @@ Para entender o runtime pelo código, leia em `internal/runner/executor/agentrun
 O que você pede e os arquivos lidos são enviados ao provedor do modelo. Em planos gratuitos, esse
 conteúdo pode ser usado para treinamento.
 
+## Login
+
+O Osamu entra com o Google (OAuth 2.0 com OpenID Connect). Para usar localmente você cria o seu cliente
+OAuth, como o `README` explica, e preenche `OSAMU_GOOGLE_CLIENT_ID` e `OSAMU_GOOGLE_CLIENT_SECRET`.
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `OSAMU_GOOGLE_CLIENT_ID`, `OSAMU_GOOGLE_CLIENT_SECRET` | vazio | As credenciais do Google. Sem elas o login responde 503 |
+| `OSAMU_PUBLIC_URL` | `http://localhost:8080` | Onde o navegador enxerga o server. O callback do Google é esta URL + `/api/auth/google/callback`. Com `https`, os cookies ganham `Secure` |
+| `OSAMU_WEB_URL` | `http://localhost:5173` | Para onde o navegador volta depois do login |
+| `OSAMU_OIDC_ISSUER` | `https://accounts.google.com` | O emissor OpenID. Só muda nos testes, que usam um Google de mentira |
+
+Como funciona, em ordem:
+
+1. O botão da landing abre `GET /api/auth/google`. O server guarda `state`, um verificador PKCE e um `nonce`
+   num cookie curto e manda o navegador ao Google.
+2. O Google volta em `GET /api/auth/google/callback`. O server confere o `state`, troca o código pelo `id_token`
+   e valida a assinatura, o emissor, a audiência, a validade e o `nonce`. O e-mail precisa estar verificado.
+3. A pessoa é achada pelo `sub` do Google, e não pelo e-mail, que pode mudar. No primeiro acesso ela é cadastrada.
+4. O server abre uma **sessão**: um token aleatório vai no cookie `osamu_session` (`HttpOnly`, `SameSite=Lax`),
+   e só o **hash** dele fica no banco. A sessão vale 30 dias e é renovada com o uso.
+
+As tabelas são `users`, `accounts` (o jeito de entrar) e `sessions`, no modelo do Better Auth. Toda a API
+exige sessão (401 sem ela), menos o login e o WebSocket do runner, que tem o próprio token. `GET /api/me`
+diz quem está logado, e `POST /api/auth/logout` apaga a sessão.
+
+A tela e o server precisam estar no mesmo *site* para o cookie viajar: use `localhost` nos dois, ou `127.0.0.1`
+nos dois. Misturar não funciona.
+
+Por enquanto qualquer conta Google entra, e os dados (quadros, projetos, agentes, skills) são de todos.
+Lista de permitidos, times e papéis ficam para depois, assim como e-mail e senha.
+
 ## O kanban (API)
 
 Precisa também de Docker, para o PostgreSQL 18.
@@ -195,22 +227,24 @@ make db-stop    # desliga o banco
 make db-reset   # apaga o banco e o volume (pede confirmação)
 ```
 
-Em outro terminal, monte um quadro (os ids abaixo valem para um banco recém-criado):
+Em outro terminal, monte um quadro (os ids abaixo valem para um banco recém-criado). A API exige sessão:
+entre pela tela, abra as ferramentas do navegador e copie o valor do cookie `osamu_session`.
 
 ```bash
-api=http://127.0.0.1:8080/api
+api=http://localhost:8080/api
 json='Content-Type: application/json'
+session='Cookie: osamu_session=COLE_AQUI'   # vale 30 dias
 
-curl -X POST $api/projects -H "$json" -d '{"name":"backend","path":"/tmp/backend"}'
-curl -X POST $api/boards -H "$json" -d '{"name":"time"}'
-curl -X POST $api/boards/1/columns -H "$json" -d '{"name":"Especificar"}'
-curl -X POST $api/boards/1/columns -H "$json" -d '{"name":"Planejar"}'
-curl -X POST $api/columns/1/cards -H "$json" -d '{"title":"Adicionar login","project_id":1}'
-curl -X POST $api/cards/1/move -H "$json" -d '{"column_id":2,"position":0}'
-curl $api/boards/1
+curl -X POST $api/projects -H "$session" -H "$json" -d '{"name":"backend","path":"/tmp/backend"}'
+curl -X POST $api/boards -H "$session" -H "$json" -d '{"name":"time"}'
+curl -X POST $api/boards/1/columns -H "$session" -H "$json" -d '{"name":"Especificar"}'
+curl -X POST $api/boards/1/columns -H "$session" -H "$json" -d '{"name":"Planejar"}'
+curl -X POST $api/columns/1/cards -H "$session" -H "$json" -d '{"title":"Adicionar login","project_id":1}'
+curl -X POST $api/cards/1/move -H "$session" -H "$json" -d '{"column_id":2,"position":0}'
+curl -H "$session" $api/boards/1
 ```
 
-A API não tem login. Ela escuta só na sua máquina e **não deve ser exposta na internet**.
+A API escuta só na sua máquina e **não deve ser exposta na internet**: o login existe, mas qualquer conta Google entra.
 
 Ordem de leitura do código, em `internal/server/`: `store/migrations`, `store/queries`, `board`, `api`,
 e por fim `cmd/server/main.go`.
@@ -236,7 +270,7 @@ pnpm build      # gera os arquivos estáticos em web/build
 Nomes de arquivo usam kebab-case (`card-dialog.svelte`), e o lint recusa os demais.
 A tela chama o server pelo endereço em `API_URL` (`web/.env`, gravado no build). O server só aceita,
 pelo navegador, as origens em `OSAMU_ALLOWED_ORIGINS`. Os valores padrão já funcionam localmente.
-Isso não substitui login. O server ainda não entrega a tela pronta em produção.
+O server ainda não entrega a tela pronta em produção.
 
 O projeto configura o MCP oficial do Svelte em `.mcp.json`, para assistentes de código consultarem a documentação.
 
@@ -331,7 +365,7 @@ rodar (projeto, agente ou skill) vira um aviso no canto da tela.
 
 ## Menu e integrações
 
-Projects, Integrations e a troca de tema ficam no menu **Workspace**, no rodapé. A tela de
+Projects, Integrations e a troca de tema ficam no menu **Workspace**, no rodapé, e ao lado dele fica o **Sign out**. A tela de
 integrações mostra o GitHub, ainda sem conexão de verdade.
 
 ## Projetos na API
@@ -375,9 +409,11 @@ se ela for cancelada). Custo em dinheiro não é calculado.
 |---|---|
 | `make cover` | testes em Go, com cobertura (precisa do `make db`) |
 | `pnpm test:coverage` | testes unitários do front, com cobertura |
-| `make e2e` | navegador de verdade, com server, runner, banco e git; só o modelo é falso |
+| `make e2e` | navegador de verdade, com server, runner, banco e git; só o modelo e o Google são falsos |
 
-O e2e usa as portas 8081, 5198 e 5199 e o banco `osamu_e2e`, então não mexe no seu ambiente.
+O e2e usa as portas 8081, 5197 (o Google falso), 5198 (o modelo falso) e 5199 e o banco `osamu_e2e`, então não mexe
+no seu ambiente. O login do e2e passa pelo fluxo de verdade: um `login.mjs` entra uma vez e todos os testes
+começam logados.
 O CI (`.github/workflows/ci.yml`) roda os três em cada PR. A cobertura mínima é 85% no Go e 90%
 nas linhas da lógica do front; as telas são cobertas pelo e2e.
 

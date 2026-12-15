@@ -198,7 +198,8 @@ inteiro abre com o clique; pelo teclado, o título é o botão.
 
 Ícone e nome. A página atual é um bloco verde. O menu principal é o do trabalho (Boards, Agents,
 Skills). No rodapé, o avatar **Workspace** abre o que se mexe pouco (Projects, Integrations e o
-tema); abaixo dele, o estado do runner, sempre visível.
+tema); abaixo dele, o **Sign out** e o estado do runner, sempre visíveis. A landing (`/`) é pública e não tem
+esta navegação: só o título, uma frase e o botão de entrar.
 
 ### Card dialog
 
