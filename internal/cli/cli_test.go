@@ -492,3 +492,10 @@ func TestEventPrinting(t *testing.T) {
 		t.Error("describeInput of nothing")
 	}
 }
+
+func TestVersion(t *testing.T) {
+	out, _, err := osamu(t, "", "--version")
+	if err != nil || !strings.Contains(out, "osamu version "+Version) {
+		t.Fatalf("--version = %q, %v", out, err)
+	}
+}

@@ -1,0 +1,30 @@
+# Anexa o binário `osamu` a cada release. Quem cria a release e o changelog é o
+# release-please; o goreleaser só compila e envia os arquivos.
+version: 2
+project_name: osamu
+
+builds:
+  - id: osamu
+    main: ./cmd/osamu
+    binary: osamu
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w -X github.com/eduahcb/osamu/internal/cli.Version={{ .Version }}
+
+archives:
+  - formats: [tar.gz]
+    # Sem a versão no nome: o install.sh baixa de releases/latest/download/.
+    name_template: "osamu_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  disable: true
+
+release:
+  # A release já existe (criada pelo release-please): mantém as notas e só anexa os arquivos.
+  mode: keep-existing

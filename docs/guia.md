@@ -303,6 +303,47 @@ As mensagens seguem o padrão [Conventional Commits](https://www.conventionalcom
 como `feat: ...` e `fix: ...`, e o commitlint recusa as demais. O release-please usa essas mensagens
 para calcular a versão e abrir um pull request de release no GitHub.
 
+## Instalar a CLI
+
+```bash
+curl -fsSL http://localhost:5173/install.sh | sh      # use o endereço da sua tela
+```
+
+O `install.sh` fica em `web/static/` e sai pela própria tela, sem rota no server. Ele detecta macOS ou Linux
+e amd64 ou arm64, baixa o arquivo da última release no GitHub, **confere o checksum** (`checksums.txt`) e instala
+em `~/.local/bin`, sem `sudo`. Não mexe no seu `.zshrc`: se a pasta não estiver no `PATH`, ele mostra a linha
+`export PATH=...` para você colar. Variáveis: `OSAMU_VERSION` (ex.: `v0.3.0`), `OSAMU_INSTALL_DIR`,
+`OSAMU_REPO` e `OSAMU_DOWNLOAD_URL` (um espelho). Windows não tem binário. Confira com `osamu --version`.
+
+Os binários vêm do **goreleaser** (`.goreleaser.yaml`): quando o release-please cria uma release, o workflow
+`release-please` compila o `osamu` (macOS e Linux, amd64 e arm64) e anexa os arquivos a ela. Para testar sem
+publicar: `goreleaser release --snapshot --clean --skip=publish` e `scripts/test-install.sh` (o CI faz o mesmo).
+
+### O runner como serviço (systemd)
+
+Para um runner que fica ligado numa VPS ou numa máquina sua, depois de `osamu login` e `osamu project add`
+com o mesmo usuário. Salve como `/etc/systemd/system/osamu-runner.service`, troque `eu` e o caminho:
+
+```ini
+[Unit]
+Description=Osamu runner
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=eu
+ExecStart=/home/eu/.local/bin/osamu runner
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`sudo systemctl enable --now osamu-runner` liga, e `journalctl -u osamu-runner -f` mostra o log. O serviço lê
+`~/.osamu` do usuário `eu`. Se a chave for revogada, o runner sai com a mensagem para rodar `osamu login`
+(e o `Restart=always` tenta de novo a cada 5 s até você entrar).
+
 ## A CLI `osamu`
 
 Um só binário (`cmd/osamu`, com [cobra](https://cobra.dev)) faz a CLI e o runner. O server é outro binário (`cmd/server`).

@@ -7,6 +7,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// Version é a versão do binário. O goreleaser a preenche; num build comum fica "dev".
+var Version = "dev"
+
 // streams é por onde os comandos leem e escrevem; os testes trocam por buffers.
 type streams struct {
 	in  io.Reader
@@ -37,6 +40,7 @@ func NewRoot(in io.Reader, out, errOut io.Writer) *cobra.Command {
 		Long: "Osamu orquestra agentes no fluxo de desenvolvimento.\n" +
 			"Crie uma chave de API em Settings na tela, entre com `osamu login`\n" +
 			"e ligue o runner com `osamu runner`.",
+		Version:       Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
