@@ -13,8 +13,9 @@ export default defineConfig({
 		// O globalSetup entra uma vez e grava a sessão: todo teste já começa logado.
 		storageState: stateFile,
 		baseURL: 'http://127.0.0.1:5199',
-		// Localmente usa o Chrome instalado; no CI, o Chromium do Playwright.
-		channel: process.env.CI ? undefined : 'chrome',
+		// O Chrome instalado, também no CI: a imagem do runner já o traz. Baixar o Chromium do
+		// Playwright com `--with-deps` passava pelo apt, que chegou a travar o job por 10 minutos.
+		channel: 'chrome',
 		screenshot: 'only-on-failure'
 	},
 	webServer: [
