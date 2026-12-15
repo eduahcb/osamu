@@ -226,6 +226,9 @@ validade opcional (90 dias vêm sugeridos; "Never" também vale).
 - Vale em `Authorization: Bearer osu_...` em qualquer rota da API. Chave revogada, vencida ou desconhecida dá 401,
   e uma chave ruim não cai para o cookie.
 - Chave não cria nem revoga chaves (403): isso é só pela sessão do navegador.
+- O botão **CLI setup**, na mesma página, abre uma drawer com os três passos (instalar, `osamu login --server`,
+  `osamu project add`), cada um com um botão de copiar, e a lista de downloads por plataforma. Os endereços são os
+  reais da tela e do server, e nenhum comando leva a chave. O passo do runner não está lá.
 - Rotas: `GET /api/api-keys`, `POST /api/api-keys` (`{"name", "expires_in_days"}`; nulo é "nunca vence") e
   `DELETE /api/api-keys/{id}` (revoga).
 - O WebSocket do runner exige a chave (não há mais `OSAMU_RUNNER_TOKEN`); o server registra no log de
