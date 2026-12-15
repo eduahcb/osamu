@@ -5,8 +5,8 @@ CREATE TABLE boards (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Repositórios são cadastrados à parte: um quadro reúne cards de vários deles.
-CREATE TABLE repositories (
+-- Projetos são cadastrados à parte: um quadro reúne cards de vários deles.
+CREATE TABLE projects (
     id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name       text        NOT NULL,
     path       text        NOT NULL UNIQUE,
@@ -27,8 +27,8 @@ CREATE TABLE cards (
     id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     board_id      bigint      NOT NULL REFERENCES boards (id) ON DELETE CASCADE,
     column_id     bigint      NOT NULL,
-    -- cada card trabalha em exatamente um repositório
-    repository_id bigint      NOT NULL REFERENCES repositories (id),
+    -- cada card trabalha em exatamente um projeto
+    project_id bigint      NOT NULL REFERENCES projects (id),
     title         text        NOT NULL,
     description   text        NOT NULL DEFAULT '',
     position      integer     NOT NULL,
@@ -41,10 +41,10 @@ CREATE TABLE cards (
 CREATE INDEX board_columns_board_idx ON board_columns (board_id, position);
 CREATE INDEX cards_column_idx ON cards (column_id, position);
 CREATE INDEX cards_board_idx ON cards (board_id);
-CREATE INDEX cards_repository_idx ON cards (repository_id);
+CREATE INDEX cards_project_idx ON cards (project_id);
 
 -- +goose Down
 DROP TABLE cards;
 DROP TABLE board_columns;
-DROP TABLE repositories;
+DROP TABLE projects;
 DROP TABLE boards;

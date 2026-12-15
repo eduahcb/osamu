@@ -11,7 +11,7 @@ SELECT EXISTS (SELECT 1 FROM runs WHERE card_id = $1 AND review = 'pending');
 SELECT r.id AS run_id, c.id AS card_id, c.title, c.description, p.path AS repo_path
 FROM runs r
 JOIN cards c ON c.id = r.card_id
-JOIN repositories p ON p.id = c.repository_id
+JOIN projects p ON p.id = c.project_id
 WHERE r.id = $1;
 
 -- name: SetCardPR :exec

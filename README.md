@@ -5,7 +5,7 @@
 An open source product factory that orchestrates AI agents across the development flow: a kanban
 board where each column can have an agent, powered by its own Agent Runtime.
 
-- **Your own board:** you create the columns; each card works on one git repository.
+- **Your own board:** you create the columns; each card works on one project (a git repository).
 - **Versioned agents and skills**, each with its model and permissions.
 - **A flow you control:** documents per step (such as a plan), approval or automatic advance.
 - **Isolated work:** every card gets a git worktree and a branch; a pull request is only opened when you ask.

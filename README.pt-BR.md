@@ -5,7 +5,7 @@
 Product factory open source para orquestrar agentes de IA no fluxo de desenvolvimento: um kanban em
 que cada coluna pode ter um agente, com um Agent Runtime próprio.
 
-- **Quadro livre:** você cria as colunas; cada card trabalha em um repositório git.
+- **Quadro livre:** você cria as colunas; cada card trabalha em um projeto (um repositório git).
 - **Agentes e skills** versionados, com modelo e permissões.
 - **Fluxo com controle:** documentos por etapa (como um plano), aprovação ou avanço automático.
 - **Trabalho isolado:** cada card tem um git worktree e uma branch; o PR só é aberto quando você pede.

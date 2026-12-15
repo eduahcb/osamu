@@ -12,7 +12,7 @@ func TestListsAndEdits(t *testing.T) {
 	if boards.Items == nil || len(boards.Items) != 0 || boards.Total != 0 {
 		t.Errorf("quadros no começo: %+v", boards)
 	}
-	for _, path := range []string{"/api/repositories", "/api/skills", "/api/agents"} {
+	for _, path := range []string{"/api/projects", "/api/skills", "/api/agents"} {
 		var list []any
 		call(t, srv, "GET", path, "", 200, &list)
 		if list == nil || len(list) != 0 {
@@ -69,10 +69,10 @@ func TestListsAndEdits(t *testing.T) {
 func TestPublishNeedsACommit(t *testing.T) {
 	srv := newServer(t)
 	var repo, board, column, card id
-	call(t, srv, "POST", "/api/repositories", `{"name":"r","path":"/tmp/r"}`, 201, &repo)
+	call(t, srv, "POST", "/api/projects", `{"name":"r","path":"/tmp/r"}`, 201, &repo)
 	call(t, srv, "POST", "/api/boards", `{"name":"b"}`, 201, &board)
 	call(t, srv, "POST", fmt.Sprintf("/api/boards/%d/columns", board.ID), `{"name":"A"}`, 201, &column)
-	call(t, srv, "POST", fmt.Sprintf("/api/columns/%d/cards", column.ID), fmt.Sprintf(`{"title":"t","repository_id":%d}`, repo.ID), 201, &card)
+	call(t, srv, "POST", fmt.Sprintf("/api/columns/%d/cards", column.ID), fmt.Sprintf(`{"title":"t","project_id":%d}`, repo.ID), 201, &card)
 	call(t, srv, "POST", fmt.Sprintf("/api/cards/%d/publish", card.ID), `{}`, 409, nil)
 	call(t, srv, "POST", "/api/cards/999/publish", `{}`, 404, nil)
 }

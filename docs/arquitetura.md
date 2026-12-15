@@ -73,7 +73,7 @@ erDiagram
     BOARD ||--o{ COLUMN : tem
     BOARD ||--o{ CARD : reune
     COLUMN ||--o{ CARD : contem
-    REPOSITORY ||--o{ CARD : recebe
+    PROJECT ||--o{ CARD : recebe
     AGENT |o--o{ COLUMN : atende
     AGENT ||--o{ AGENT_VERSION : versiona
     AGENT_VERSION }o--o{ SKILL : "usa, em ordem"
@@ -82,8 +82,8 @@ erDiagram
     RUN ||--o{ RUN_EVENT : registra
 ```
 
-O repositório é do **card**, não do quadro: um time acompanha no mesmo quadro o trabalho de vários.
-Regras do projeto e comandos de verificação, quando existirem, acompanham o repositório.
+O projeto é do **card**, não do quadro: um time acompanha no mesmo quadro o trabalho de vários.
+Regras do projeto e comandos de verificação, quando existirem, acompanham o projeto.
 
 ## Artefatos
 

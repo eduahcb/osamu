@@ -160,7 +160,7 @@ SELECT r.id AS run_id, c.id AS card_id, c.title, c.description,
        p.path AS repo_path, col.agent_id::bigint AS agent_id, col.produces, r.feedback
 FROM runs r
 JOIN cards c ON c.id = r.card_id
-JOIN repositories p ON p.id = c.repository_id
+JOIN projects p ON p.id = c.project_id
 JOIN board_columns col ON col.id = r.column_id
 WHERE r.id = $1 AND col.agent_id IS NOT NULL
 `

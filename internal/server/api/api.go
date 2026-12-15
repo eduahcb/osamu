@@ -56,10 +56,10 @@ func New(app context.Context, b *board.Service, lib *library.Service, o *orchest
 	mux.HandleFunc("POST /api/boards", h.createBoard)
 	mux.HandleFunc("GET /api/boards/{id}", h.getBoard)
 
-	mux.HandleFunc("GET /api/repositories", h.listRepositories)
-	mux.HandleFunc("GET /api/repositories/search", h.searchRepositories)
-	mux.HandleFunc("POST /api/repositories", h.createRepository)
-	mux.HandleFunc("DELETE /api/repositories/{id}", h.deleteRepository)
+	mux.HandleFunc("GET /api/projects", h.listProjects)
+	mux.HandleFunc("GET /api/projects/search", h.searchProjects)
+	mux.HandleFunc("POST /api/projects", h.createProject)
+	mux.HandleFunc("DELETE /api/projects/{id}", h.deleteProject)
 
 	mux.HandleFunc("POST /api/boards/{id}/columns", h.createColumn)
 	mux.HandleFunc("PATCH /api/columns/{id}", h.renameColumn)

@@ -6,7 +6,7 @@
 	let { steps, oncreate }: { steps: Step[]; oncreate: () => void } = $props();
 
 	const pages = {
-		repository: ['/repositories', 'Add repository'],
+		project: ['/projects', 'Add project'],
 		skill: ['/skills', 'Write a skill'],
 		agent: ['/agents', 'Create agent']
 	} as const;

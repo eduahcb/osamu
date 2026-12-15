@@ -190,14 +190,14 @@ Borda reta de 2px em borda forte, fundo da página. Foco: contorno verde de 2px,
 
 ### Card
 
-Número, repositório, título, estado com ícone e há quanto tempo. **Esperando você:** moldura e fundo
+Número, projeto, título, estado com ícone e há quanto tempo. **Esperando você:** moldura e fundo
 verdes e o selo "Your turn". **Falhou:** moldura vermelha e o motivo em até duas linhas. O card
 inteiro abre com o clique; pelo teclado, o título é o botão.
 
 ### Navigation
 
 Ícone e nome. A página atual é um bloco verde. O menu principal é o do trabalho (Boards, Agents,
-Skills). No rodapé, o avatar **Workspace** abre o que se mexe pouco (Repositories, Integrations e o
+Skills). No rodapé, o avatar **Workspace** abre o que se mexe pouco (Projects, Integrations e o
 tema); abaixo dele, o estado do runner, sempre visível.
 
 ### Card dialog
@@ -218,7 +218,7 @@ a ação principal e a alternativa em botão sem moldura. Remover sempre pede co
 
 ### Listas
 
-Boards, repositórios, agentes e skills têm a mesma estrutura: título e botão, linha de busca, tabela e
+Boards, projetos, agentes e skills têm a mesma estrutura: título e botão, linha de busca, tabela e
 paginação. Quando há descrição, ela vem abaixo do nome, em uma linha, cortada com "…".
 
 ### Página de edição

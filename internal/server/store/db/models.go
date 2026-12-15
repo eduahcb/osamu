@@ -55,19 +55,19 @@ type BoardColumn struct {
 }
 
 type Card struct {
-	ID           int64     `json:"id"`
-	BoardID      int64     `json:"board_id"`
-	ColumnID     int64     `json:"column_id"`
-	RepositoryID int64     `json:"repository_id"`
-	Title        string    `json:"title"`
-	Description  string    `json:"description"`
-	Position     int32     `json:"position"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
-	PrUrl        string    `json:"pr_url"`
+	ID          int64     `json:"id"`
+	BoardID     int64     `json:"board_id"`
+	ColumnID    int64     `json:"column_id"`
+	ProjectID   int64     `json:"project_id"`
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	Position    int32     `json:"position"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	PrUrl       string    `json:"pr_url"`
 }
 
-type Repository struct {
+type Project struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
 	Path      string    `json:"path"`

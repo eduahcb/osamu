@@ -70,7 +70,7 @@ test('passos na primeira vez, aviso depois', async ({ page }) => {
 			headers: { 'Access-Control-Allow-Origin': '*' }
 		})
 	);
-	await page.route(/\/api\/(repositories|agents|skills)$/, (route) =>
+	await page.route(/\/api\/(projects|agents|skills)$/, (route) =>
 		route.fulfill({ json: [], headers: { 'Access-Control-Allow-Origin': '*' } })
 	);
 	const notice = page.getByRole('status').filter({ hasText: 'yet' });
@@ -83,7 +83,7 @@ test('passos na primeira vez, aviso depois', async ({ page }) => {
 	total = 1;
 	await page.reload();
 	await expect(page.getByRole('heading', { name: 'Boards', exact: true })).toBeVisible();
-	await expect(notice).toContainText('No repository yet');
+	await expect(notice).toContainText('No project yet');
 
 	// Um aviso por vez: fechado um, vem o próximo.
 	await page.getByRole('button', { name: 'Dismiss' }).click();

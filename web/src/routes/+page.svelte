@@ -18,7 +18,7 @@
 	let creating = $state(false);
 	let steps = $derived(
 		setupSteps({
-			repository: data.repositories.length,
+			project: data.projects.length,
 			skill: data.skills.length,
 			agent: data.agents.length,
 			board: data.hasBoards ? 1 : 0
@@ -30,7 +30,7 @@
 		data.hasBoards
 			? nextWarning(
 					{
-						repository: data.repositories.length,
+						project: data.projects.length,
 						agent: data.agents.length,
 						skill: data.skills.length
 					},
