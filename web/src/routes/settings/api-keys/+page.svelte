@@ -5,12 +5,14 @@
 	import DataTable from '#lib/components/data-table.svelte';
 	import EmptyState from '#lib/components/empty-state.svelte';
 	import Icon from '#lib/components/icon.svelte';
+	import CliDrawer from '#lib/components/settings/cli-drawer.svelte';
 	import NewApiKeyDialog from '#lib/components/settings/new-api-key-dialog.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	let adding = $state(false);
+	let setup = $state(false);
 	let revoking = $state<ApiKey>();
 
 	const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
@@ -32,11 +34,16 @@
 <main class="page">
 	<header class="list-header">
 		<h1>API keys</h1>
-		{#if data.keys.length > 0}
-			<button class="primary" onclick={() => (adding = true)}>
-				<Icon name="plus" />New key
+		<div class="actions">
+			<button type="button" onclick={() => (setup = true)}>
+				<Icon name="terminal" />CLI setup
 			</button>
-		{/if}
+			{#if data.keys.length > 0}
+				<button class="primary" onclick={() => (adding = true)}>
+					<Icon name="plus" />New key
+				</button>
+			{/if}
+		</div>
 	</header>
 	<p class="lead">
 		Keys let the <code>osamu</code> CLI and the runner act as you. They are shown once, when created.
@@ -73,6 +80,10 @@
 		</DataTable>
 	{/if}
 </main>
+
+{#if setup}
+	<CliDrawer onclose={() => (setup = false)} />
+{/if}
 
 {#if adding}
 	<NewApiKeyDialog onclose={() => (adding = false)} oncreate={create} />

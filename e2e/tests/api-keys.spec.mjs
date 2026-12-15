@@ -46,3 +46,50 @@ test('Settings leva às chaves; a chave aparece uma vez, vale na API e para de v
 	await expect(page.getByRole('button', { name: 'Revoke laptop' })).toHaveCount(0);
 	expect((await api(secret)).status).toBe(401);
 });
+
+test('CLI setup: os comandos usam os endereços reais, copiam e a drawer fecha com o teclado', async ({
+	page,
+	context
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.goto('/settings/api-keys');
+	const opener = page.getByRole('button', { name: 'CLI setup' });
+	await opener.click();
+	const drawer = page.getByRole('dialog', { name: 'CLI setup' });
+	await expect(drawer).toBeVisible();
+
+	// A tela e o server de verdade, sem chave de API em lugar nenhum.
+	await expect(drawer).toContainText('curl -fsSL http://127.0.0.1:5199/install.sh | sh');
+	await expect(drawer).toContainText('osamu login --server http://127.0.0.1:8081');
+	await expect(drawer).toContainText('osamu project add');
+	await expect(drawer).not.toContainText('osu_');
+
+	await drawer.getByRole('button', { name: 'Copy command: Install' }).click();
+	await expect(drawer.getByRole('button', { name: 'Copy command: Install' })).toContainText(
+		'Copied'
+	);
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+		'curl -fsSL http://127.0.0.1:5199/install.sh | sh'
+	);
+
+	// As quatro plataformas apontam para arquivos da release.
+	const links = drawer.getByRole('link', { name: /macOS|Linux/ });
+	await expect(links).toHaveCount(4);
+	await expect(links.first()).toHaveAttribute(
+		'href',
+		'https://github.com/eduahcb/osamu/releases/latest/download/osamu_darwin_arm64.tar.gz'
+	);
+	await expect(drawer.getByRole('link', { name: 'checksums.txt' })).toBeVisible();
+
+	// Clicar dentro do painel não fecha; Esc fecha e o foco volta ao botão.
+	await drawer.getByRole('heading', { name: 'CLI setup' }).click();
+	await expect(drawer).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(drawer).toBeHidden();
+	await expect(opener).toBeFocused();
+
+	// Clicar no fundo escuro também fecha.
+	await opener.click();
+	await page.mouse.click(20, 300);
+	await expect(drawer).toBeHidden();
+});
