@@ -94,3 +94,18 @@ jobs:
           name: playwright-results
           path: e2e/test-results
           retention-days: 7
+
+  # O install.sh contra os arquivos que o goreleaser gera (sem publicar nada).
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: '~> v2'
+          args: release --snapshot --clean --skip=publish
+      - run: scripts/test-install.sh

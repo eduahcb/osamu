@@ -38,8 +38,9 @@ Without the credentials the server still starts, and signing in answers with wha
 
 The runner is part of the `osamu` CLI and signs in with an API key, not a browser:
 
+0. Install the CLI: `curl -fsSL http://localhost:5173/install.sh | sh` (the web app serves the script; it installs `osamu` in `~/.local/bin` from the GitHub Releases, no `sudo`). Or build it: `go build -o osamu ./cmd/osamu`.
 1. In the app, open **Settings** (account menu) and create an API key. It is shown once.
-2. `go run ./cmd/osamu login --key osu_...` stores it in `~/.osamu/credentials`.
+2. `osamu login --server http://localhost:8080` asks for the key and stores it in `~/.osamu/credentials`.
 3. Inside the clone of each project, run `osamu project add`. It registers the repository by its `origin` URL.
 4. `make runner` (or `osamu runner`) connects and runs the cards. The model key stays on your machine (`osamu config`).
 
