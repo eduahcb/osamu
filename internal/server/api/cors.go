@@ -25,6 +25,8 @@ func WithCORS(next http.Handler, origins []string) (http.Handler, error) {
 
 		if origin := r.Header.Get("Origin"); slices.Contains(origins, origin) {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
+			// A sessão é um cookie: sem isto o navegador não o envia nem o guarda.
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
 
 			// Preflight: o navegador pergunta antes de enviar JSON, PATCH ou DELETE.
 			if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {

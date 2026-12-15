@@ -1,21 +1,29 @@
 import { expect, test as base } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cookieFile } from '../login.mjs';
 
 const e2e = fileURLToPath(new URL('..', import.meta.url));
 
 export async function api(method, path, body) {
 	const response = await fetch(`http://127.0.0.1:8081/api${path}`, {
 		method,
-		headers: { 'Content-Type': 'application/json' },
+		// Entra como a mesma pessoa dos testes de navegador (ver login.mjs).
+		headers: { 'Content-Type': 'application/json', Cookie: readFileSync(cookieFile, 'utf8') },
 		body: body && JSON.stringify(body)
 	});
 	if (!response.ok) throw new Error(`${method} ${path}: ${response.status}`);
 	return response.status === 204 ? null : response.json();
 }
+
+// Resposta simulada de API: com cookie, o CORS não aceita "*", só a origem exata.
+export const mockHeaders = {
+	'Access-Control-Allow-Origin': 'http://127.0.0.1:5199',
+	'Access-Control-Allow-Credentials': 'true'
+};
 
 export const test = base.extend({
 	// Qualquer erro no console do navegador reprova o teste, salvo os anunciados.

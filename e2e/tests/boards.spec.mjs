@@ -1,4 +1,4 @@
-import { api, expect, test } from './helpers.mjs';
+import { api, expect, test, mockHeaders } from './helpers.mjs';
 
 const rows = (page) => page.getByRole('table', { name: 'Boards' }).locator('tbody tr');
 
@@ -67,11 +67,11 @@ test('passos na primeira vez, aviso depois', async ({ page }) => {
 				page: 1,
 				page_size: 10
 			},
-			headers: { 'Access-Control-Allow-Origin': '*' }
+			headers: mockHeaders
 		})
 	);
 	await page.route(/\/api\/(projects|agents|skills)$/, (route) =>
-		route.fulfill({ json: [], headers: { 'Access-Control-Allow-Origin': '*' } })
+		route.fulfill({ json: [], headers: mockHeaders })
 	);
 	const notice = page.getByRole('status').filter({ hasText: 'yet' });
 

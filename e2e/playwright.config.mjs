@@ -1,13 +1,17 @@
 // Testes de navegador com tudo real (server, runner, banco, git), menos o modelo.
 // Usam portas e um banco próprios, então não mexem no seu ambiente de desenvolvimento.
 import { defineConfig } from '@playwright/test';
+import { stateFile } from './login.mjs';
 
 export default defineConfig({
 	testDir: './tests',
 	// Há um runner por vez, então um teste por vez.
 	workers: 1,
 	timeout: 60_000,
+	globalSetup: './login.mjs',
 	use: {
+		// O globalSetup entra uma vez e grava a sessão: todo teste já começa logado.
+		storageState: stateFile,
 		baseURL: 'http://127.0.0.1:5199',
 		// Localmente usa o Chrome instalado; no CI, o Chromium do Playwright.
 		channel: process.env.CI ? undefined : 'chrome',
@@ -15,7 +19,8 @@ export default defineConfig({
 	},
 	webServer: [
 		{ command: 'node fake-model.mjs', url: 'http://127.0.0.1:5198/health' },
-		{ command: 'node start-server.mjs', url: 'http://127.0.0.1:8081/api/boards', timeout: 180_000 },
+		{ command: 'node fake-oidc.mjs', url: 'http://127.0.0.1:5197/health' },
+		{ command: 'node start-server.mjs', url: 'http://127.0.0.1:8081/api/me', timeout: 180_000 },
 		{
 			command:
 				'pnpm --filter web build && pnpm --filter web exec vite preview --host 127.0.0.1 --port 5199 --strictPort',

@@ -16,14 +16,24 @@ export class ApiError extends Error {
 	}
 }
 
+let unauthorized: (() => void) | undefined;
+
+/** Avisa quando o server responde 401 (a sessão acabou) em qualquer chamada, menos a /me. */
+export function onUnauthorized(handler: (() => void) | undefined) {
+	unauthorized = handler;
+}
+
 async function send(method: string, path: string, body?: unknown, options: RequestOptions = {}) {
 	const fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
 	const response = await fetch(`${API_URL}/api${path}`, {
 		method,
+		// A sessão é um cookie, e o server fica em outra origem.
+		credentials: 'include',
 		// O server só aceita escrita com este Content-Type.
 		headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
+	if (response.status === 401 && path !== '/me') unauthorized?.();
 	if (!response.ok) {
 		const data = (await response.json().catch(() => null)) as { error?: string } | null;
 		throw new ApiError(response.status, data?.error ?? `Request failed (${response.status})`);
