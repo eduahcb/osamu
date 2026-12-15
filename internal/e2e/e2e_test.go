@@ -93,7 +93,7 @@ func start(t *testing.T) *system {
 	runs := orchestrator.New(st)
 	boards := board.NewService(st)
 	boards.OnQueued = runs.Wake
-	srv := httptest.NewServer(api.New(ctx, boards, library.NewService(st), runs, hub.Handler(ctx, runs, "segredo")))
+	srv := httptest.NewServer(api.New(ctx, boards, library.NewService(st), runs, hub.Handler(ctx, runs, "segredo"), nil))
 
 	release := make(chan struct{})
 	requests := &[]string{}

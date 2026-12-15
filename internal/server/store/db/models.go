@@ -9,6 +9,15 @@ import (
 	"time"
 )
 
+type Account struct {
+	ID         int64     `json:"id"`
+	UserID     int64     `json:"user_id"`
+	ProviderID string    `json:"provider_id"`
+	AccountID  string    `json:"account_id"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
 type Agent struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
@@ -102,6 +111,17 @@ type RunEvent struct {
 	CreatedAt time.Time       `json:"created_at"`
 }
 
+type Session struct {
+	ID        int64     `json:"id"`
+	UserID    int64     `json:"user_id"`
+	TokenHash []byte    `json:"token_hash"`
+	ExpiresAt time.Time `json:"expires_at"`
+	IpAddress string    `json:"ip_address"`
+	UserAgent string    `json:"user_agent"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
 type Skill struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
@@ -116,4 +136,14 @@ type SkillVersion struct {
 	Body        string          `json:"body"`
 	Refs        json.RawMessage `json:"refs"`
 	CreatedAt   time.Time       `json:"created_at"`
+}
+
+type User struct {
+	ID            int64     `json:"id"`
+	Name          string    `json:"name"`
+	Email         string    `json:"email"`
+	EmailVerified bool      `json:"email_verified"`
+	Image         string    `json:"image"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }

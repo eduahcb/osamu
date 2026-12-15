@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/eduahcb/osamu/internal/server/auth"
 	"github.com/eduahcb/osamu/internal/server/board"
 	"github.com/eduahcb/osamu/internal/server/library"
 	"github.com/eduahcb/osamu/internal/server/orchestrator"
@@ -24,9 +25,17 @@ type handler struct {
 }
 
 // New monta as rotas. Os padrões "MÉTODO /caminho/{id}" são do próprio net/http.
-func New(app context.Context, b *board.Service, lib *library.Service, o *orchestrator.Orchestrator, runner http.Handler) http.Handler {
+// Com a autenticação nula, as rotas de login não existem.
+func New(app context.Context, b *board.Service, lib *library.Service, o *orchestrator.Orchestrator, runner http.Handler, a *Auth) http.Handler {
 	h := &handler{app: app, board: b, library: lib, runs: o}
 	mux := http.NewServeMux()
+
+	if a != nil {
+		mux.HandleFunc("GET /api/auth/google", a.login)
+		mux.HandleFunc("GET /api/auth/google/callback", a.callback)
+		mux.HandleFunc("POST /api/auth/logout", a.logout)
+		mux.HandleFunc("GET /api/me", a.requireUser(a.me))
+	}
 
 	mux.Handle("GET /api/runner/ws", runner)
 	mux.HandleFunc("PUT /api/columns/{id}/agent", h.setColumnAgent)
@@ -121,6 +130,10 @@ func reply(w http.ResponseWriter, status int, body any, err error) {
 		status = http.StatusNotFound
 	case errors.Is(err, board.ErrConflict):
 		status = http.StatusConflict
+	case errors.Is(err, auth.ErrUnauthenticated):
+		status = http.StatusUnauthorized
+	case errors.Is(err, auth.ErrNotConfigured):
+		status = http.StatusServiceUnavailable
 	default:
 		// Erros internos vão para o log, não para quem chamou.
 		slog.Error("internal error", "error", err)

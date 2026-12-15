@@ -19,7 +19,7 @@ import (
 func newServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	st := storetest.Open(t)
-	srv := httptest.NewServer(api.New(context.Background(), board.NewService(st), library.NewService(st), orchestrator.New(st), http.NotFoundHandler()))
+	srv := httptest.NewServer(api.New(context.Background(), board.NewService(st), library.NewService(st), orchestrator.New(st), http.NotFoundHandler(), nil))
 	t.Cleanup(srv.Close)
 	return srv
 }
