@@ -29,6 +29,12 @@ func (s *Service) CreateCard(ctx context.Context, columnID, projectID int64, tit
 	return out, err
 }
 
+// GetCard devolve um card pelo id.
+func (s *Service) GetCard(ctx context.Context, id int64) (db.Card, error) {
+	card, err := s.store.Queries().GetCard(ctx, id)
+	return card, notFound(err, "card")
+}
+
 // CardChanges são os campos editáveis; nil mantém o valor atual.
 type CardChanges struct {
 	Title       *string `json:"title"`

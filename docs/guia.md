@@ -267,6 +267,7 @@ curl -X POST $api/boards -H "$session" -H "$json" -d '{"name":"time"}'
 curl -X POST $api/boards/1/columns -H "$session" -H "$json" -d '{"name":"Especificar"}'
 curl -X POST $api/boards/1/columns -H "$session" -H "$json" -d '{"name":"Planejar"}'
 curl -X POST $api/columns/1/cards -H "$session" -H "$json" -d '{"title":"Adicionar login","project_id":1}'
+curl $api/cards/1 -H "$session"                  # um card (a CLI usa isto no `card show`)
 curl -X POST $api/cards/1/move -H "$session" -H "$json" -d '{"column_id":2,"position":0}'
 curl -H "$session" $api/boards/1
 ```
@@ -374,9 +375,58 @@ Todo comando funciona sem tela, e os que devolvem dados aceitam `--json`.
 | `osamu logout` | Apaga a chave guardada aqui. Ela continua valendo até você revogá-la em Settings |
 | `osamu config set\|get\|list` | Provedor e chave do **modelo** (`base-url`, `api-key`, `model`), em `~/.osamu/config.json` (0600). O server nunca as vê. `OSAMU_BASE_URL`, `OSAMU_API_KEY` e `OSAMU_MODEL` valem mais que o arquivo |
 | `osamu project add [pasta]` | Cadastra o repositório e liga o projeto a este clone |
+| `osamu card create\|move\|show\|list` | Cria, move, mostra e lista cards (veja abaixo) |
 | `osamu runner` | Conecta ao server com a chave e executa os cards. Sem rede, tenta de novo com espera crescente (até 30 s). Chave recusada: para e manda rodar `osamu login` |
 | `osamu exec --repo --prompt` | Roda um pedido numa pasta, sem server |
 | `osamu models` | Lista os modelos do provedor configurado |
+
+### Cards pela CLI
+
+Fala com a API usando a chave, então o que você faz aqui aparece na tela na hora. Quadro, coluna e projeto
+aceitam o **nome** (inteiro, sem diferenciar maiúsculas; ou um pedaço que só uma opção tenha) ou o **id**.
+Nome ambíguo ou inexistente dá um erro que lista as opções com os ids.
+
+```bash
+osamu card create "Corrigir o login" -d "o formulário quebra" --board Time --column Todo --project loja
+osamu card move 12 --column Doing            # --position 1 leva ao topo; sem ela, vai para o fim
+osamu card show 12                           # coluna, projeto, PR e o estado da execução
+osamu card list --board Time --status running
+```
+
+- `create <título>`: sem `--board`, usa o único quadro que existir; sem `--column`, a primeira coluna; sem
+  `--project`, o projeto **do clone onde o comando roda** (pelo `origin`). Entrar numa coluna com agente já coloca o
+  card na fila, como na tela.
+- `move <id> --column X [--position N]`: a coluna é a do quadro do card. Um card com execução em andamento não
+  muda de coluna (o server explica o motivo).
+- `list`: `--column` e `--status` filtram; `--status` é o estado da última execução (`queued`, `running`,
+  `succeeded`, `failed`, `canceled`) ou `none`, para os que nunca rodaram.
+
+**Saída `--json`** (estável: os campos só ganham novos, não mudam de nome). `create`, `move` e `show` devolvem
+um card; `list` devolve `{"board", "cards"}`.
+
+```jsonc
+// create, move, show
+{
+  "id": 12, "title": "Corrigir o login", "description": "o formulário quebra",
+  "board":   { "id": 1, "name": "Time" },
+  "column":  { "id": 3, "name": "Doing" },
+  "project": { "id": 2, "name": "loja" }, "project_origin": "github.com/acme/loja",
+  "position": 1,                       // começa em 1
+  "pr_url": "", "created_at": "...", "updated_at": "...",
+  "run": {                             // null se o card nunca rodou
+    "id": 40, "kind": "agent",         // agent ou publish
+    "status": "running",               // queued, running, succeeded, failed, canceled
+    "review": "",                      // "", pending, approved ou rejected
+    "error": "", "turns": 3, "tokens": 1200,
+    "created_at": "...", "started_at": "...", "finished_at": null
+  }
+}
+
+// list
+{ "board": { "id": 1, "name": "Time" },
+  "cards": [ { "id": 12, "title": "...", "column": "Doing", "project": "loja",
+               "position": 1, "status": "running", "review": null } ] }   // status e review: null se não há
+```
 
 Sem login, os comandos que precisam da chave dizem: "you are not logged in: run `osamu login`". A pasta
 `~/.osamu` pode mudar com `OSAMU_HOME`. Por enquanto a CLI não lê o `.env` sozinha (um clone seu poderia ter

@@ -85,6 +85,7 @@ func New(app context.Context, b *board.Service, lib *library.Service, o *orchest
 	route("DELETE /api/columns/{id}", h.deleteColumn)
 
 	route("POST /api/columns/{id}/cards", h.createCard)
+	route("GET /api/cards/{id}", h.getCard)
 	route("PATCH /api/cards/{id}", h.updateCard)
 	route("POST /api/cards/{id}/move", h.moveCard)
 	route("DELETE /api/cards/{id}", h.deleteCard)
