@@ -99,3 +99,26 @@ test('um nome longo não passa da barra lateral', async ({ page, problems }) => 
 	expect(trigger.x + trigger.width).toBeLessThanOrEqual(sidebar.x + sidebar.width - 8);
 	problems.length = 0;
 });
+
+test('o e-mail aparece inteiro no cabeçalho do menu', async ({ page, problems }) => {
+	for (const email of ['dev_eduardo@hotmail.com', 'maria.fernanda.albuquerque.cavalcanti.neto@empresa-exemplo.com.br']) {
+		await page.route(/\/api\/me$/, (route) =>
+			route.fulfill({
+				json: { id: 1, name: 'Eduardo Henrique', email, image: 'http://127.0.0.1:5197/avatar.png' },
+				headers: mockHeaders
+			})
+		);
+		await page.goto('/dashboard');
+		await page.getByRole('button', { name: 'Account menu' }).click();
+		const who = page.locator('#account-menu .who');
+		await expect(who).toContainText(email);
+		// Nada fica escondido: o conteúdo cabe na própria caixa, e a caixa cabe na tela.
+		const clipped = await who.evaluate((el) => el.scrollWidth > el.clientWidth);
+		expect(clipped, email).toBe(false);
+		const box = await page.locator('#account-menu').boundingBox();
+		expect(box.x).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width);
+		await page.unroute(/\/api\/me$/);
+	}
+	problems.length = 0;
+});

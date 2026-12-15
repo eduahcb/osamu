@@ -152,12 +152,11 @@
 		line-clamp: 2;
 	}
 
+	/* o e-mail aparece inteiro: se não couber, quebra em vez de ser cortado */
 	.who {
 		display: grid;
 		padding: var(--space-2);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 
 	.who span {
@@ -180,7 +179,10 @@
 		z-index: 10;
 		display: grid;
 		gap: var(--space-1);
+		/* cresce até caber o e-mail, até um teto */
+		width: max-content;
 		min-width: 12rem;
+		max-width: min(22rem, calc(100vw - 2rem));
 		margin: 0;
 		padding: var(--space-2);
 		background: var(--color-raised);
