@@ -1,19 +1,13 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { logout, type User } from '#lib/api/auth.ts';
+	import type { User } from '#lib/api/auth.ts';
 	import { streamState } from '#lib/api/runs.ts';
 	import Icon from '#lib/components/icon.svelte';
-	import WorkspaceMenu from '#lib/components/workspace-menu.svelte';
+	import AccountMenu from '#lib/components/account-menu.svelte';
 	import type { Snippet } from 'svelte';
 
 	let { children, user }: { children: Snippet; user: User } = $props();
-
-	async function signOut() {
-		await logout();
-		await goto(resolve('/'), { invalidateAll: true });
-	}
 
 	// undefined até o server responder.
 	let runner = $state<boolean>();
@@ -41,10 +35,7 @@
 			{/each}
 		</nav>
 		<div class="footer">
-			<WorkspaceMenu />
-			<button type="button" class="icon signout" onclick={signOut} title={user.email}>
-				<Icon name="logout" />Sign out
-			</button>
+			<AccountMenu {user} />
 			{#if runner !== undefined}
 				<span class="runner" class:off={!runner}>
 					<Icon name={runner ? 'zap' : 'warning'} />{runner ? 'Runner connected' : 'Runner offline'}
@@ -117,10 +108,6 @@
 		justify-items: start;
 		gap: var(--space-3);
 		margin-top: auto;
-	}
-
-	.signout {
-		color: var(--color-text-muted);
 	}
 
 	.runner {

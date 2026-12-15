@@ -17,6 +17,7 @@ test.describe('sem sessão', () => {
 		await expect(page).toHaveURL(/\/dashboard$/);
 		await expect(page.getByRole('link', { name: 'Agents' })).toBeVisible();
 
+		await page.getByRole('button', { name: 'Account menu' }).click();
 		await page.getByRole('button', { name: 'Sign out' }).click();
 		await expect(page).toHaveURL(/\/$/);
 		await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible();
@@ -53,4 +54,32 @@ test('sessão que acaba no meio do uso volta para a landing', async ({ page, pro
 	await page.getByRole('link', { name: 'Agents' }).click();
 	await expect(page).toHaveURL(/\/$/);
 	problems.length = 0;
+});
+
+test('o avatar mostra a foto do Google, e o menu diz quem é e tem o Sign out', async ({ page }) => {
+	await page.goto('/dashboard');
+	const menu = page.getByRole('button', { name: 'Account menu' });
+	const photo = menu.locator('img');
+	await expect(photo).toBeVisible();
+	expect(await photo.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+	await expect(menu).toContainText('Pessoa E2E');
+
+	await menu.click();
+	const popup = page.locator('#account-menu');
+	await expect(popup).toContainText('Pessoa E2E');
+	await expect(popup).toContainText('e2e@example.com');
+	await expect(popup.getByRole('button', { name: 'Sign out' })).toBeVisible();
+	// Não há mais um Sign out solto fora do menu.
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+});
+
+test('sem a foto, o avatar volta para o ícone', async ({ page, problems }) => {
+	await page.route('**/avatar.png', (route) => route.abort());
+	await page.goto('/dashboard');
+	const menu = page.getByRole('button', { name: 'Account menu' });
+	await expect(menu).toContainText('Pessoa E2E');
+	await expect(menu.locator('img')).toHaveCount(0);
+	await expect(menu.locator('svg')).toBeVisible();
+	problems.length = 0; // a imagem recusada aparece no console; é o esperado
 });

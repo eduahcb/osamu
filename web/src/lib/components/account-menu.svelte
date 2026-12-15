@@ -1,10 +1,22 @@
 <script lang="ts">
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { logout, type User } from '#lib/api/auth.ts';
 	import Icon from './icon.svelte';
 
+	let { user }: { user: User } = $props();
+
 	let open = $state(false);
+
+	// A foto vem do Google e pode faltar ou falhar: aí fica o ícone.
+	let brokenImage = $state('');
+	let photo = $derived(user.image !== '' && user.image !== brokenImage);
+
+	async function signOut() {
+		await logout();
+		await goto(resolve('/'), { invalidateAll: true });
+	}
 	let root: HTMLDivElement;
 	let trigger: HTMLButtonElement;
 
@@ -44,21 +56,40 @@
 
 <svelte:window onpointerdown={outside} onfocusin={outside} onkeydown={escape} />
 
-<div class="workspace" bind:this={root}>
+<div class="account" bind:this={root}>
 	<button
 		type="button"
 		class="icon trigger"
 		class:current={links.some(([path]) => current(path))}
+		aria-label="Account menu"
 		aria-expanded={open}
-		aria-controls="workspace-menu"
+		aria-controls="account-menu"
 		bind:this={trigger}
 		onclick={() => (open = !open)}
 	>
-		<span class="avatar"><Icon name="user" size={20} /></span>Workspace
+		<span class="avatar">
+			{#if photo}
+				<!-- no-referrer: o Google às vezes recusa a foto quando ela vem com Referer -->
+				<img
+					src={user.image}
+					alt=""
+					referrerpolicy="no-referrer"
+					onerror={() => (brokenImage = user.image)}
+				/>
+			{:else}
+				<Icon name="user" size={20} />
+			{/if}
+		</span>
+		<span class="name">{user.name}</span>
 	</button>
 
 	{#if open}
-		<div id="workspace-menu" class="frame menu">
+		<div id="account-menu" class="frame menu">
+			<div class="who">
+				<strong>{user.name}</strong>
+				<span>{user.email}</span>
+			</div>
+			<hr />
 			{#each links as [path, label, icon] (path)}
 				<a href={resolve(path)} aria-current={current(path) ? 'page' : undefined}>
 					<Icon name={icon} />{label}
@@ -67,12 +98,14 @@
 			<button type="button" class="icon" onclick={toggleTheme}>
 				<Icon name={light ? 'moon' : 'sun'} />{light ? 'Dark theme' : 'Light theme'}
 			</button>
+			<hr />
+			<button type="button" class="icon" onclick={signOut}><Icon name="logout" />Sign out</button>
 		</div>
 	{/if}
 </div>
 
 <style>
-	.workspace {
+	.account {
 		position: relative;
 		justify-self: stretch;
 	}
@@ -89,8 +122,46 @@
 
 	.avatar {
 		display: inline-flex;
-		padding: var(--space-1);
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 1.75rem;
+		height: 1.75rem;
+		overflow: hidden;
 		background: var(--color-raised);
+	}
+
+	.avatar img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.who {
+		display: grid;
+		padding: var(--space-2);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.who span {
+		color: var(--color-text-muted);
+		font-size: var(--font-size-1);
+	}
+
+	hr {
+		width: 100%;
+		margin: var(--space-1) 0;
+		border: 0;
+		border-top: var(--px) solid var(--color-surface);
 	}
 
 	.menu {
@@ -135,6 +206,15 @@
 
 	/* no celular o menu fica no topo da página: abre para baixo */
 	@media (width < 48rem) {
+		/* o nome fica no cabeçalho do menu */
+		.name {
+			display: none;
+		}
+
+		.trigger {
+			width: auto;
+		}
+
 		.menu {
 			top: calc(100% + var(--space-2));
 			bottom: auto;
