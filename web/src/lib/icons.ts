@@ -22,6 +22,7 @@ import trash from 'pixelarticons/svg/trash.svg?raw';
 import download from 'pixelarticons/svg/download.svg?raw';
 import terminal from 'pixelarticons/svg/terminal.svg?raw';
 import copy from 'pixelarticons/svg/copy.svg?raw';
+import cpu from 'pixelarticons/svg/cpu.svg?raw';
 import key from 'pixelarticons/svg/key.svg?raw';
 import settings from 'pixelarticons/svg/settings-cog.svg?raw';
 import logout from 'pixelarticons/svg/logout.svg?raw';
@@ -39,6 +40,7 @@ export const icons = {
 	clock,
 	close,
 	copy,
+	cpu,
 	download,
 	github,
 	hand,
