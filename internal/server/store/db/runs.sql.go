@@ -8,6 +8,9 @@ package db
 import (
 	"context"
 	"encoding/json"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const addRunUsage = `-- name: AddRunUsage :exec
@@ -157,7 +160,7 @@ func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (int64, er
 
 const getJob = `-- name: GetJob :one
 SELECT r.id AS run_id, c.id AS card_id, c.title, c.description,
-       p.origin, col.agent_id::bigint AS agent_id, col.produces, r.feedback
+       p.origin, col.agent_id::bigint AS agent_id, col.model, col.produces, r.feedback
 FROM runs r
 JOIN cards c ON c.id = r.card_id
 JOIN projects p ON p.id = c.project_id
@@ -172,6 +175,7 @@ type GetJobRow struct {
 	Description string `json:"description"`
 	Origin      string `json:"origin"`
 	AgentID     int64  `json:"agent_id"`
+	Model       string `json:"model"`
 	Produces    string `json:"produces"`
 	Feedback    string `json:"feedback"`
 }
@@ -187,6 +191,7 @@ func (q *Queries) GetJob(ctx context.Context, id int64) (GetJobRow, error) {
 		&i.Description,
 		&i.Origin,
 		&i.AgentID,
+		&i.Model,
 		&i.Produces,
 		&i.Feedback,
 	)
@@ -202,6 +207,29 @@ func (q *Queries) GetRunStatus(ctx context.Context, id int64) (string, error) {
 	var status string
 	err := row.Scan(&status)
 	return status, err
+}
+
+const getRunnerModels = `-- name: GetRunnerModels :one
+SELECT executor, models, error, updated_at FROM runner_models WHERE id
+`
+
+type GetRunnerModelsRow struct {
+	Executor  string    `json:"executor"`
+	Models    []string  `json:"models"`
+	Error     string    `json:"error"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (q *Queries) GetRunnerModels(ctx context.Context) (GetRunnerModelsRow, error) {
+	row := q.db.QueryRow(ctx, getRunnerModels)
+	var i GetRunnerModelsRow
+	err := row.Scan(
+		&i.Executor,
+		&i.Models,
+		&i.Error,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const hasActiveRun = `-- name: HasActiveRun :one
@@ -404,23 +432,47 @@ func (q *Queries) ListRunEventsAfter(ctx context.Context, arg ListRunEventsAfter
 	return items, nil
 }
 
+const saveRunnerModels = `-- name: SaveRunnerModels :exec
+INSERT INTO runner_models (id, executor, models, error, updated_at)
+VALUES (true, $1, $2, $3, now())
+ON CONFLICT (id) DO UPDATE
+SET executor = EXCLUDED.executor, models = EXCLUDED.models, error = EXCLUDED.error, updated_at = now()
+`
+
+type SaveRunnerModelsParams struct {
+	Executor string   `json:"executor"`
+	Models   []string `json:"models"`
+	Error    string   `json:"error"`
+}
+
+func (q *Queries) SaveRunnerModels(ctx context.Context, arg SaveRunnerModelsParams) error {
+	_, err := q.db.Exec(ctx, saveRunnerModels, arg.Executor, arg.Models, arg.Error)
+	return err
+}
+
 const setColumnAgent = `-- name: SetColumnAgent :one
-UPDATE board_columns SET agent_id = $2, produces = $3, advance = $4 WHERE id = $1 RETURNING id, board_id, name, position, created_at, agent_id, produces, advance
+UPDATE board_columns
+SET agent_id = $1, produces = $2, advance = $3,
+    model = CASE WHEN $1::bigint IS NULL THEN '' ELSE COALESCE($4::text, model) END
+WHERE id = $5 RETURNING id, board_id, name, position, created_at, agent_id, produces, advance, model
 `
 
 type SetColumnAgentParams struct {
-	ID       int64  `json:"id"`
-	AgentID  *int64 `json:"agent_id"`
-	Produces string `json:"produces"`
-	Advance  string `json:"advance"`
+	AgentID  *int64      `json:"agent_id"`
+	Produces string      `json:"produces"`
+	Advance  string      `json:"advance"`
+	Model    pgtype.Text `json:"model"`
+	ID       int64       `json:"id"`
 }
 
+// model nulo mantém o que a coluna já tinha; sem agente, o modelo não faz sentido e é limpo.
 func (q *Queries) SetColumnAgent(ctx context.Context, arg SetColumnAgentParams) (BoardColumn, error) {
 	row := q.db.QueryRow(ctx, setColumnAgent,
-		arg.ID,
 		arg.AgentID,
 		arg.Produces,
 		arg.Advance,
+		arg.Model,
+		arg.ID,
 	)
 	var i BoardColumn
 	err := row.Scan(
@@ -432,6 +484,7 @@ func (q *Queries) SetColumnAgent(ctx context.Context, arg SetColumnAgentParams) 
 		&i.AgentID,
 		&i.Produces,
 		&i.Advance,
+		&i.Model,
 	)
 	return i, err
 }
@@ -447,5 +500,20 @@ type SetRunContextParams struct {
 
 func (q *Queries) SetRunContext(ctx context.Context, arg SetRunContextParams) error {
 	_, err := q.db.Exec(ctx, setRunContext, arg.ID, arg.Context)
+	return err
+}
+
+const setRunModel = `-- name: SetRunModel :exec
+UPDATE runs SET context = jsonb_set(context, '{model}', to_jsonb($1::text)) WHERE id = $2
+`
+
+type SetRunModelParams struct {
+	Model string `json:"model"`
+	ID    int64  `json:"id"`
+}
+
+// O modelo que o runner de fato usou: o da coluna ou, se vazio, o padrão dele.
+func (q *Queries) SetRunModel(ctx context.Context, arg SetRunModelParams) error {
+	_, err := q.db.Exec(ctx, setRunModel, arg.Model, arg.ID)
 	return err
 }

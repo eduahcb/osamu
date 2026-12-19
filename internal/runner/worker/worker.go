@@ -13,6 +13,9 @@ import (
 	"github.com/eduahcb/osamu/internal/runner/worktree"
 )
 
+// ErrNoModel é a mensagem da execução que não tem modelo na coluna nem padrão no runner.
+const ErrNoModel = "no model for this column: choose one in the column settings, or run `osamu config set model <name>` on the runner"
+
 type Worker struct {
 	Executor     executor.Executor
 	Home         string // onde ficam os worktrees
@@ -40,6 +43,17 @@ func (w Worker) Run(ctx context.Context, job protocol.Job, emit func(protocol.Ev
 		return w.publish(ctx, job, emit)
 	}
 
+	// O modelo da coluna vale mais que o padrão do runner. Sem nenhum dos dois, falha aqui,
+	// antes de preparar o worktree e de chamar o provedor com um nome vazio.
+	model := job.Model
+	if model == "" {
+		model = w.DefaultModel
+	}
+	if model == "" {
+		return protocol.Done{Error: ErrNoModel}
+	}
+	emit(protocol.Event{Kind: protocol.KindModel, Text: model})
+
 	repo, err := w.repo(ctx, job)
 	if err != nil {
 		return protocol.Done{Error: err.Error()}
@@ -51,10 +65,7 @@ func (w Worker) Run(ctx context.Context, job protocol.Job, emit func(protocol.Ev
 
 	task := executor.Task{
 		Dir: tree.Path, System: job.Instructions, Skills: skills(job.Skills),
-		Prompt: prompt(job), Model: job.Model, Produces: job.Produces,
-	}
-	if task.Model == "" {
-		task.Model = w.DefaultModel
+		Prompt: prompt(job), Model: model, Produces: job.Produces,
 	}
 	for _, t := range job.Tools {
 		task.Tools = append(task.Tools, executor.Tool(t))

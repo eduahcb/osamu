@@ -29,7 +29,6 @@ type AgentVersion struct {
 	AgentID      int64     `json:"agent_id"`
 	Version      int32     `json:"version"`
 	Instructions string    `json:"instructions"`
-	Model        string    `json:"model"`
 	Tools        []string  `json:"tools"`
 	SkillIds     []int64   `json:"skill_ids"`
 	CreatedAt    time.Time `json:"created_at"`
@@ -73,6 +72,7 @@ type BoardColumn struct {
 	AgentID   *int64    `json:"agent_id"`
 	Produces  string    `json:"produces"`
 	Advance   string    `json:"advance"`
+	Model     string    `json:"model"`
 }
 
 type Card struct {
@@ -121,6 +121,14 @@ type RunEvent struct {
 	RunID     int64           `json:"run_id"`
 	Data      json.RawMessage `json:"data"`
 	CreatedAt time.Time       `json:"created_at"`
+}
+
+type RunnerModel struct {
+	ID        bool      `json:"id"`
+	Executor  string    `json:"executor"`
+	Models    []string  `json:"models"`
+	Error     string    `json:"error"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type Session struct {

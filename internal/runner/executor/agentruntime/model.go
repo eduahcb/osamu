@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -67,12 +68,37 @@ func (c Client) do(ctx context.Context, method, path string, body any, out any) 
 		return &retryableError{status: res.Status, body: strings.TrimSpace(string(data)), wait: retryDelay(res.Header, data)}
 	}
 	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("provider returned %s: %s", res.Status, strings.TrimSpace(string(data)))
+		return &statusError{code: res.StatusCode, status: res.Status, body: strings.TrimSpace(string(data))}
 	}
 	return json.Unmarshal(data, out)
 }
 
+// statusError é uma recusa do provedor que não é passageira.
+type statusError struct {
+	code         int
+	status, body string
+}
+
+func (e *statusError) Error() string {
+	return fmt.Sprintf("provider returned %s: %s", e.status, e.body)
+}
+
+// unavailableModel diz se a recusa foi por causa do nome do modelo: 404, ou 400 falando do modelo.
+func (e *statusError) unavailableModel() bool {
+	return e.code == http.StatusNotFound ||
+		(e.code == http.StatusBadRequest && strings.Contains(strings.ToLower(e.body), "model"))
+}
+
 func (c Client) chat(ctx context.Context, model string, messages []any, tools []toolSpec) (reply, error) {
+	res, err := c.chatOnce(ctx, model, messages, tools)
+	var refused *statusError
+	if errors.As(err, &refused) && refused.unavailableModel() {
+		return res, fmt.Errorf("model %q is not available on this provider: choose another in the column settings (%w)", model, err)
+	}
+	return res, err
+}
+
+func (c Client) chatOnce(ctx context.Context, model string, messages []any, tools []toolSpec) (reply, error) {
 	body := map[string]any{"model": model, "messages": messages}
 	if len(tools) > 0 {
 		body["tools"] = tools

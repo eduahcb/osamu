@@ -7,21 +7,33 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/eduahcb/osamu/internal/server/store/db"
 )
 
 // ColumnConfig diz o que acontece quando um card entra na coluna.
 type ColumnConfig struct {
-	AgentID  *int64 `json:"agent_id"` // nil: coluna sem agente
-	Produces string `json:"produces"` // documento que a etapa entrega; vazio: nenhum
-	Advance  string `json:"advance"`  // manual, approval ou auto
+	AgentID  *int64  `json:"agent_id"` // nil: coluna sem agente
+	Produces string  `json:"produces"` // documento que a etapa entrega; vazio: nenhum
+	Advance  string  `json:"advance"`  // manual, approval ou auto
+	Model    *string `json:"model"`    // ausente mantém o atual; vazio usa o padrão do runner
 }
+
+const maxModelName = 200
 
 // O nome é um título, como "Plano". Ele vai para a URL e para o contexto do modelo.
 var artifactName = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,63}$`)
 
 func (s *Service) SetColumnConfig(ctx context.Context, id int64, config ColumnConfig) (db.BoardColumn, error) {
 	config.Produces = strings.TrimSpace(config.Produces)
+	if config.Model != nil {
+		name := strings.TrimSpace(*config.Model)
+		if len(name) > maxModelName || strings.ContainsAny(name, " \t\r\n") {
+			return db.BoardColumn{}, fmt.Errorf("%w: model must be a name without spaces, up to %d characters", ErrInvalid, maxModelName)
+		}
+		config.Model = &name
+	}
 	if config.Advance == "" {
 		config.Advance = "manual"
 	}
@@ -31,8 +43,12 @@ func (s *Service) SetColumnConfig(ctx context.Context, id int64, config ColumnCo
 	if !slices.Contains([]string{"manual", "approval", "auto"}, config.Advance) {
 		return db.BoardColumn{}, fmt.Errorf("%w: advance must be manual, approval or auto", ErrInvalid)
 	}
+	model := pgtype.Text{} // nulo: manter o modelo da coluna
+	if config.Model != nil {
+		model = pgtype.Text{String: *config.Model, Valid: true}
+	}
 	out, err := s.store.Queries().SetColumnAgent(ctx, db.SetColumnAgentParams{
-		ID: id, AgentID: config.AgentID, Produces: config.Produces, Advance: config.Advance,
+		ID: id, AgentID: config.AgentID, Produces: config.Produces, Advance: config.Advance, Model: model,
 	})
 	if hasCode(err, foreignKeyViolation) {
 		return db.BoardColumn{}, fmt.Errorf("%w: unknown agent", ErrInvalid)

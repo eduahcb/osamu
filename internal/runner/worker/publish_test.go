@@ -114,7 +114,7 @@ func TestPublishRefusals(t *testing.T) {
 }
 
 func TestJobWithoutALocalFolderFailsWithTheReason(t *testing.T) {
-	w := Worker{Home: t.TempDir(), Timeout: time.Minute,
+	w := Worker{Home: t.TempDir(), Timeout: time.Minute, DefaultModel: "m",
 		Folder: func(context.Context, string) (string, error) {
 			return "", errors.New("no local folder for github.com/o/r")
 		}}
@@ -125,7 +125,7 @@ func TestJobWithoutALocalFolderFailsWithTheReason(t *testing.T) {
 		}
 	}
 	// Um runner sem mapa de projetos também explica o que falta.
-	done := Worker{Timeout: time.Minute}.Run(context.Background(), protocol.Job{CardID: 1}, func(protocol.Event) {})
+	done := Worker{Timeout: time.Minute, DefaultModel: "m"}.Run(context.Background(), protocol.Job{CardID: 1}, func(protocol.Event) {})
 	if !strings.Contains(done.Error, "no projects configured") {
 		t.Errorf("done = %+v", done)
 	}

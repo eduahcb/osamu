@@ -1,5 +1,9 @@
 -- name: SetColumnAgent :one
-UPDATE board_columns SET agent_id = $2, produces = $3, advance = $4 WHERE id = $1 RETURNING *;
+-- model nulo mantém o que a coluna já tinha; sem agente, o modelo não faz sentido e é limpo.
+UPDATE board_columns
+SET agent_id = @agent_id, produces = @produces, advance = @advance,
+    model = CASE WHEN @agent_id::bigint IS NULL THEN '' ELSE COALESCE(sqlc.narg('model')::text, model) END
+WHERE id = @id RETURNING *;
 
 -- name: CreateRun :one
 INSERT INTO runs (card_id, column_id, feedback) VALUES (@card_id, @column_id::bigint, @feedback) RETURNING *;
@@ -18,7 +22,7 @@ RETURNING id, kind;
 -- name: GetJob :one
 -- Não devolve linha se a coluna deixou de ter agente depois de o card entrar na fila.
 SELECT r.id AS run_id, c.id AS card_id, c.title, c.description,
-       p.origin, col.agent_id::bigint AS agent_id, col.produces, r.feedback
+       p.origin, col.agent_id::bigint AS agent_id, col.model, col.produces, r.feedback
 FROM runs r
 JOIN cards c ON c.id = r.card_id
 JOIN projects p ON p.id = c.project_id
@@ -27,6 +31,19 @@ WHERE r.id = $1 AND col.agent_id IS NOT NULL;
 
 -- name: SetRunContext :exec
 UPDATE runs SET context = $2 WHERE id = $1;
+
+-- name: SetRunModel :exec
+-- O modelo que o runner de fato usou: o da coluna ou, se vazio, o padrão dele.
+UPDATE runs SET context = jsonb_set(context, '{model}', to_jsonb(@model::text)) WHERE id = @id;
+
+-- name: SaveRunnerModels :exec
+INSERT INTO runner_models (id, executor, models, error, updated_at)
+VALUES (true, @executor, @models, @error, now())
+ON CONFLICT (id) DO UPDATE
+SET executor = EXCLUDED.executor, models = EXCLUDED.models, error = EXCLUDED.error, updated_at = now();
+
+-- name: GetRunnerModels :one
+SELECT executor, models, error, updated_at FROM runner_models WHERE id;
 
 -- name: FinishRun :execrows
 UPDATE runs

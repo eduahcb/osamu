@@ -28,6 +28,9 @@ type Client struct {
 	Handle Handler
 	// OnConnect é chamado a cada conexão feita. Sem ele, a conexão vai para o log.
 	OnConnect func()
+	// Models lista os modelos do provedor. Sem ele, o runner não anuncia nenhum.
+	// Falhar não derruba a conexão: o motivo vai no próprio anúncio.
+	Models func(ctx context.Context) protocol.Models
 }
 
 // Run mantém o runner conectado até o contexto acabar, reconectando quando cair.
@@ -80,6 +83,23 @@ func (c Client) session(ctx context.Context) (bool, error) {
 	defer jobs.Wait()
 	defer cancelSession()
 
+	// Listar pode demorar (é uma chamada ao provedor), então roda à parte e o loop segue ouvindo.
+	announce := func() {
+		if c.Models == nil {
+			return
+		}
+		jobs.Go(func() {
+			models := c.Models(ctx)
+			if models.Names == nil {
+				models.Names = []string{}
+			}
+			if err := wsjson.Write(ctx, ws, protocol.Message{Type: protocol.TypeModels, Models: &models}); err != nil {
+				slog.Warn("send models", "error", err)
+			}
+		})
+	}
+	announce()
+
 	var running int64
 	cancelJob := context.CancelFunc(func() {})
 	for {
@@ -88,6 +108,8 @@ func (c Client) session(ctx context.Context) (bool, error) {
 			return true, err
 		}
 		switch {
+		case msg.Type == protocol.TypeModelsRequest:
+			announce()
 		case msg.Type == protocol.TypeCancel && msg.RunID == running:
 			cancelJob()
 		case msg.Type == protocol.TypeJob && msg.Job != nil:

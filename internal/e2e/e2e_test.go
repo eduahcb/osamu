@@ -284,7 +284,8 @@ func TestCardTriggersAgent(t *testing.T) {
 		t.Errorf("eventos = %s", events)
 	}
 
-	// A skill só chega ao modelo depois de pedida, e a execução registra as versões.
+	// A skill só chega ao modelo depois de pedida, e a execução registra as versões e o modelo
+	// que o runner usou (aqui, o padrão dele, porque a coluna não escolheu um).
 	sent := *s.requests
 	if len(sent) != 4 || !strings.Contains(sent[0], "PAPEL") || strings.Contains(sent[0], "PASSO-A-PASSO") ||
 		!strings.Contains(sent[1], "PASSO-A-PASSO") || !strings.Contains(sent[2], "MODELO-DE-PLANO") {
@@ -294,7 +295,7 @@ func TestCardTriggersAgent(t *testing.T) {
 		Context json.RawMessage `json:"context"`
 	}
 	s.call("GET", fmt.Sprintf("/api/cards/%d/runs", card.ID), "", 200, &history)
-	want := `{"agent":{"name":"arquiteto","version":1},"skills":[{"name":"planejar","version":2}]}`
+	want := `{"agent":{"name":"arquiteto","version":1},"model":"falso","skills":[{"name":"planejar","version":2}]}`
 	if got := strings.ReplaceAll(string(history[0].Context), " ", ""); got != want {
 		t.Errorf("contexto da execução = %s", got)
 	}

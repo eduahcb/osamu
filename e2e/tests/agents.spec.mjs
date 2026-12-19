@@ -34,12 +34,13 @@ test('criar, buscar, editar e remover um agente', async ({ page }) => {
 	await expect(rows).toContainText('Runner default');
 
 	await page.getByRole('link', { name: 'Edit revisora' }).click();
-	await page.getByLabel('Model', { exact: true }).fill('modelo-x');
+	// O modelo é da coluna, não do agente: o que muda a versão aqui é outro campo.
+	await page.getByLabel('Description').fill('Lê o diff, agora com mais cuidado');
 	await page.getByRole('button', { name: 'Save' }).click();
 	await page.getByRole('searchbox', { name: 'Search agents' }).fill('revisora');
 	await expect(rows).toHaveCount(1);
 	await expect(rows).toContainText('v2');
-	await expect(rows).toContainText('modelo-x');
+	await expect(rows).toContainText('mais cuidado');
 
 	await page.getByRole('button', { name: 'Remove revisora' }).click();
 	await dialog.getByRole('button', { name: 'Remove' }).click();
