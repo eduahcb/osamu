@@ -19,7 +19,12 @@ export const RunSchema = v.object({
 	output_tokens: v.number(),
 	review: v.picklist(['', 'pending', 'approved', 'rejected']),
 	// Vazio até o runner pegar a execução.
-	context: v.object({ agent: v.optional(Used), skills: v.optional(v.array(Used)) })
+	context: v.object({
+		agent: v.optional(Used),
+		skills: v.optional(v.array(Used)),
+		// O modelo que o runner de fato usou; ausente até ele pegar a execução e nas antigas.
+		model: v.optional(v.string())
+	})
 });
 
 export const RunEventSchema = v.object({

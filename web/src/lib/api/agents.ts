@@ -10,7 +10,6 @@ export const AgentSchema = v.object({
 	description: v.string(),
 	created_at: v.string(),
 	instructions: v.string(),
-	model: v.string(),
 	tools: v.array(v.string()),
 	skill_ids: v.array(v.number())
 });

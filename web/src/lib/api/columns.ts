@@ -8,11 +8,13 @@ export const ColumnSchema = v.object({
 	agent_id: v.nullable(v.number()),
 	produces: v.string(),
 	advance: v.picklist(['manual', 'approval', 'auto']),
+	/** Vazio usa o modelo padrão do runner. */
+	model: v.string(),
 	cards: v.array(CardSchema)
 });
 
 export type Column = v.InferOutput<typeof ColumnSchema>;
-export type ColumnConfig = Pick<Column, 'agent_id' | 'produces' | 'advance'>;
+export type ColumnConfig = Pick<Column, 'agent_id' | 'produces' | 'advance' | 'model'>;
 
 export const createColumn = (boardId: number, name: string) =>
 	http.post(`/boards/${boardId}/columns`, { name });

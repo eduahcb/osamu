@@ -105,6 +105,7 @@
 			<span>
 				<Icon name={rule.icon} />{rule.label}{column.produces ? ` · ${column.produces}` : ''}
 			</span>
+			<span>Model {column.model || 'Runner default'}</span>
 		{/if}
 	</button>
 

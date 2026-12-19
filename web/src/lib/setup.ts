@@ -17,7 +17,7 @@ const text: [Step['id'], string, string][] = [
 		'A git repository, by its URL. Cards work on a local clone in a separate branch.'
 	],
 	['skill', 'Write a skill', 'Instructions an agent reads when it needs them. Optional.'],
-	['agent', 'Create an agent', 'Pick a model, permissions and instructions.'],
+	['agent', 'Create an agent', 'Pick permissions, skills and instructions.'],
 	['board', 'Create a board', 'Add columns and give one of them your agent.']
 ];
 

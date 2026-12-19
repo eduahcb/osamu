@@ -31,7 +31,6 @@ test('criar, buscar, editar e remover um agente', async ({ page }) => {
 	await expect(rows).toHaveCount(1);
 	await expect(rows).toContainText('Lê o diff antes de você');
 	await expect(rows).toContainText('v1');
-	await expect(rows).toContainText('Runner default');
 
 	await page.getByRole('link', { name: 'Edit revisora' }).click();
 	// O modelo é da coluna, não do agente: o que muda a versão aqui é outro campo.
