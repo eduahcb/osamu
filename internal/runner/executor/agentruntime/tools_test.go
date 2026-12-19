@@ -90,3 +90,15 @@ func TestListModelsAndProviderErrors(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// O Gemini lista os modelos como "models/<nome>"; o prefixo não faz parte do nome usado nos pedidos.
+func TestListModelsDropsTheModelsPrefix(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":[{"id":"models/gemini-2.5-pro"},{"id":"gpt-4o"},{"id":"models/models/odd"}]}`))
+	}))
+	defer srv.Close()
+	names, err := Client{BaseURL: srv.URL}.ListModels(context.Background())
+	if err != nil || strings.Join(names, ",") != "gemini-2.5-pro,gpt-4o,models/odd" {
+		t.Fatalf("names = %v, err = %v", names, err)
+	}
+}

@@ -148,7 +148,8 @@ func (c Client) ListModels(ctx context.Context) ([]string, error) {
 	}
 	names := make([]string, len(out.Data))
 	for i, m := range out.Data {
-		names[i] = m.ID
+		// O Gemini devolve "models/gemini-2.5-pro", mas o nome que se usa nos pedidos é sem o prefixo.
+		names[i] = strings.TrimPrefix(m.ID, "models/")
 	}
 	return names, nil
 }
