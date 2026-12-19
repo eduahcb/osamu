@@ -232,9 +232,15 @@ test('o modelo é da coluna: o mesmo agente, um modelo em cada board', async ({
 		await expect(dialog).toBeHidden();
 	}
 	await page.goto(`/boards/${first.id}`);
-	await expect(page.getByText('Model forte')).toBeVisible();
+	await expect(
+		page.getByRole('button', { name: /^Configure Doing/ }).getByText('forte', { exact: true })
+	).toBeVisible();
 	await page.goto(`/boards/${second.id}`);
-	await expect(page.getByText('Model Runner default')).toBeVisible();
+	await expect(
+		page
+			.getByRole('button', { name: /^Configure Doing/ })
+			.getByText('Runner default', { exact: true })
+	).toBeVisible();
 
 	// Um modelo fora da lista é avisado, e "Refresh models" pede a lista de novo.
 	await page.getByRole('button', { name: 'Configure Doing' }).click();
