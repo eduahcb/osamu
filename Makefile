@@ -51,4 +51,19 @@ e2e:
 cli-dist:
 	goreleaser release --snapshot --clean --skip=publish
 
-.PHONY: cover e2e cli-dist
+# Tira o osamu desta máquina, para testar a instalação e o `osamu init` do zero.
+# Para o runner e apaga o binário. Os dados em ~/.osamu (login, modelo, projetos, worktrees) só
+# saem com PURGE=1: `make cli-uninstall PURGE=1`.
+OSAMU_BIN ?= $(or $(shell command -v osamu),$(HOME)/.local/bin/osamu)
+OSAMU_HOME ?= $(HOME)/.osamu
+
+cli-uninstall:
+	-@if [ -x "$(OSAMU_BIN)" ]; then "$(OSAMU_BIN)" runner stop; fi
+	@rm -fv "$(OSAMU_BIN)"
+ifeq ($(PURGE),1)
+	@rm -rf "$(OSAMU_HOME)" && echo "removed $(OSAMU_HOME)"
+else
+	@echo "kept $(OSAMU_HOME) (login, model, projects): add PURGE=1 to remove it too"
+endif
+
+.PHONY: cover e2e cli-dist cli-uninstall
