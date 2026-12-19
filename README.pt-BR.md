@@ -39,9 +39,9 @@ Sem as credenciais o server sobe do mesmo jeito, e o login responde dizendo o qu
 O runner faz parte da CLI `osamu` e entra com uma chave de API, não com o navegador:
 
 0. Instale a CLI: `curl -fsSL http://localhost:8080/install.sh | sh` (o server serve o script e os binários da pasta `OSAMU_DOWNLOADS_DIR`, veja o guia; ele instala o `osamu` em `~/.local/bin`, sem `sudo`). Ou compile: `go build -o osamu ./cmd/osamu`.
-1. `osamu init`, uma vez só. Ele faz o login (crie a chave de API em **Settings**; ela aparece uma única vez), deixa escolher o modelo (um provedor e a chave, ou o Claude Code) e liga o runner em segundo plano (`osamu runner status|logs|stop`). A chave do modelo fica na sua máquina (`osamu config`). Sem terminal, passe flags: `osamu init --yes --key ... --base-url ... --model ...`.
+1. `osamu init`, uma vez só. Ele faz o login (crie a chave de API em **Settings**; ela aparece uma única vez), deixa escolher quem executa os agentes (um provedor e a chave, ou o Claude Code) e liga o runner em segundo plano (`osamu runner status|logs|stop`). A chave do modelo fica na sua máquina (`osamu config`). Sem terminal, passe flags: `osamu init --yes --key ... --base-url ...`.
 2. Dentro do clone de cada projeto, rode `osamu project add`. Ele cadastra o repositório pela URL do `origin`.
-3. Mova um card para uma coluna com agente. `make runner` deixa o runner na tela, para desenvolvimento.
+3. No board, configure uma coluna: escolha o agente e o modelo que ele usa ali (a lista vem do seu runner). Depois mova um card para ela. `make runner` deixa o runner na tela, para desenvolvimento.
 
 O **[Guia do Osamu](docs/guia.md)** explica os conceitos e como usar.
 

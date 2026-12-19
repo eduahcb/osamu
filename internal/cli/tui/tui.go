@@ -1,5 +1,5 @@
 // Package tui são as telas de pergunta da CLI, feitas com Bubble Tea. Elas ficam atrás de uma
-// interface (Prompter) para a lógica do `osamu init` e do `osamu models` rodar também sem
+// interface (Prompter) para a lógica do `osamu init` rodar também sem
 // terminal: nos scripts, nos testes e quando a saída não é um terminal.
 package tui
 

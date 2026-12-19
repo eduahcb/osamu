@@ -57,7 +57,7 @@ quando falha. No Osamu, o kanban é a parte visível da orquestração.
 |---|---|---|
 | Skill | Instruções de como fazer um tipo de tarefa | "como escrever testes neste time" |
 | Reference | Material de consulta | padrão de API, regras do projeto |
-| Agente (no Osamu) | Instruções, modelo, ferramentas, skills e references | "Revisor de QA" |
+| Agente (no Osamu) | Instruções, ferramentas, skills e references. O modelo é escolhido na coluna, não no agente | "Revisor de QA" |
 
 ### Quadro, projeto, card e iniciativa
 
@@ -132,8 +132,18 @@ Cada coluna é configurada à parte, em **Configure**. O Osamu não conhece nome
 | Opção | O que faz |
 |---|---|
 | Agent | quem roda quando o card entra. Sem agente, o card só fica ali |
+| Model | o modelo que o agente usa **nesta coluna**. Vazio usa o padrão do runner (`osamu config set model`) |
 | Produces | título do documento que o agente preenche (opcional) |
 | When the agent finishes | ficar, esperar sua aprovação ou avançar sozinho (modo autônomo) |
+
+O modelo é da coluna, não do agente: o mesmo agente pode rodar em vários boards, cada coluna com um modelo
+(mais forte para planejar, mais barato para implementar), e trocá-lo vale para os próximos cards. A lista
+vem do seu runner: ao conectar, ele pergunta ao provedor quais modelos tem e os anuncia ao server, que a guarda
+(`GET /api/runner/models`). O botão **Refresh models** pede a lista de novo, sem reiniciar o runner. Sem runner
+conectado, a tela mostra a última lista; se o provedor falhar, mostra o motivo, e em todo caso o nome pode ser
+digitado. Um nome fora da lista é avisado, e a execução falha com a mensagem do provedor se ele não o conhecer.
+Sem modelo na coluna e sem padrão no runner, a execução falha antes de começar, dizendo as duas saídas. O log do
+card mostra o modelo que a execução usou.
 
 Um card nasce pelo botão **New card**, no alto do quadro, onde você escolhe a coluna. Se ela tiver
 agente, ele começa assim que o card é criado.
@@ -170,11 +180,12 @@ Isso **não é um sandbox** completo. Use em repositórios seus, sem segredos em
 Precisa de Go 1.27 e de um modelo: uma chave de API compatível com o formato da OpenAI, ou um modelo local (Ollama).
 
 ```bash
-go run ./cmd/osamu init                     # login, modelo e runner, passo a passo
+go run ./cmd/osamu init                     # login, provedor e runner, passo a passo
 # ou, sem as telas:
 go run ./cmd/osamu config set base-url https://generativelanguage.googleapis.com/v1beta/openai
 go run ./cmd/osamu config set api-key       # a chave é lida da entrada, fora do histórico
-go run ./cmd/osamu models                   # escolha um modelo (salva a escolha)
+go run ./cmd/osamu config list --models     # confere a chave e mostra os nomes dos modelos
+go run ./cmd/osamu config set model <nome>  # o modelo padrão do runner (opcional: a coluna escolhe o dela)
 go run ./cmd/osamu exec --repo /caminho/de/um/repo-de-teste --prompt "Explique este projeto"
 ```
 
@@ -368,13 +379,14 @@ WantedBy=multi-user.target
 ## A CLI `osamu`
 
 Um só binário (`cmd/osamu`, com [cobra](https://cobra.dev)) faz a CLI e o runner. O server é outro binário (`cmd/server`).
-Todo comando funciona sem tela, e os que devolvem dados aceitam `--json`. Só o `osamu init` e o `osamu models` têm telas interativas (Bubble Tea), e ambos têm um modo sem perguntas. Todo texto que a CLI mostra (ajuda, flags, erros e telas) está em inglês.
+Todo comando funciona sem tela, e os que devolvem dados aceitam `--json`. Só o `osamu init` tem telas interativas (Bubble Tea), e ele tem um modo sem perguntas. Todo texto que a CLI mostra (ajuda, flags, erros e telas) está em inglês.
 
 | Comando | O que faz |
 |---|---|
-| `osamu init` | Configura tudo de uma vez, uma vez só, em três passos com telas no terminal: **login** (pede a chave, abre a página de chaves e confere no server), **modelo** (executor `runtime` ou `claude`; no `runtime`, provedor, chave e modelo numa lista) e **runner** (liga em segundo plano). Passo já feito aparece com o valor atual e fica, a menos que você escolha refazer; se o login ou o modelo mudaram e há um runner rodando, oferece reiniciá-lo. Termina com um resumo e a próxima ação: `osamu project add` no clone. Sem terminal, com `--yes` ou `--json`, não pergunta: use `--server`, `--key`, `--executor`, `--base-url`, `--api-key`, `--model` e `--no-runner` |
+| `osamu init` | Configura tudo de uma vez, uma vez só, em três passos com telas no terminal: **login** (pede a chave, abre a página de chaves e confere no server), **agentes** (executor `runtime` ou `claude`; no `runtime`, o provedor e a chave, que ele confere listando os modelos: se falhar, oferece tentar de novo, trocar o provedor ou salvar assim mesmo) e **runner** (liga em segundo plano). Passo já feito aparece com o valor atual e fica, a menos que você escolha refazer; se o login ou o provedor mudaram e há um runner rodando, oferece reiniciá-lo. Não pede o modelo: cada coluna do board escolhe o seu. Termina com um resumo e as próximas ações: `osamu project add` no clone e configurar a coluna na tela. Sem terminal, com `--yes` ou `--json`, não pergunta: use `--server`, `--key`, `--executor`, `--base-url`, `--api-key`, `--model` (o modelo padrão do runner, opcional) e `--no-runner` |
 | `osamu login [--server URL] [--key osu_...]` | Confere a chave no server e a guarda em `~/.osamu/credentials` (0600). Sem `--key`, lê da entrada padrão |
 | `osamu logout` | Apaga a chave guardada aqui. Ela continua valendo até você revogá-la em Settings |
+| `osamu config list --models` | Pergunta ao provedor configurado quais modelos ele tem (`--json` também): serve para conferir a chave e ver o que digitar na coluna |
 | `osamu config set\|get\|list` | Provedor e chave do **modelo** (`base-url`, `api-key`, `model`) e o **executor** (`runtime` ou `claude`), em `~/.osamu/config.json` (0600). O server nunca vê as chaves. `OSAMU_BASE_URL`, `OSAMU_API_KEY`, `OSAMU_MODEL` e `OSAMU_EXECUTOR` valem mais que o arquivo. A flag `--executor` do runner vale mais que a configuração |
 | `osamu project add [pasta]` | Cadastra o repositório e liga o projeto a este clone |
 | `osamu card create\|move\|show\|list` | Cria, move, mostra e lista cards (veja abaixo) |
@@ -382,7 +394,6 @@ Todo comando funciona sem tela, e os que devolvem dados aceitam `--json`. Só o 
 | `osamu runner status [--json]` · `logs [-f] [-n 50]` · `stop` | Vê se está rodando (pid, desde quando), lê o log e o encerra. `stop` cancela a execução em andamento antes de sair |
 | `osamu runner --foreground` | Fica neste terminal, com os eventos na tela (Ctrl+C sai). É o que o systemd e o `make runner` usam. Sem rede, tenta de novo com espera crescente (até 30 s); chave recusada: para e manda rodar `osamu login` |
 | `osamu exec --repo --prompt` | Roda um pedido numa pasta, sem server |
-| `osamu models` | Num terminal, abre uma lista com busca dos modelos do provedor e **salva** a sua escolha (sem provedor configurado, pergunta o provedor e a chave antes). Com `--list`, `--json` ou fora de um terminal, só imprime os modelos |
 
 ### Cards pela CLI
 
@@ -473,7 +484,7 @@ coluna da direita já com o documento. Os agentes são comuns: dá para editá-l
 versão). O texto deles está em `internal/server/library/seed.go`.
 
 1. Em **Skills**, cadastre o passo a passo de uma tarefa (ou importe um `SKILL.md`) e as references.
-   Em **Agents**, crie o agente: instruções, skills em ordem, modelo e permissões. Na coluna, escolha-o.
+   Em **Agents**, crie o agente: instruções, skills em ordem e permissões. Na coluna, escolha-o e o **modelo** que ele usa ali.
 2. Arraste um card para essa coluna (ou crie um card nela).
 3. O card mostra o estado; clique em **Open** para ver o log ao vivo, o commit ou o erro, e para
    cancelar. A tela avisa quando não há runner conectado.
@@ -586,8 +597,8 @@ confirmação e só faz o Osamu esquecer o projeto: o seu clone não é tocado.
 
 ## Telas de agentes e skills
 
-Tabela com nome e descrição, versão, modelo e data, com busca por nome. A descrição é só para você
-achar o agente: o modelo não a recebe. A tela de skills é igual, sem o modelo. Na API:
+Tabela com nome e descrição, versão e data, com busca por nome. A descrição é só para você
+achar o agente: o modelo não a recebe. A tela de skills é igual. Na API:
 `GET /api/agents/search?q=&page=` e `GET /api/skills/search?q=&page=`.
 
 ## Editar uma skill

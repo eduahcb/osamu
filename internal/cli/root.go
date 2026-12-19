@@ -38,7 +38,7 @@ func NewRoot(in io.Reader, out, errOut io.Writer) *cobra.Command {
 		Use:   "osamu",
 		Short: "Osamu: the CLI and the runner of your product factory",
 		Long: "Osamu orchestrates agents in your development flow.\n" +
-			"Run `osamu init` once to sign in, pick a model and start the runner.",
+			"Run `osamu init` once to sign in, set up the provider and start the runner.",
 		Version:       Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -48,7 +48,7 @@ func NewRoot(in io.Reader, out, errOut io.Writer) *cobra.Command {
 	root.SetErr(errOut)
 	root.AddCommand(
 		initCmd(s), loginCmd(s), logoutCmd(s), configCmd(s), projectCmd(s),
-		cardCmd(s), runnerCmd(s), execCmd(s), modelsCmd(s),
+		cardCmd(s), runnerCmd(s), execCmd(s),
 	)
 	return root
 }

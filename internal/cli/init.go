@@ -60,7 +60,7 @@ func initCmd(s streams) *cobra.Command {
 	var yes, asJSON bool
 	cmd := &cobra.Command{
 		Use:   "init",
-		Short: "Set up Osamu once: sign in, choose the model and start the runner",
+		Short: "Set up Osamu once: sign in, choose who runs the agents and start the runner",
 		Long: "Walks you through the three steps that make Osamu work on this machine:\n" +
 			"  1. sign in with an API key (created in Settings on the web app);\n" +
 			"  2. choose who runs the agents: a model API (Gemini, OpenAI, Ollama...) or Claude Code;\n" +
@@ -93,7 +93,7 @@ func initCmd(s streams) *cobra.Command {
 	f.StringVar(&o.executor, "executor", "", "who runs the agents: runtime or claude")
 	f.StringVar(&o.baseURL, "base-url", "", "address of an OpenAI-compatible API (runtime executor)")
 	f.StringVar(&o.apiKey, "api-key", "", "the model provider's API key (runtime executor)")
-	f.StringVar(&o.model, "model", "", "the model the agents use (runtime executor)")
+	f.StringVar(&o.model, "model", "", "the runner's default model, for columns that choose none (optional)")
 	f.BoolVar(&o.noRunner, "no-runner", false, "do not start the runner")
 	f.BoolVarP(&yes, "yes", "y", false, "do not ask anything: use the flags and what is already saved")
 	f.BoolVar(&asJSON, "json", false, "output as JSON (implies --yes)")
@@ -148,8 +148,8 @@ func runInit(ctx context.Context, s streams, p tui.Prompter, o initOptions, quie
 	}
 	res.Server, res.User = creds.Server, who
 
-	rep.step(2, "Model")
-	saved, modelChanged, err := modelStep(ctx, p, rep, o)
+	rep.step(2, "Agents")
+	saved, modelChanged, err := providerStep(ctx, p, rep, o)
 	if err != nil {
 		return res, err
 	}
@@ -170,8 +170,9 @@ func runInit(ctx context.Context, s streams, p tui.Prompter, o initOptions, quie
 	rep.print(fmt.Sprintf("  Agents      %s", describeModel(saved)))
 	rep.print(fmt.Sprintf("  Runner      %s", describeRunner(res)))
 	rep.print("")
-	rep.print("Next, inside the git clone of a project:")
-	rep.print("  " + titleStyle.Render("osamu project add"))
+	rep.print("Next:")
+	rep.print("  1. inside the git clone of a project: " + titleStyle.Render("osamu project add"))
+	rep.print("  2. on the web app, configure a board column: pick its agent and the model it uses")
 	return res, nil
 }
 
@@ -310,9 +311,11 @@ func showKeyHelp(ctx context.Context, rep reporter, server string) {
 	_ = openBrowser(link)
 }
 
-// ---- passo 2: modelo ----
+// ---- passo 2: quem executa os agentes ----
 
-func modelStep(ctx context.Context, p tui.Prompter, rep reporter, o initOptions) (Settings, bool, error) {
+// providerStep decide o executor e, no runtime, o provedor e a chave. O modelo não é escolhido aqui:
+// cada coluna do board escolhe o seu, e o `model` salvo é só o padrão do runner (`config set model`).
+func providerStep(ctx context.Context, p tui.Prompter, rep reporter, o initOptions) (Settings, bool, error) {
 	saved, err := LoadSettings()
 	if err != nil {
 		return saved, false, err
@@ -323,7 +326,7 @@ func modelStep(ctx context.Context, p tui.Prompter, rep reporter, o initOptions)
 		}
 	}
 
-	// Pelas flags: sem perguntar nada.
+	// Pelas flags: sem perguntar nada, e sem rede.
 	if o.executor != "" || o.baseURL != "" || o.apiKey != "" || o.model != "" {
 		next := saved
 		if o.executor != "" {
@@ -342,17 +345,17 @@ func modelStep(ctx context.Context, p tui.Prompter, rep reporter, o initOptions)
 			return saved, false, err
 		}
 		if next.Executor != "claude" {
-			if next.BaseURL == "" || next.Model == "" {
-				return saved, false, errors.New("the runtime executor needs a provider and a model: pass --base-url and --model (and --api-key), or --executor claude")
+			if next.BaseURL == "" {
+				return saved, false, errors.New("the runtime executor needs a provider: pass --base-url (and --api-key), or --executor claude")
 			}
 			if err := validateBaseURL(next.BaseURL); err != nil {
 				return saved, false, fmt.Errorf("--base-url: %w", err)
 			}
 		}
-		return finishModel(rep, saved, next)
+		return finishProvider(rep, saved, next)
 	}
 
-	configured := saved.Executor == "claude" || (saved.BaseURL != "" && saved.Model != "")
+	configured := saved.Executor == "claude" || saved.BaseURL != ""
 	if configured {
 		choice, err := p.Select("Agents run on "+describeModel(saved), []tui.Option{
 			{Label: "Keep it", Value: "keep"},
@@ -366,7 +369,7 @@ func modelStep(ctx context.Context, p tui.Prompter, rep reporter, o initOptions)
 			return saved, false, nil
 		}
 	} else if !o.interactive {
-		return saved, false, errors.New("no model configured: pass --executor claude, or --base-url and --model (and --api-key)")
+		return saved, false, errors.New("no provider configured: pass --executor claude, or --base-url (and --api-key)")
 	}
 
 	engine, err := p.Select("Who runs the agents?", []tui.Option{
@@ -382,19 +385,28 @@ func modelStep(ctx context.Context, p tui.Prompter, rep reporter, o initOptions)
 		if !claudeInstalled() {
 			rep.warn("The claude command was not found in your PATH. Install Claude Code before running cards.")
 		}
-		return finishModel(rep, saved, next)
+		return finishProvider(rep, saved, next)
 	}
 	if next, err = askProvider(p, next); err != nil {
 		return saved, false, err
 	}
-	if next, err = chooseModel(ctx, p, next); err != nil {
+	next, checked, err := checkProvider(ctx, p, next)
+	if err != nil {
 		return saved, false, err
 	}
-	return finishModel(rep, saved, next)
+	rep.note("%s", capitalize(checked))
+	return finishProvider(rep, saved, next)
 }
 
-// finishModel grava a escolha, se mudou algo, e diz o que ficou.
-func finishModel(rep reporter, before, after Settings) (Settings, bool, error) {
+func capitalize(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// finishProvider grava a escolha, se mudou algo, e diz o que ficou.
+func finishProvider(rep reporter, before, after Settings) (Settings, bool, error) {
 	after.Executor = withDefault(after.Executor, "runtime")
 	was := before
 	was.Executor = withDefault(was.Executor, "runtime")
@@ -445,7 +457,7 @@ func runnerStep(ctx context.Context, s streams, p tui.Prompter, rep reporter, o 
 
 	// O startInBackground e o stopRunner imprimem as suas linhas; o init conta isso à sua maneira.
 	if err := startInBackground(ctx, streams{in: s.in, out: io.Discard, err: s.err}, creds, agentFlags{maxTurns: 20, timeout: 10 * time.Minute}); err != nil {
-		return "", 0, fmt.Errorf("%w\n(your login and model are saved: fix the problem and run `osamu runner`)", err)
+		return "", 0, fmt.Errorf("%w\n(your login and provider are saved: fix the problem and run `osamu runner`)", err)
 	}
 	pid, _ := runningPID(home)
 	rep.ok("The runner is connected to %s (pid %d)", creds.Server, pid)
