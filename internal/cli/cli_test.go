@@ -450,16 +450,13 @@ func fakeModel(t *testing.T) *httptest.Server {
 	return srv
 }
 
-func TestExecAndModelsUseTheConfiguration(t *testing.T) {
+func TestExecUsesTheConfiguration(t *testing.T) {
 	isolate(t)
 	model := fakeModel(t)
 	for _, kv := range [][2]string{{"base-url", model.URL + "/v1"}, {"api-key", "chave-do-modelo"}, {"model", "modelo-a"}} {
 		if _, _, err := osamu(t, "", "config", "set", kv[0], kv[1]); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if out, _, err := osamu(t, "", "models"); err != nil || strings.TrimSpace(out) != "modelo-a\nmodelo-b" {
-		t.Fatalf("models = %q, %v", out, err)
 	}
 	out, _, err := osamu(t, "", "exec", "--repo", t.TempDir(), "--prompt", "oi")
 	if err != nil || !strings.Contains(out, "Olá do modelo.") {
@@ -500,8 +497,10 @@ func TestEnvFileFeedsTheRunnerSettings(t *testing.T) {
 	t.Cleanup(func() { os.Unsetenv("OSAMU_BASE_URL"); os.Unsetenv("OSAMU_API_KEY") })
 	os.Unsetenv("OSAMU_BASE_URL")
 	os.Unsetenv("OSAMU_API_KEY")
-	if out, _, err := osamu(t, "", "models", "--env-file", env); err != nil || !strings.Contains(out, "modelo-a") {
-		t.Fatalf("models --env-file = %q, %v", out, err)
+	// Só o arquivo diz onde está o provedor: a resposta do modelo falso prova que ele foi lido.
+	out, _, err := osamu(t, "", "exec", "--env-file", env, "--repo", t.TempDir(), "--prompt", "oi", "--model", "m")
+	if err != nil || !strings.Contains(out, "Olá do modelo.") {
+		t.Fatalf("exec --env-file = %q, %v", out, err)
 	}
 }
 

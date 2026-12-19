@@ -2,11 +2,16 @@ package cli
 
 import (
 	"bufio"
+	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
+
+	"github.com/eduahcb/osamu/internal/runner/executor/agentruntime"
 )
 
 // settingKeys são os nomes aceitos, com o que cada um guarda.
@@ -129,14 +134,18 @@ func configCmd(s streams) *cobra.Command {
 		},
 	}
 
+	var models bool
 	list := &cobra.Command{
 		Use:   "list",
-		Short: "Show every setting",
+		Short: "Show every setting (or, with --models, the models of the configured provider)",
 		Args:  cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			cur, err := LoadSettings()
 			if err != nil {
 				return err
+			}
+			if models {
+				return listProviderModels(cmd.Context(), s, cur.Effective(), asJSON)
 			}
 			values := map[string]string{"base-url": cur.BaseURL, "api-key": mask(cur.APIKey), "model": cur.Model, "executor": cur.Executor}
 			if asJSON {
@@ -148,9 +157,29 @@ func configCmd(s streams) *cobra.Command {
 			return nil
 		},
 	}
+	list.Flags().BoolVar(&models, "models", false, "ask the provider for its models, to check the key and see the names")
 	for _, c := range []*cobra.Command{set, get, list} {
 		c.Flags().BoolVar(&asJSON, "json", false, "output as JSON")
 	}
 	cmd.AddCommand(set, get, list)
 	return cmd
+}
+
+// listProviderModels pede ao provedor configurado os nomes dos modelos. É a forma de conferir a
+// chave e ver o que digitar na coluna; a escolha em si é feita na tela do board.
+func listProviderModels(ctx context.Context, s streams, cfg Settings, asJSON bool) error {
+	if cfg.BaseURL == "" {
+		return errors.New("no provider configured: run `osamu init` or `osamu config set base-url <address>`")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	names, err := agentruntime.Client{BaseURL: cfg.BaseURL, APIKey: cfg.APIKey}.ListModels(ctx)
+	if err != nil {
+		return err
+	}
+	if asJSON {
+		return s.json(map[string]any{"models": names, "default": cfg.Model})
+	}
+	fmt.Fprintln(s.out, strings.Join(names, "\n"))
+	return nil
 }

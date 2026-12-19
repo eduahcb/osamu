@@ -39,9 +39,9 @@ Without the credentials the server still starts, and signing in answers with wha
 The runner is part of the `osamu` CLI and signs in with an API key, not a browser:
 
 0. Install the CLI: `curl -fsSL http://localhost:8080/install.sh | sh` (the server serves the script and the binaries from `OSAMU_DOWNLOADS_DIR`, see the guide; it installs `osamu` in `~/.local/bin`, no `sudo`). Or build it: `go build -o osamu ./cmd/osamu`.
-1. `osamu init`, once. It signs you in (create the API key in **Settings**, it is shown once), lets you choose the model (a provider and key, or Claude Code) and starts the runner in the background (`osamu runner status|logs|stop`). The model key stays on your machine (`osamu config`). Without a terminal, pass flags: `osamu init --yes --key ... --base-url ... --model ...`.
+1. `osamu init`, once. It signs you in (create the API key in **Settings**, it is shown once), lets you choose who runs the agents (a provider and key, or Claude Code) and starts the runner in the background (`osamu runner status|logs|stop`). The model key stays on your machine (`osamu config`). Without a terminal, pass flags: `osamu init --yes --key ... --base-url ...`.
 2. Inside the clone of each project, run `osamu project add`. It registers the repository by its `origin` URL.
-3. Move a card to a column with an agent. `make runner` keeps the runner in the foreground for development.
+3. On the board, configure a column: pick its agent and the model it uses (the list comes from your runner). Then move a card to it. `make runner` keeps the runner in the foreground for development.
 
 The **[Osamu guide](docs/guia.md)** (in Portuguese) explains the concepts and how to use it.
 

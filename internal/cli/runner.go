@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -75,6 +76,11 @@ func (f *agentFlags) executor() (executor.Executor, string, error) {
 		return claudecode.Executor{}, model, nil
 	}
 	return nil, "", fmt.Errorf("unknown executor: %q", engine)
+}
+
+// signalContext cancela o contexto no Ctrl+C e no SIGTERM (o que o stop e o systemd enviam).
+func signalContext(parent context.Context) (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 }
 
 // modelLister devolve a função com que o runner anuncia ao server os modelos do provedor dele.

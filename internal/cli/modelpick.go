@@ -105,16 +105,18 @@ func askProvider(p tui.Prompter, cur Settings) (Settings, error) {
 	return cur, nil
 }
 
-// chooseModel busca os modelos do provedor e deixa escolher um. Se a busca falhar (chave errada,
-// provedor sem /models), mostra o motivo e oferece tentar de novo, trocar o provedor ou digitar o nome.
-func chooseModel(ctx context.Context, p tui.Prompter, cur Settings) (Settings, error) {
+// checkProvider confere o provedor e a chave listando os modelos, para você saber na hora se digitou
+// algo errado. O modelo em si é escolhido em cada coluna do board, não aqui. Se a conferência falhar
+// (chave errada, provedor fora do ar), mostra o motivo e oferece tentar de novo, trocar o provedor
+// ou salvar assim mesmo. Devolve a configuração e uma frase sobre o que a conferência achou.
+func checkProvider(ctx context.Context, p tui.Prompter, cur Settings) (Settings, string, error) {
 	for {
 		var names []string
 		host := cur.BaseURL
 		if u, err := url.Parse(cur.BaseURL); err == nil && u.Host != "" {
 			host = u.Host
 		}
-		err := p.Run(ctx, "Fetching the models of "+host, func(ctx context.Context) error {
+		err := p.Run(ctx, "Checking the provider "+host, func(ctx context.Context) error {
 			ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 			defer cancel()
 			var err error
@@ -122,54 +124,56 @@ func chooseModel(ctx context.Context, p tui.Prompter, cur Settings) (Settings, e
 			return err
 		})
 		if errors.Is(err, tui.ErrCancelled) {
-			return cur, err
-		}
-		if err == nil && len(names) == 0 {
-			err = errors.New("the provider listed no models")
+			return cur, "", err
 		}
 		if err == nil {
-			options := make([]tui.Option, len(names))
-			for i, n := range names {
-				options[i] = tui.Option{Label: n, Value: n}
+			if len(names) == 0 {
+				return cur, "the provider answered but listed no models", nil
 			}
-			model, err := p.Select("Which model should the agents use?", options, tui.SelectOptions{Selected: cur.Model, Filter: true})
-			if err != nil {
-				return cur, err
-			}
-			cur.Model = model
-			return cur, nil
+			return cur, fmt.Sprintf("the provider offers %d model%s", len(names), plural(len(names))), nil
 		}
 
-		choice, serr := p.Select("Could not list the models: "+firstLine(err.Error()), []tui.Option{
+		choice, serr := p.Select("Could not check the provider: "+firstLine(err.Error()), []tui.Option{
 			{Label: "Try again", Value: "retry"},
 			{Label: "Change the provider or the key", Value: "provider"},
-			{Label: "Type the model name myself", Value: "manual"},
+			{Label: "Save anyway", Value: "save", Hint: "the provider may just be offline"},
 		}, tui.SelectOptions{Selected: "retry"})
 		if serr != nil {
-			if errors.Is(serr, tui.ErrNoTerminal) {
-				return cur, err
-			}
-			return cur, serr
+			return cur, "", serr
 		}
 		switch choice {
 		case "provider":
 			if cur, err = askProvider(p, cur); err != nil {
-				return cur, err
+				return cur, "", err
 			}
-		case "manual":
-			model, err := p.Input("Model name", tui.InputOptions{Default: cur.Model, Validate: func(v string) error {
-				if v == "" {
-					return errors.New("the model name is required")
-				}
-				return nil
-			}})
-			if err != nil {
-				return cur, err
-			}
-			cur.Model = model
-			return cur, nil
+		case "save":
+			return cur, "not checked: " + firstLine(err.Error()), nil
 		}
 	}
+}
+
+func plural(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
+}
+
+// withDefault devolve def quando v é vazio.
+func withDefault(v, def string) string {
+	if v == "" {
+		return def
+	}
+	return v
+}
+
+// cancelled transforma Ctrl+C numa saída tranquila: o que já foi salvo fica.
+func cancelled(s streams, err error) error {
+	if errors.Is(err, tui.ErrCancelled) {
+		fmt.Fprintln(s.err, "Cancelled. Nothing else was changed.")
+		return nil
+	}
+	return err
 }
 
 func firstLine(s string) string {
@@ -187,7 +191,7 @@ func describeModel(s Settings) string {
 		host = u.Host
 	}
 	if s.Model == "" {
-		return fmt.Sprintf("no model chosen yet (%s)", host)
+		return fmt.Sprintf("a model API at %s (each board column chooses the model)", host)
 	}
-	return fmt.Sprintf("%s via %s", s.Model, host)
+	return fmt.Sprintf("a model API at %s (default model %s)", host, s.Model)
 }

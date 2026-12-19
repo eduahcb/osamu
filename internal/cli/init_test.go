@@ -63,9 +63,15 @@ func TestInitWithFlagsAsksNothing(t *testing.T) {
 		t.Fatalf("config mode = %v, %v", info, err)
 	}
 
+	// Sem --model também vale: cada coluna do board escolhe o seu, e o runner fica sem padrão.
+	out, _, err = osamu(t, "", "init", "--yes", "--no-runner", "--model", "", "--executor", "runtime", "--base-url", model.URL+"/v1", "--json")
+	if err != nil || jsonOf[initResult](t, out).Model != "modelo-a" {
+		t.Fatalf("a provider without --model keeps the saved default: %q, %v", out, err)
+	}
+
 	// Rodar de novo sem flags mantém tudo, sem perguntar.
 	out, _, err = osamu(t, "", "init", "--yes", "--no-runner")
-	if err != nil || !strings.Contains(plainText(out), "Signed in as Ana") || !strings.Contains(out, "modelo-a via") {
+	if err != nil || !strings.Contains(plainText(out), "Signed in as Ana") || !strings.Contains(out, "default model modelo-a") {
 		t.Fatalf("second init = %q, %v", out, err)
 	}
 	if saved2, _ := LoadSettings(); saved2 != saved {
@@ -101,7 +107,7 @@ func TestInitWithoutATerminalNeedsTheFlags(t *testing.T) {
 	if _, err := LoadCredentials(); err == nil {
 		t.Fatal("a rejected key was saved")
 	}
-	if _, _, err := osamu(t, "", "init", "--server", srv.URL, "--key", goodKey, "--no-runner"); err == nil || !strings.Contains(err.Error(), "no model configured") {
+	if _, _, err := osamu(t, "", "init", "--server", srv.URL, "--key", goodKey, "--no-runner"); err == nil || !strings.Contains(err.Error(), "no provider configured") {
 		t.Fatalf("without a model: %v", err)
 	}
 	if _, _, err := osamu(t, "", "init", "--server", srv.URL, "--key", goodKey, "--no-runner", "--model", "m"); err == nil || !strings.Contains(err.Error(), "--base-url") {
@@ -122,7 +128,7 @@ func TestInitFirstRunAsksEveryStep(t *testing.T) {
 
 	script := &tui.Script{Answers: []string{
 		srv.URL, goodKey, // login
-		"runtime", "custom", model.URL + "/v1", "model-key", "modelo-b", // model
+		"runtime", "custom", model.URL + "/v1", "model-key", // agents: o modelo não é perguntado
 	}}
 	res, err := runInit(context.Background(), s, script, initOptions{interactive: true}, false)
 	if err != nil {
@@ -134,7 +140,7 @@ func TestInitFirstRunAsksEveryStep(t *testing.T) {
 			questions = append(questions, q)
 		}
 	}
-	want := []string{"Server address", "API key", "Who runs the agents?", "Which provider serves your model?", "API address", "API key of", "Which model"}
+	want := []string{"Server address", "API key", "Who runs the agents?", "Which provider serves your model?", "API address", "API key of"}
 	if len(questions) != len(want) {
 		t.Fatalf("questions = %v", questions)
 	}
@@ -143,18 +149,18 @@ func TestInitFirstRunAsksEveryStep(t *testing.T) {
 			t.Fatalf("question %d = %q, want %q", i, questions[i], label)
 		}
 	}
-	if res.Runner != "connected" || res.PID == 0 || res.Model != "modelo-b" || res.User.Name != "Ana" {
+	if res.Runner != "connected" || res.PID == 0 || res.Model != "" || res.User.Name != "Ana" {
 		t.Fatalf("result = %+v", res)
 	}
 	saved, _ := LoadSettings()
-	if saved.Executor != "runtime" || saved.Model != "modelo-b" || saved.APIKey != "model-key" || saved.BaseURL != model.URL+"/v1" {
+	if saved.Executor != "runtime" || saved.Model != "" || saved.APIKey != "model-key" || saved.BaseURL != model.URL+"/v1" {
 		t.Fatalf("settings = %+v", saved)
 	}
 	if pid, ok := runningPID(home); !ok || pid != res.PID {
 		t.Fatalf("runner pid = %d %v", pid, ok)
 	}
 	text := plainText(out.String())
-	for _, want := range []string{"Step 1 of 3 · Sign in", "Step 2 of 3 · Model", "Step 3 of 3 · Runner", "All set", "osamu project add", "Signed in as Ana"} {
+	for _, want := range []string{"Step 1 of 3 · Sign in", "Step 2 of 3 · Agents", "The provider offers 2 models", "pick its agent and the model it uses", "Step 3 of 3 · Runner", "All set", "osamu project add", "Signed in as Ana"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the output is missing %q:\n%s", want, text)
 		}
@@ -165,7 +171,7 @@ func TestInitFirstRunAsksEveryStep(t *testing.T) {
 	}
 }
 
-func TestInitRerunKeepsWhatWorksAndRestartsTheRunnerWhenTheModelChanges(t *testing.T) {
+func TestInitRerunKeepsWhatWorksAndRestartsTheRunnerWhenTheProviderChanges(t *testing.T) {
 	isolate(t)
 	srv := loggedIn(t)
 	model := fakeModel(t)
@@ -191,19 +197,19 @@ func TestInitRerunKeepsWhatWorksAndRestartsTheRunnerWhenTheModelChanges(t *testi
 
 	// Trocando o modelo: pergunta se reinicia, e reinicia com outro processo.
 	s, out := initStreams()
-	script := &tui.Script{Answers: []string{"keep", "change", "runtime", "custom", model.URL + "/v1", "", "modelo-b", "y"}}
+	script := &tui.Script{Answers: []string{"keep", "change", "runtime", "custom", model.URL + "/v1", "chave-nova", "y"}}
 	changed, err := runInit(context.Background(), s, script, initOptions{interactive: true}, false)
 	if err != nil {
 		t.Fatalf("change: %v\n%s", err, out)
 	}
-	if changed.Runner != "restarted" || changed.PID == first.PID || changed.Model != "modelo-b" {
+	if changed.Runner != "restarted" || changed.PID == first.PID || changed.Model != "modelo-a" {
 		t.Fatalf("changed = %+v (first pid %d)", changed, first.PID)
 	}
 	if !contains(script.Asked, "The settings changed. Restart the runner to use them?") {
 		t.Fatalf("asked = %v", script.Asked)
 	}
-	if saved, _ := LoadSettings(); saved.Model != "modelo-b" || saved.APIKey != "k" {
-		t.Fatalf("settings = %+v (an empty answer keeps the key of the same address)", saved)
+	if saved, _ := LoadSettings(); saved.Model != "modelo-a" || saved.APIKey != "chave-nova" {
+		t.Fatalf("settings = %+v (the default model stays: only the provider changed)", saved)
 	}
 	_ = srv
 
@@ -248,24 +254,38 @@ func TestInitWhenTheSavedKeyStoppedWorking(t *testing.T) {
 	}
 }
 
-func TestInitModelStepRecoversFromAProviderThatCannotListModels(t *testing.T) {
+func TestInitProviderStepRecoversFromAProviderThatCannotBeChecked(t *testing.T) {
 	isolate(t)
-	srv := loggedIn(t)
-	_ = srv
+	loggedIn(t)
+	good := fakeModel(t)
 	broken := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"invalid key"}`, http.StatusUnauthorized)
 	}))
 	defer broken.Close()
-	s, out := initStreams()
 
-	// Falha ao listar: oferece digitar o nome, e o nome digitado é o que vale.
-	script := &tui.Script{Answers: []string{"keep", "runtime", "custom", broken.URL + "/v1", "bad-key", "manual", "my-own-model"}}
+	// "Save anyway": o provedor pode só estar fora do ar agora, e a configuração fica salva.
+	s, out := initStreams()
+	script := &tui.Script{Answers: []string{"keep", "runtime", "custom", broken.URL + "/v1", "bad-key", "save"}}
 	res, err := runInit(context.Background(), s, script, initOptions{interactive: true, noRunner: true}, false)
-	if err != nil || res.Model != "my-own-model" {
+	if err != nil || res.BaseURL != broken.URL+"/v1" || res.Model != "" {
 		t.Fatalf("res = %+v, %v\n%s", res, err, out)
 	}
-	if !strings.Contains(strings.Join(script.Asked, "\n"), "Could not list the models") {
-		t.Fatalf("asked = %v", script.Asked)
+	if !strings.Contains(strings.Join(script.Asked, "\n"), "Could not check the provider") || !strings.Contains(plainText(out.String()), "Not checked") {
+		t.Fatalf("asked = %v\n%s", script.Asked, out)
+	}
+	if saved, _ := LoadSettings(); saved.BaseURL != broken.URL+"/v1" || saved.APIKey != "bad-key" {
+		t.Fatalf("settings = %+v", saved)
+	}
+
+	// Trocar o provedor: pergunta tudo de novo e confere o novo; o que não passou não fica salvo.
+	s, out = initStreams()
+	script = &tui.Script{Answers: []string{"keep", "change", "runtime", "custom", broken.URL + "/v1", "bad-key", "provider", "custom", good.URL + "/v1", "k", "y"}}
+	res, err = runInit(context.Background(), s, script, initOptions{interactive: true, noRunner: true}, false)
+	if err != nil || res.BaseURL != good.URL+"/v1" {
+		t.Fatalf("res = %+v, %v\n%s", res, err, out)
+	}
+	if !strings.Contains(plainText(out.String()), "The provider offers 2 models") {
+		t.Fatalf("output:\n%s", out)
 	}
 }
 
@@ -311,57 +331,40 @@ func TestInitShowsTheKeysPageWhenTheServerKnowsTheWebApp(t *testing.T) {
 	}
 }
 
-func TestModelsPickerSavesTheChoice(t *testing.T) {
+func TestConfigListModels(t *testing.T) {
 	isolate(t)
 	model := fakeModel(t)
-	s, out := initStreams()
 
-	// Sem provedor: começa por ele e termina escolhendo o modelo.
-	script := &tui.Script{Answers: []string{"custom", model.URL + "/v1", "k", "modelo-b"}}
-	if err := pickModel(context.Background(), s, script, Settings{}); err != nil {
-		t.Fatalf("pick: %v", err)
+	if _, _, err := osamu(t, "", "config", "list", "--models"); err == nil || !strings.Contains(err.Error(), "no provider configured") {
+		t.Fatalf("without a provider: %v", err)
 	}
-	saved, _ := LoadSettings()
-	if saved.Model != "modelo-b" || saved.BaseURL != model.URL+"/v1" || saved.Executor != "runtime" {
-		t.Fatalf("settings = %+v", saved)
-	}
-	if !strings.Contains(out.String(), "Saved: the agents will use modelo-b") {
-		t.Fatalf("output = %q", out)
-	}
-
-	// Com provedor configurado, só escolhe o modelo, com o atual já marcado.
-	script = &tui.Script{Answers: []string{""}}
-	if err := pickModel(context.Background(), s, script, saved); err != nil {
-		t.Fatal(err)
-	}
-	if again, _ := LoadSettings(); again.Model != "modelo-b" || len(script.Asked) != 2 {
-		t.Fatalf("settings = %+v, asked = %v", again, script.Asked)
-	}
-
-	// Desistir não muda nada.
-	if err := pickModel(context.Background(), s, &tui.Script{Answers: []string{tui.Cancel}}, saved); err != nil {
-		t.Fatalf("cancel = %v", err)
-	}
-}
-
-func TestModelsOutsideATerminalStillLists(t *testing.T) {
-	isolate(t)
-	model := fakeModel(t)
 	t.Setenv("OSAMU_BASE_URL", model.URL+"/v1")
 	t.Setenv("OSAMU_API_KEY", "k")
 	t.Setenv("OSAMU_MODEL", "modelo-a")
 
-	out, _, err := osamu(t, "", "models")
+	out, _, err := osamu(t, "", "config", "list", "--models")
 	if err != nil || out != "modelo-a\nmodelo-b\n" {
-		t.Fatalf("models = %q, %v", out, err)
+		t.Fatalf("list --models = %q, %v", out, err)
 	}
-	out, _, err = osamu(t, "", "models", "--json")
+	out, _, err = osamu(t, "", "config", "list", "--models", "--json")
 	body := jsonOf[struct {
 		Models  []string
-		Current string
+		Default string
 	}](t, out)
-	if err != nil || len(body.Models) != 2 || body.Current != "modelo-a" {
-		t.Fatalf("models --json = %q, %v", out, err)
+	if err != nil || len(body.Models) != 2 || body.Default != "modelo-a" {
+		t.Fatalf("list --models --json = %q, %v", out, err)
+	}
+	// Sem a flag, é a lista das configurações, como sempre.
+	if out, _, _ := osamu(t, "", "config", "list"); !strings.Contains(out, "base-url = ") {
+		t.Fatalf("list = %q", out)
+	}
+}
+
+// O comando `models` saiu: o modelo é escolhido na coluna do board.
+func TestModelsCommandIsGone(t *testing.T) {
+	isolate(t)
+	if _, _, err := osamu(t, "", "models"); err == nil || !strings.Contains(err.Error(), "unknown command") {
+		t.Fatalf("models: %v", err)
 	}
 }
 
