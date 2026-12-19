@@ -31,6 +31,7 @@ const checksums = "checksums.txt"
 type Dist struct {
 	Dir       string // pasta com os arquivos; vazio = sem builds
 	PublicURL string // endereço do server, escrito dentro do install.sh
+	WebURL    string // endereço da tela; a CLI o usa para mostrar onde criar a chave de API
 }
 
 // Handler responde às rotas da CLI e passa o resto para next.
@@ -58,10 +59,11 @@ type File struct {
 type Listing struct {
 	Files     []File `json:"files"`
 	Checksums bool   `json:"checksums"`
+	WebURL    string `json:"web_url"`
 }
 
 func (d *Dist) list(w http.ResponseWriter, _ *http.Request) {
-	out := Listing{Files: []File{}}
+	out := Listing{Files: []File{}, WebURL: strings.TrimRight(d.WebURL, "/")}
 	for _, name := range archives {
 		if info, err := d.stat(name); err == nil {
 			out.Files = append(out.Files, File{Name: name, Size: info.Size()})

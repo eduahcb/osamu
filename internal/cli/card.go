@@ -140,9 +140,9 @@ func toRunJSON(r *run) *runJSON {
 func cardCmd(s streams) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "card",
-		Short: "Cards dos quadros: criar, mover, ver e listar",
-		Long: "Fala com o server pela chave de API. Quadro, coluna e projeto podem ser o nome ou o id.\n" +
-			"Todos os comandos aceitam --json, com os campos documentados em docs/guia.md.",
+		Short: "Cards on the boards: create, move, show and list",
+		Long: "Talks to the server with your API key. A board, column or project can be given by name or by id.\n" +
+			"Every command accepts --json; the fields are documented in docs/guia.md.",
 	}
 	cmd.AddCommand(cardCreateCmd(s), cardMoveCmd(s), cardShowCmd(s), cardListCmd(s))
 	return cmd
@@ -385,10 +385,10 @@ func cardCreateCmd(s streams) *cobra.Command {
 	var boardFlag, columnFlag, projectFlag, description string
 	var asJSON bool
 	cmd := &cobra.Command{
-		Use:   "create <título>",
-		Short: "Cria um card",
-		Long: "Cria o card na coluna. Sem --board, usa o único quadro que existir; sem --column, a primeira coluna;\n" +
-			"sem --project, o projeto do clone onde o comando roda. Entrar numa coluna com agente já coloca o card na fila.",
+		Use:   "create <title>",
+		Short: "Create a card",
+		Long: "Creates the card in a column. Without --board it uses the only board there is; without --column, the first column;\n" +
+			"without --project, the project of the clone where the command runs. Entering a column with an agent queues the card.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			api, err := session()
@@ -443,11 +443,11 @@ func cardCreateCmd(s streams) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVarP(&boardFlag, "board", "b", "", "quadro (nome ou id)")
-	cmd.Flags().StringVarP(&columnFlag, "column", "c", "", "coluna (nome ou id); padrão: a primeira")
-	cmd.Flags().StringVarP(&projectFlag, "project", "p", "", "projeto (nome, origin ou id); padrão: o do clone atual")
-	cmd.Flags().StringVarP(&description, "description", "d", "", "descrição do card")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "saída em JSON")
+	cmd.Flags().StringVarP(&boardFlag, "board", "b", "", "board (name or id)")
+	cmd.Flags().StringVarP(&columnFlag, "column", "c", "", "column (name or id); default: the first one")
+	cmd.Flags().StringVarP(&projectFlag, "project", "p", "", "project (name, origin or id); default: the current clone's")
+	cmd.Flags().StringVarP(&description, "description", "d", "", "card description")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output as JSON")
 	return cmd
 }
 
@@ -457,9 +457,9 @@ func cardMoveCmd(s streams) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "move <id>",
-		Short: "Leva o card para outra coluna (e posição)",
-		Long: "A coluna é a do quadro do card. --position começa em 1 (o topo); sem ela, o card vai para o fim.\n" +
-			"Entrar numa coluna com agente coloca o card na fila; um card com execução em andamento não muda de coluna.",
+		Short: "Move a card to another column (and position)",
+		Long: "The column is one of the card's board. --position starts at 1 (the top); without it the card goes to the end.\n" +
+			"Entering a column with an agent queues the card; a card with a run in progress cannot change column.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseCardID(args[0])
@@ -515,9 +515,9 @@ func cardMoveCmd(s streams) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVarP(&columnFlag, "column", "c", "", "coluna de destino (nome ou id)")
-	cmd.Flags().IntVar(&position, "position", 0, "posição na coluna, a partir de 1; padrão: o fim")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "saída em JSON")
+	cmd.Flags().StringVarP(&columnFlag, "column", "c", "", "destination column (name or id)")
+	cmd.Flags().IntVar(&position, "position", 0, "position in the column, from 1; default: the end")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output as JSON")
 	return cmd
 }
 
@@ -525,7 +525,7 @@ func cardShowCmd(s streams) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "show <id>",
-		Short: "Mostra a coluna e o estado da execução de um card",
+		Short: "Show a card's column and run state",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseCardID(args[0])
@@ -559,7 +559,7 @@ func cardShowCmd(s streams) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "saída em JSON")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output as JSON")
 	return cmd
 }
 
@@ -568,9 +568,9 @@ func cardListCmd(s streams) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "list",
-		Short: "Lista os cards de um quadro, com a coluna e o estado",
-		Long: "Sem --board, usa o único quadro que existir. --status filtra pela última execução\n" +
-			"(queued, running, succeeded, failed, canceled) ou por none, para os que nunca rodaram.",
+		Short: "List the cards of a board, with column and state",
+		Long: "Without --board it uses the only board there is. --status filters by the last run\n" +
+			"(queued, running, succeeded, failed, canceled) or by none, for cards that never ran.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			api, err := session()
@@ -642,10 +642,10 @@ func cardListCmd(s streams) *cobra.Command {
 			return tw.Flush()
 		},
 	}
-	cmd.Flags().StringVarP(&boardFlag, "board", "b", "", "quadro (nome ou id)")
-	cmd.Flags().StringVarP(&columnFlag, "column", "c", "", "só os cards desta coluna")
-	cmd.Flags().StringVar(&statusFlag, "status", "", "só os cards com este estado de execução")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "saída em JSON")
+	cmd.Flags().StringVarP(&boardFlag, "board", "b", "", "board (name or id)")
+	cmd.Flags().StringVarP(&columnFlag, "column", "c", "", "only the cards of this column")
+	cmd.Flags().StringVar(&statusFlag, "status", "", "only the cards with this run state")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output as JSON")
 	return cmd
 }
 

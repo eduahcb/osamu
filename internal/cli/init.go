@@ -1,0 +1,453 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"runtime"
+	"strings"
+	"time"
+
+	"charm.land/lipgloss/v2"
+	"github.com/spf13/cobra"
+
+	"github.com/eduahcb/osamu/internal/cli/tui"
+)
+
+// initOptions são os valores que vêm das flags. Com eles, o init não precisa perguntar.
+type initOptions struct {
+	server, key                      string
+	executor, baseURL, apiKey, model string
+	noRunner                         bool
+	interactive                      bool
+}
+
+// initResult é o resumo do que ficou configurado.
+type initResult struct {
+	Server   string `json:"server"`
+	User     me     `json:"user"`
+	Executor string `json:"executor"`
+	BaseURL  string `json:"base_url,omitempty"`
+	Model    string `json:"model,omitempty"`
+	Runner   string `json:"runner"` // connected, already-running, restarted, skipped
+	PID      int    `json:"pid,omitempty"`
+}
+
+// Trocáveis nos testes: abrir o navegador e perguntar à tela onde ficam as chaves.
+var (
+	openBrowser = func(link string) error {
+		switch runtime.GOOS {
+		case "darwin":
+			return exec.Command("open", link).Start()
+		case "linux":
+			if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+				return errors.New("no display")
+			}
+			return exec.Command("xdg-open", link).Start()
+		}
+		return errors.New("unsupported system")
+	}
+	claudeInstalled = func() bool { _, err := exec.LookPath("claude"); return err == nil }
+)
+
+func initCmd(s streams) *cobra.Command {
+	var o initOptions
+	var yes, asJSON bool
+	cmd := &cobra.Command{
+		Use:   "init",
+		Short: "Set up Osamu once: sign in, choose the model and start the runner",
+		Long: "Walks you through the three steps that make Osamu work on this machine:\n" +
+			"  1. sign in with an API key (created in Settings on the web app);\n" +
+			"  2. choose who runs the agents: a model API (Gemini, OpenAI, Ollama...) or Claude Code;\n" +
+			"  3. start the runner in the background.\n" +
+			"A step that is already done is shown and kept unless you choose to redo it.\n" +
+			"Afterwards, run `osamu project add` inside the clone of each project.\n\n" +
+			"With --yes, --json or outside a terminal nothing is asked: pass the values as flags.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			o.interactive = !yes && !asJSON && tui.IsTerminal(s.in, s.out)
+			var p tui.Prompter = tui.Never{}
+			if o.interactive {
+				p = tui.Terminal{In: s.in, Out: s.out}
+			}
+			ctx, stop := signalContext(cmd.Context())
+			defer stop()
+			res, err := runInit(ctx, s, p, o, asJSON)
+			if err != nil {
+				return cancelled(s, err)
+			}
+			if asJSON {
+				return s.json(res)
+			}
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&o.server, "server", "", "server address (default: the saved one, else "+DefaultServer+")")
+	f.StringVar(&o.key, "key", "", "API key (osu_...); without it the key is asked or kept")
+	f.StringVar(&o.executor, "executor", "", "who runs the agents: runtime or claude")
+	f.StringVar(&o.baseURL, "base-url", "", "address of an OpenAI-compatible API (runtime executor)")
+	f.StringVar(&o.apiKey, "api-key", "", "the model provider's API key (runtime executor)")
+	f.StringVar(&o.model, "model", "", "the model the agents use (runtime executor)")
+	f.BoolVar(&o.noRunner, "no-runner", false, "do not start the runner")
+	f.BoolVarP(&yes, "yes", "y", false, "do not ask anything: use the flags and what is already saved")
+	f.BoolVar(&asJSON, "json", false, "output as JSON (implies --yes)")
+	return cmd
+}
+
+// reporter escreve as linhas de andamento do init. Em --json fica mudo.
+type reporter struct {
+	out   io.Writer
+	quiet bool
+}
+
+var (
+	titleStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#C084FC")).Bold(true)
+	dimStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("#8B8B9A"))
+	okStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("#4ADE80"))
+	warnStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("#FACC15"))
+)
+
+func (r reporter) print(text string) {
+	if !r.quiet {
+		_, _ = lipgloss.Fprintln(r.out, text)
+	}
+}
+func (r reporter) step(n int, title string) {
+	r.print("")
+	r.print(titleStyle.Render(fmt.Sprintf("Step %d of 3 · %s", n, title)))
+}
+func (r reporter) ok(format string, args ...any) {
+	r.print(okStyle.Render("✔") + " " + fmt.Sprintf(format, args...))
+}
+func (r reporter) note(format string, args ...any) {
+	r.print(dimStyle.Render(fmt.Sprintf(format, args...)))
+}
+func (r reporter) warn(format string, args ...any) {
+	r.print(warnStyle.Render("!") + " " + fmt.Sprintf(format, args...))
+}
+
+// runInit roda os três passos. Cada passo grava o que decidiu ao terminar, então desistir no meio
+// mantém o que já foi feito.
+func runInit(ctx context.Context, s streams, p tui.Prompter, o initOptions, quiet bool) (initResult, error) {
+	rep := reporter{out: s.out, quiet: quiet}
+	var res initResult
+	if !quiet {
+		rep.print(titleStyle.Render("Osamu setup"))
+	}
+
+	rep.step(1, "Sign in")
+	creds, who, loginChanged, err := loginStep(ctx, p, rep, o)
+	if err != nil {
+		return res, err
+	}
+	res.Server, res.User = creds.Server, who
+
+	rep.step(2, "Model")
+	saved, modelChanged, err := modelStep(ctx, p, rep, o)
+	if err != nil {
+		return res, err
+	}
+	res.Executor, res.BaseURL, res.Model = withDefault(saved.Executor, "runtime"), saved.BaseURL, saved.Model
+	if res.Executor == "claude" {
+		res.BaseURL = ""
+	}
+
+	rep.step(3, "Runner")
+	res.Runner, res.PID, err = runnerStep(ctx, s, p, rep, o, creds, loginChanged || modelChanged)
+	if err != nil {
+		return res, err
+	}
+
+	rep.print("")
+	rep.print(titleStyle.Render("All set"))
+	rep.print(fmt.Sprintf("  Signed in   %s at %s", who.Name, creds.Server))
+	rep.print(fmt.Sprintf("  Agents      %s", describeModel(saved)))
+	rep.print(fmt.Sprintf("  Runner      %s", describeRunner(res)))
+	rep.print("")
+	rep.print("Next, inside the git clone of a project:")
+	rep.print("  " + titleStyle.Render("osamu project add"))
+	return res, nil
+}
+
+func describeRunner(r initResult) string {
+	switch r.Runner {
+	case "connected":
+		return fmt.Sprintf("connected (pid %d)", r.PID)
+	case "restarted":
+		return fmt.Sprintf("restarted and connected (pid %d)", r.PID)
+	case "already-running":
+		return fmt.Sprintf("already running (pid %d)", r.PID)
+	}
+	return "not started (--no-runner): run `osamu runner`"
+}
+
+// ---- passo 1: login ----
+
+func loginStep(ctx context.Context, p tui.Prompter, rep reporter, o initOptions) (Credentials, me, bool, error) {
+	existing, lerr := LoadCredentials()
+	// Chave ou server dados por flag pedem um login novo; senão, o que já está salvo vale se ainda funcionar.
+	explicit := o.key != "" || (o.server != "" && existing.Server != strings.TrimRight(o.server, "/"))
+	if lerr == nil && !explicit {
+		who, err := checkKey(ctx, p, existing)
+		switch {
+		case err == nil:
+			choice, serr := p.Select(fmt.Sprintf("Signed in as %s at %s", who.Name, existing.Server), []tui.Option{
+				{Label: "Keep it", Value: "keep"},
+				{Label: "Sign in again", Value: "again"},
+			}, tui.SelectOptions{Selected: "keep"})
+			if serr != nil && !errors.Is(serr, tui.ErrNoTerminal) {
+				return existing, who, false, serr
+			}
+			if serr != nil || choice == "keep" {
+				rep.ok("Signed in as %s at %s", who.Name, existing.Server)
+				return existing, who, false, nil
+			}
+		case errors.Is(err, tui.ErrCancelled):
+			return existing, me{}, false, err
+		default:
+			rep.warn("The saved key no longer works: %v", err)
+		}
+	}
+
+	server := strings.TrimSpace(o.server)
+	if server == "" {
+		def := withDefault(existing.Server, DefaultServer)
+		var err error
+		server, err = p.Input("Server address", tui.InputOptions{Default: def, Validate: func(v string) error { _, err := cleanServer(v); return err }})
+		if errors.Is(err, tui.ErrNoTerminal) {
+			server, err = def, nil
+		}
+		if err != nil {
+			return Credentials{}, me{}, false, err
+		}
+	}
+	server, err := cleanServer(server)
+	if err != nil {
+		return Credentials{}, me{}, false, err
+	}
+
+	key := strings.TrimSpace(o.key)
+	for attempt := 0; ; attempt++ {
+		if key == "" {
+			if attempt == 0 {
+				showKeyHelp(ctx, rep, server)
+			}
+			var err error
+			key, err = p.Input("API key", tui.InputOptions{Secret: true, Placeholder: "osu_…", Validate: func(v string) error {
+				if !strings.HasPrefix(v, "osu_") {
+					return errors.New("an Osamu API key starts with osu_")
+				}
+				return nil
+			}})
+			if errors.Is(err, tui.ErrNoTerminal) {
+				return Credentials{}, me{}, false, errors.New("no API key: pass --key (create one in Settings → API keys)")
+			}
+			if err != nil {
+				return Credentials{}, me{}, false, err
+			}
+		}
+		creds := Credentials{Server: server, Key: key}
+		who, err := checkKey(ctx, p, creds)
+		if err == nil {
+			if err := SaveCredentials(creds); err != nil {
+				return creds, who, false, err
+			}
+			rep.ok("Signed in as %s at %s", who.Name, server)
+			return creds, who, true, nil
+		}
+		if errors.Is(err, tui.ErrCancelled) || o.key != "" || !o.interactive {
+			return Credentials{}, me{}, false, err
+		}
+		rep.warn("%v", err)
+		key = ""
+	}
+}
+
+// checkKey confere a chave no server, com uma espera na tela.
+func checkKey(ctx context.Context, p tui.Prompter, c Credentials) (me, error) {
+	var who me
+	err := p.Run(ctx, "Checking the key with "+c.Server, func(ctx context.Context) error {
+		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		var err error
+		who, err = newAPI(c).me(ctx)
+		return err
+	})
+	if errors.Is(err, ErrRejected) {
+		err = errors.New("the server rejected this API key (wrong, expired or revoked)")
+	}
+	return who, err
+}
+
+// showKeyHelp diz onde criar a chave e abre a página, quando o server sabe onde fica a tela.
+func showKeyHelp(ctx context.Context, rep reporter, server string) {
+	link := ""
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if req, err := http.NewRequestWithContext(ctx, http.MethodGet, server+"/api/cli", nil); err == nil {
+		if resp, err := http.DefaultClient.Do(req); err == nil {
+			var listing struct {
+				WebURL string `json:"web_url"`
+			}
+			_ = json.NewDecoder(resp.Body).Decode(&listing)
+			resp.Body.Close()
+			if listing.WebURL != "" {
+				link = listing.WebURL + "/settings/api-keys"
+			}
+		}
+	}
+	if link == "" {
+		rep.note("Create an API key in the Osamu web app: account menu → Settings → API keys.")
+		return
+	}
+	rep.note("Create an API key here (it opens in your browser):\n  %s", link)
+	_ = openBrowser(link)
+}
+
+// ---- passo 2: modelo ----
+
+func modelStep(ctx context.Context, p tui.Prompter, rep reporter, o initOptions) (Settings, bool, error) {
+	saved, err := LoadSettings()
+	if err != nil {
+		return saved, false, err
+	}
+	for _, env := range []string{"OSAMU_BASE_URL", "OSAMU_API_KEY", "OSAMU_MODEL", "OSAMU_EXECUTOR"} {
+		if os.Getenv(env) != "" {
+			rep.warn("%s is set in your environment and wins over what is saved here.", env)
+		}
+	}
+
+	// Pelas flags: sem perguntar nada.
+	if o.executor != "" || o.baseURL != "" || o.apiKey != "" || o.model != "" {
+		next := saved
+		if o.executor != "" {
+			next.Executor = o.executor
+		}
+		if o.baseURL != "" {
+			next.BaseURL = o.baseURL
+		}
+		if o.apiKey != "" {
+			next.APIKey = o.apiKey
+		}
+		if o.model != "" {
+			next.Model = o.model
+		}
+		if err := checkExecutor(next.Executor); err != nil {
+			return saved, false, err
+		}
+		if next.Executor != "claude" {
+			if next.BaseURL == "" || next.Model == "" {
+				return saved, false, errors.New("the runtime executor needs a provider and a model: pass --base-url and --model (and --api-key), or --executor claude")
+			}
+			if err := validateBaseURL(next.BaseURL); err != nil {
+				return saved, false, fmt.Errorf("--base-url: %w", err)
+			}
+		}
+		return finishModel(rep, saved, next)
+	}
+
+	configured := saved.Executor == "claude" || (saved.BaseURL != "" && saved.Model != "")
+	if configured {
+		choice, err := p.Select("Agents run on "+describeModel(saved), []tui.Option{
+			{Label: "Keep it", Value: "keep"},
+			{Label: "Change it", Value: "change"},
+		}, tui.SelectOptions{Selected: "keep"})
+		if err != nil && !errors.Is(err, tui.ErrNoTerminal) {
+			return saved, false, err
+		}
+		if err != nil || choice == "keep" {
+			rep.ok("Agents run on %s", describeModel(saved))
+			return saved, false, nil
+		}
+	} else if !o.interactive {
+		return saved, false, errors.New("no model configured: pass --executor claude, or --base-url and --model (and --api-key)")
+	}
+
+	engine, err := p.Select("Who runs the agents?", []tui.Option{
+		{Label: "A model API", Value: "runtime", Hint: "Gemini, OpenAI, Ollama or any OpenAI-compatible API"},
+		{Label: "Claude Code", Value: "claude", Hint: "uses the claude CLI, which signs in by itself"},
+	}, tui.SelectOptions{Selected: withDefault(saved.Executor, "runtime")})
+	if err != nil {
+		return saved, false, err
+	}
+	next := saved
+	next.Executor = engine
+	if engine == "claude" {
+		if !claudeInstalled() {
+			rep.warn("The claude command was not found in your PATH. Install Claude Code before running cards.")
+		}
+		return finishModel(rep, saved, next)
+	}
+	if next, err = askProvider(p, next); err != nil {
+		return saved, false, err
+	}
+	if next, err = chooseModel(ctx, p, next); err != nil {
+		return saved, false, err
+	}
+	return finishModel(rep, saved, next)
+}
+
+// finishModel grava a escolha, se mudou algo, e diz o que ficou.
+func finishModel(rep reporter, before, after Settings) (Settings, bool, error) {
+	after.Executor = withDefault(after.Executor, "runtime")
+	was := before
+	was.Executor = withDefault(was.Executor, "runtime")
+	if after == was {
+		rep.ok("Agents run on %s", describeModel(after))
+		return after, false, nil
+	}
+	if err := SaveSettings(after); err != nil {
+		return before, false, err
+	}
+	rep.ok("Agents run on %s", describeModel(after))
+	return after, true, nil
+}
+
+// ---- passo 3: runner ----
+
+func runnerStep(ctx context.Context, s streams, p tui.Prompter, rep reporter, o initOptions, creds Credentials, changed bool) (string, int, error) {
+	if o.noRunner {
+		rep.ok("Runner not started (--no-runner)")
+		return "skipped", 0, nil
+	}
+	home, err := Home()
+	if err != nil {
+		return "", 0, err
+	}
+	status := "connected"
+	if pid, running := runningPID(home); running {
+		if !changed {
+			rep.ok("The runner is already running (pid %d)", pid)
+			return "already-running", pid, nil
+		}
+		restart, err := p.Confirm("The settings changed. Restart the runner to use them?", true)
+		if errors.Is(err, tui.ErrNoTerminal) {
+			restart, err = true, nil
+		}
+		if err != nil {
+			return "", 0, err
+		}
+		if !restart {
+			rep.warn("The runner (pid %d) keeps the old settings until you run `osamu runner stop` and start it again.", pid)
+			return "already-running", pid, nil
+		}
+		if err := stopRunner(streams{in: s.in, out: io.Discard, err: s.err}, home); err != nil {
+			return "", 0, err
+		}
+		status = "restarted"
+	}
+
+	// O startInBackground e o stopRunner imprimem as suas linhas; o init conta isso à sua maneira.
+	if err := startInBackground(ctx, streams{in: s.in, out: io.Discard, err: s.err}, creds, agentFlags{maxTurns: 20, timeout: 10 * time.Minute}); err != nil {
+		return "", 0, fmt.Errorf("%w\n(your login and model are saved: fix the problem and run `osamu runner`)", err)
+	}
+	pid, _ := runningPID(home)
+	rep.ok("The runner is connected to %s (pid %d)", creds.Server, pid)
+	return status, pid, nil
+}

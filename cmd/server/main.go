@@ -105,7 +105,7 @@ func run() error {
 	}
 
 	// A CLI é entregue pelo próprio server: o install.sh e os binários da pasta.
-	cli := &clidist.Dist{Dir: os.Getenv("OSAMU_DOWNLOADS_DIR"), PublicURL: publicURL}
+	cli := &clidist.Dist{Dir: os.Getenv("OSAMU_DOWNLOADS_DIR"), PublicURL: publicURL, WebURL: login.WebURL}
 	if cli.Dir == "" {
 		slog.Warn("no CLI builds to download: set OSAMU_DOWNLOADS_DIR")
 	}

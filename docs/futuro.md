@@ -15,7 +15,8 @@ Lista do que ficou fora de propósito e por quê. Cada item entra quando houver 
 | `osamu claude` | Abrir o `claude` na pasta atual, com contexto sobre os comandos `osamu card ... --json`. Fica para a próxima wave (issue #52) |
 | MCP (`osamu mcp`) | Os comandos `osamu card ...` já dão ao agente o acesso ao quadro; o MCP é um segundo formato para a mesma coisa |
 | Login da CLI pelo navegador (device flow) | Colar uma API key criada na tela é mais simples e cobre o uso inicial |
-| Telas com Bubble Tea | A CLI nasce não interativa, com `--json`; TUI entra só onde ajudar de verdade |
+| Mais telas com Bubble Tea | Só o `osamu init` e o `osamu models` têm telas; os outros comandos seguem não interativos, com `--json`. Entram mais telas só onde ajudar de verdade |
+| Automatizar o vínculo de projeto no `init` | O `init` não cadastra projetos: o `osamu project add` continua manual, dentro de cada clone. Melhorar isso (por exemplo, achar ou clonar o repositório sozinho) fica para depois |
 | Aba Models com chaves guardadas no server | As chaves de modelo ficam no runner (`osamu config`) e o server nunca as vê; guardá-las exige criptografia em repouso |
 | Clone automático e push | Hoje o projeto aponta para um clone que você já tem; clonar e enviar branches depende da integração com o Git |
 | GitHub e GitLab | Listar repositórios e preencher o projeto pela URL pede OAuth de cada provedor |

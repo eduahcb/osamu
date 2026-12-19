@@ -76,7 +76,7 @@ func TestListShowsOnlyWhatExists(t *testing.T) {
 func TestWithoutADirectoryThereAreNoBuilds(t *testing.T) {
 	h := (&clidist.Dist{PublicURL: "http://x"}).Handler(http.NotFoundHandler())
 	rec := get(t, h, "/api/cli")
-	if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"files":[],"checksums":false}` {
+	if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"files":[],"checksums":false,"web_url":""}` {
 		t.Fatalf("list: %d %q", rec.Code, rec.Body)
 	}
 	if rec := get(t, h, "/downloads/osamu_linux_amd64.tar.gz"); rec.Code != http.StatusNotFound {
