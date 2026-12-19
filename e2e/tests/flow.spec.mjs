@@ -82,7 +82,9 @@ test('plano com aprovação e avanço automático', async ({ page, project, star
 	await expect(dialog.getByText('7,200 tokens (6,000 in · 1,200 out)')).toBeVisible();
 
 	await dialog.getByRole('tab', { name: 'Log' }).click();
-	await expect(dialog.getByRole('list', { name: 'Tokens by run' }).getByRole('listitem')).toHaveCount(3);
+	await expect(
+		dialog.getByRole('list', { name: 'Tokens by run' }).getByRole('listitem')
+	).toHaveCount(3);
 	await expect(dialog.getByText('tool call write_file feito.md')).toBeVisible();
 });
 
@@ -141,7 +143,9 @@ test('cancelar uma execução', async ({ page, project, startRunner }) => {
 test('reordenar colunas', async ({ page }) => {
 	const { id } = await board('ordem', ['Doing', 'Review', 'To Do']);
 	const names = () =>
-		page.getByLabel('Column name', { exact: true }).evaluateAll((inputs) => inputs.map((input) => input.value));
+		page
+			.getByLabel('Column name', { exact: true })
+			.evaluateAll((inputs) => inputs.map((input) => input.value));
 
 	await page.goto(`/boards/${id}`);
 	await expect(page.getByRole('button', { name: 'Move Doing left' })).toBeDisabled();
@@ -190,4 +194,70 @@ test('abrir o pull request do card', async ({ page, project, startRunner }) => {
 		'https://github.example/pull/1'
 	);
 	expect(branches()).toBe(`osamu/card-${card.id}`);
+});
+
+test('o modelo é da coluna: o mesmo agente, um modelo em cada board', async ({
+	page,
+	project,
+	startRunner
+}) => {
+	const dev = await agent('mesmo-agente', ['read']);
+	const first = await board('modelo um', ['Doing']);
+	const second = await board('modelo dois', ['Doing']);
+	const dialog = page.getByRole('dialog');
+
+	// Sem runner conectado, o campo aceita o nome digitado e diz por quê.
+	await page.goto(`/boards/${first.id}`);
+	await page.getByRole('button', { name: 'Configure Doing' }).click();
+	await dialog.getByRole('combobox', { name: /^Agent/ }).selectOption({ label: dev.name });
+	await expect(dialog.getByLabel('Model')).toHaveAttribute('placeholder', 'Runner default');
+	await expect(dialog.getByRole('button', { name: 'Refresh models' })).toBeDisabled();
+	// Se um teste anterior já conectou um runner, mostra a última lista; senão, pede o nome.
+	await expect(dialog.getByText(/No runner (is connected|has connected yet)/)).toBeVisible();
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+	// Com o runner, a lista do provedor aparece; o modelo fica na coluna de cada board.
+	await startRunner();
+	for (const [{ id }, model] of [
+		[first, 'forte'],
+		[second, '']
+	]) {
+		await page.goto(`/boards/${id}`);
+		await page.getByRole('button', { name: 'Configure Doing' }).click();
+		await dialog.getByRole('combobox', { name: /^Agent/ }).selectOption({ label: dev.name });
+		await expect(dialog.getByText('2 models from the runner')).toBeVisible();
+		await expect(dialog.locator('datalist option')).toHaveCount(2);
+		await dialog.getByLabel('Model').fill(model);
+		await dialog.getByRole('button', { name: 'Save' }).click();
+		await expect(dialog).toBeHidden();
+	}
+	await page.goto(`/boards/${first.id}`);
+	await expect(page.getByText('Model forte')).toBeVisible();
+	await page.goto(`/boards/${second.id}`);
+	await expect(page.getByText('Model Runner default')).toBeVisible();
+
+	// Um modelo fora da lista é avisado, e "Refresh models" pede a lista de novo.
+	await page.getByRole('button', { name: 'Configure Doing' }).click();
+	await dialog.getByLabel('Model').fill('inventado');
+	await expect(dialog.getByText('"inventado" is not in the runner list')).toBeVisible();
+	await dialog.getByRole('button', { name: 'Refresh models' }).click();
+	await expect(dialog.getByRole('button', { name: 'Refresh models' })).toBeEnabled();
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+	// A execução usa o modelo da coluna do board, e o log diz qual foi (o padrão do runner, se vazio).
+	for (const [{ id, ids }, shown] of [
+		[first, 'forte'],
+		[second, 'falso']
+	]) {
+		const card = await api('POST', `/columns/${ids.Doing}/cards`, {
+			title: `card ${shown}`,
+			project_id: project.id
+		});
+		await page.goto(`/boards/${id}`);
+		await page.getByRole('button', { name: 'Open' }).click();
+		await dialog.getByRole('tab', { name: 'Log' }).click();
+		await expect(dialog.getByText(`Model ${shown}`)).toBeVisible();
+		await page.keyboard.press('Escape');
+		expect(card.id).toBeGreaterThan(0);
+	}
 });

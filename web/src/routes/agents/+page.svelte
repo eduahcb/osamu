@@ -34,7 +34,7 @@
 		<EmptyState
 			icon="agent"
 			title="No agents yet"
-			message="An agent has a role, an ordered list of skills, a model and permissions."
+			message="An agent has a role, an ordered list of skills and permissions. The model is chosen on each board column."
 		>
 			<a class="button primary" href={resolve('/agents/new')}><Icon name="plus" />New agent</a>
 			{#if data.skills.length === 0}
@@ -45,7 +45,7 @@
 		<PagedList
 			caption="Agents"
 			noun="agent"
-			columns={['Name', 'Version', 'Model', 'Created', 'Actions']}
+			columns={['Name', 'Version', 'Created', 'Actions']}
 			list={data.agents}
 			q={data.q}
 			{address}
@@ -61,7 +61,6 @@
 					</div>
 				</td>
 				<td>v{agent.version}</td>
-				<td class="nowrap">{agent.model || 'Runner default'}</td>
 				<td><time datetime={agent.created_at}>{date.format(new Date(agent.created_at))}</time></td>
 				<td class="nowrap">
 					<a

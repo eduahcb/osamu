@@ -208,6 +208,7 @@
 				{@const used = [run.context.agent, ...(run.context.skills ?? [])]}
 				<p>Agent {used.map((item) => `${item.name} v${item.version}`).join(' · ')}</p>
 			{/if}
+			{#if run.context.model}<p>Model <code>{run.context.model}</code></p>{/if}
 			{#if run.commit_hash}
 				<p>Commit <code>{run.commit_hash}</code> on branch <code>osamu/card-{card.id}</code></p>
 			{/if}

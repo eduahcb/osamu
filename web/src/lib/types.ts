@@ -6,5 +6,6 @@ export type { Board, BoardView } from './api/boards.ts';
 export type { Card, NewCard } from './api/cards.ts';
 export type { Column, ColumnConfig } from './api/columns.ts';
 export type { Project, ProjectInput } from './api/projects.ts';
+export type { RunnerModels } from './api/runner.ts';
 export type { Run, RunEvent } from './api/runs.ts';
 export type { Reference, Skill, SkillInput } from './api/skills.ts';

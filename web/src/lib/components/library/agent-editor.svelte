@@ -15,7 +15,6 @@
 	let name = $state(untrack(() => agent?.name ?? ''));
 	let description = $state(untrack(() => agent?.description ?? ''));
 	let instructions = $state(untrack(() => agent?.instructions ?? ''));
-	let model = $state(untrack(() => agent?.model ?? ''));
 	let tools = $state(untrack(() => [...(agent?.tools ?? ['read', 'edit'])]));
 	let skillIds = $state(untrack(() => [...(agent?.skill_ids ?? [])]));
 	// null: fechada. Sem "viewing", a drawer é a de adicionar.
@@ -27,7 +26,6 @@
 		name,
 		description,
 		instructions,
-		model,
 		// a ordem das caixas não é uma mudança
 		tools: ['read', 'edit'].filter((tool) => tools.includes(tool)),
 		skill_ids: [...skillIds]
@@ -68,7 +66,6 @@
 			<input bind:value={description} placeholder="What this agent is for" />
 			<small>Only to help you find it. Not sent to the model.</small>
 		</label>
-		<label>Model <input bind:value={model} placeholder="runner default" /></label>
 	</div>
 
 	<fieldset>

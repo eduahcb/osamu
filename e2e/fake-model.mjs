@@ -26,12 +26,20 @@ createServer((request, response) => {
 	request.on('data', (chunk) => (body += chunk));
 	request.on('end', () => {
 		if (request.url === '/health') return response.end('ok');
+		// A lista de modelos que o runner anuncia ao server.
+		if (request.url === '/models') {
+			response.setHeader('Content-Type', 'application/json');
+			return response.end(JSON.stringify({ data: [{ id: 'falso' }, { id: 'forte' }] }));
+		}
 		// Um card "lento" segura a resposta, para dar tempo de cancelar.
 		const delay = body.includes('lento') ? 30_000 : 500;
 		setTimeout(() => {
 			response.setHeader('Content-Type', 'application/json');
 			response.end(
-				JSON.stringify({ choices: [{ message: reply(body) }], usage: { prompt_tokens: 1000, completion_tokens: 200, total_tokens: 1200 } })
+				JSON.stringify({
+					choices: [{ message: reply(body) }],
+					usage: { prompt_tokens: 1000, completion_tokens: 200, total_tokens: 1200 }
+				})
 			);
 		}, delay);
 	});
