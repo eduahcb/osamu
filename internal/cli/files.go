@@ -139,6 +139,8 @@ type Settings struct {
 	BaseURL string `json:"base_url,omitempty"`
 	APIKey  string `json:"api_key,omitempty"`
 	Model   string `json:"model,omitempty"`
+	// Executor é quem roda o laço do agente: "runtime" (o nosso) ou "claude". Vazio é runtime.
+	Executor string `json:"executor,omitempty"`
 }
 
 func settingsPath() (string, error) {
@@ -177,8 +179,9 @@ func (s Settings) Effective() Settings {
 		return file
 	}
 	return Settings{
-		BaseURL: pick("OSAMU_BASE_URL", s.BaseURL),
-		APIKey:  pick("OSAMU_API_KEY", s.APIKey),
-		Model:   pick("OSAMU_MODEL", s.Model),
+		BaseURL:  pick("OSAMU_BASE_URL", s.BaseURL),
+		APIKey:   pick("OSAMU_API_KEY", s.APIKey),
+		Model:    pick("OSAMU_MODEL", s.Model),
+		Executor: pick("OSAMU_EXECUTOR", s.Executor),
 	}
 }

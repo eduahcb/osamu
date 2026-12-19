@@ -27,6 +27,7 @@ type fakeServer struct {
 	mu       sync.Mutex
 	projects []project
 	posted   []string
+	listing  string // resposta de GET /api/cli; vazio: o server não tem builds nem sabe da tela
 }
 
 func newFakeServer(t *testing.T) *fakeServer {
@@ -46,6 +47,15 @@ func newFakeServer(t *testing.T) *fakeServer {
 	mux.HandleFunc("GET /api/me", auth(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"id":1,"name":"Ana","email":"ana@example.com"}`))
 	}))
+	mux.HandleFunc("GET /api/cli", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		listing := f.listing
+		if listing == "" {
+			listing = `{"files":[],"checksums":false,"web_url":""}`
+		}
+		_, _ = w.Write([]byte(listing))
+	})
 	mux.HandleFunc("GET /api/projects", auth(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()

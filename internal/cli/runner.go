@@ -8,7 +8,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -33,11 +32,11 @@ type agentFlags struct {
 }
 
 func (f *agentFlags) bind(cmd *cobra.Command) {
-	cmd.Flags().StringVar(&f.engine, "executor", "runtime", "quem roda o laço: runtime (o nosso) ou claude")
-	cmd.Flags().StringVar(&f.model, "model", "", "modelo (padrão: o da configuração para runtime, sonnet para claude)")
-	cmd.Flags().IntVar(&f.maxTurns, "max-turns", 20, "máximo de turnos do Agent Runtime")
-	cmd.Flags().DurationVar(&f.timeout, "timeout", 10*time.Minute, "tempo máximo de cada execução")
-	cmd.Flags().StringVar(&f.envFile, "env-file", "", "carrega as variáveis de um arquivo .env (para desenvolvimento)")
+	cmd.Flags().StringVar(&f.engine, "executor", "", "who runs the loop: runtime (ours) or claude (default: the executor setting, else runtime)")
+	cmd.Flags().StringVar(&f.model, "model", "", "model (default: the configured one for runtime, sonnet for claude)")
+	cmd.Flags().IntVar(&f.maxTurns, "max-turns", 20, "maximum turns of the Agent Runtime")
+	cmd.Flags().DurationVar(&f.timeout, "timeout", 10*time.Minute, "maximum time of each run")
+	cmd.Flags().StringVar(&f.envFile, "env-file", "", "load variables from a .env file (for development)")
 }
 
 // executor monta o executor e devolve o modelo a usar.
@@ -53,7 +52,14 @@ func (f *agentFlags) executor() (executor.Executor, string, error) {
 	}
 	cfg := saved.Effective()
 	model := f.model
-	switch f.engine {
+	engine := f.engine
+	if engine == "" {
+		engine = cfg.Executor
+	}
+	if engine == "" {
+		engine = "runtime"
+	}
+	switch engine {
 	case "runtime":
 		if model == "" {
 			model = cfg.Model
@@ -68,7 +74,7 @@ func (f *agentFlags) executor() (executor.Executor, string, error) {
 		}
 		return claudecode.Executor{}, model, nil
 	}
-	return nil, "", fmt.Errorf("unknown executor: %q", f.engine)
+	return nil, "", fmt.Errorf("unknown executor: %q", engine)
 }
 
 func runnerCmd(s streams) *cobra.Command {
@@ -76,13 +82,13 @@ func runnerCmd(s streams) *cobra.Command {
 	var foreground bool
 	cmd := &cobra.Command{
 		Use:   "runner",
-		Short: "Liga o runner: conecta ao server e executa os agentes nesta máquina",
-		Long: "O runner conecta ao server com a sua chave de API e executa os cards nos clones que você\n" +
-			"registrou com `osamu project add`.\n\n" +
-			"Por padrão ele conecta, avisa \"runner is connected\" e passa para segundo plano, devolvendo o terminal.\n" +
-			"Se não conseguir conectar, diz o motivo e não fica tentando em silêncio. Veja `osamu runner status`,\n" +
-			"`logs` e `stop`. Com --foreground ele fica neste terminal (para o systemd e para desenvolvimento):\n" +
-			"sem rede, tenta de novo com espera crescente; com a chave recusada, para e pede um novo login.",
+		Short: "Start the runner: connect to the server and run agents on this machine",
+		Long: "The runner connects to the server with your API key and runs cards in the clones you\n" +
+			"registered with `osamu project add`.\n\n" +
+			"By default it connects, prints \"runner is connected\" and goes to the background, returning your terminal.\n" +
+			"If it cannot connect it says why instead of retrying silently. See `osamu runner status`,\n" +
+			"`logs` and `stop`. With --foreground it stays in this terminal (for systemd and development):\n" +
+			"without a network it retries with growing waits; with a rejected key it stops and asks for a new login.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			creds, err := LoadCredentials()
@@ -101,7 +107,7 @@ func runnerCmd(s streams) *cobra.Command {
 				return err
 			}
 			// SIGTERM é o que o `osamu runner stop` e o systemd enviam.
-			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+			ctx, stop := signalContext(cmd.Context())
 			defer stop()
 
 			p := printer{w: s.out}
@@ -137,7 +143,7 @@ func runnerCmd(s streams) *cobra.Command {
 		},
 	}
 	f.bind(cmd)
-	cmd.Flags().BoolVar(&foreground, "foreground", false, "fica neste terminal em vez de ir para segundo plano")
+	cmd.Flags().BoolVar(&foreground, "foreground", false, "stay in this terminal instead of going to the background")
 	cmd.AddCommand(runnerStopCmd(s), runnerStatusCmd(s), runnerLogsCmd(s))
 	return cmd
 }
@@ -147,7 +153,7 @@ func execCmd(s streams) *cobra.Command {
 	var repo, prompt, tools string
 	cmd := &cobra.Command{
 		Use:   "exec",
-		Short: "Roda um pedido em uma pasta, sem server (para experimentar um agente)",
+		Short: "Run a prompt in a folder, without a server (to try an agent)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if repo == "" || prompt == "" {
@@ -181,39 +187,8 @@ func execCmd(s streams) *cobra.Command {
 		},
 	}
 	f.bind(cmd)
-	cmd.Flags().StringVar(&repo, "repo", "", "pasta em que o agente trabalha")
-	cmd.Flags().StringVar(&prompt, "prompt", "", "o que pedir ao agente")
-	cmd.Flags().StringVar(&tools, "tools", "read,edit", "permissões: read, edit, terminal")
-	return cmd
-}
-
-func modelsCmd(s streams) *cobra.Command {
-	var f agentFlags
-	cmd := &cobra.Command{
-		Use:   "models",
-		Short: "Lista os modelos do provedor configurado",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if f.envFile != "" {
-				if err := envfile.Load(f.envFile); err != nil {
-					return err
-				}
-			}
-			saved, err := LoadSettings()
-			if err != nil {
-				return err
-			}
-			cfg := saved.Effective()
-			ctx, cancel := context.WithTimeout(cmd.Context(), 30*time.Second)
-			defer cancel()
-			names, err := agentruntime.Client{BaseURL: cfg.BaseURL, APIKey: cfg.APIKey}.ListModels(ctx)
-			if err != nil {
-				return err
-			}
-			fmt.Fprintln(s.out, strings.Join(names, "\n"))
-			return nil
-		},
-	}
-	cmd.Flags().StringVar(&f.envFile, "env-file", "", "carrega as variáveis de um arquivo .env (para desenvolvimento)")
+	cmd.Flags().StringVar(&repo, "repo", "", "folder the agent works in")
+	cmd.Flags().StringVar(&prompt, "prompt", "", "what to ask the agent")
+	cmd.Flags().StringVar(&tools, "tools", "read,edit", "permissions: read, edit, terminal")
 	return cmd
 }

@@ -36,10 +36,9 @@ func NewRoot(in io.Reader, out, errOut io.Writer) *cobra.Command {
 	s := streams{in: in, out: out, err: errOut}
 	root := &cobra.Command{
 		Use:   "osamu",
-		Short: "Osamu: a CLI e o runner da sua product factory",
-		Long: "Osamu orquestra agentes no fluxo de desenvolvimento.\n" +
-			"Crie uma chave de API em Settings na tela, entre com `osamu login`\n" +
-			"e ligue o runner com `osamu runner`.",
+		Short: "Osamu: the CLI and the runner of your product factory",
+		Long: "Osamu orchestrates agents in your development flow.\n" +
+			"Run `osamu init` once to sign in, pick a model and start the runner.",
 		Version:       Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -48,7 +47,7 @@ func NewRoot(in io.Reader, out, errOut io.Writer) *cobra.Command {
 	root.SetOut(out)
 	root.SetErr(errOut)
 	root.AddCommand(
-		loginCmd(s), logoutCmd(s), configCmd(s), projectCmd(s),
+		initCmd(s), loginCmd(s), logoutCmd(s), configCmd(s), projectCmd(s),
 		cardCmd(s), runnerCmd(s), execCmd(s), modelsCmd(s),
 	)
 	return root

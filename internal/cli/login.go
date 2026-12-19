@@ -16,9 +16,9 @@ func loginCmd(s streams) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "login",
-		Short: "Guarda a sua chave de API (criada em Settings)",
-		Long: "Guarda a chave de API e o endereço do server em ~/.osamu/credentials (permissão 0600).\n" +
-			"Sem --key, a chave é lida da entrada padrão.",
+		Short: "Store your API key (created in Settings)",
+		Long: "Stores the API key and the server address in ~/.osamu/credentials (mode 0600).\n" +
+			"Without --key, the key is read from standard input.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			server, err := cleanServer(server)
@@ -54,9 +54,9 @@ func loginCmd(s streams) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&server, "server", DefaultServer, "endereço do server")
-	cmd.Flags().StringVar(&key, "key", "", "a chave de API (osu_...)")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "saída em JSON")
+	cmd.Flags().StringVar(&server, "server", DefaultServer, "server address")
+	cmd.Flags().StringVar(&key, "key", "", "the API key (osu_...)")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output as JSON")
 	return cmd
 }
 
@@ -64,9 +64,9 @@ func logoutCmd(s streams) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "logout",
-		Short: "Apaga a chave guardada nesta máquina",
-		Long: "Apaga ~/.osamu/credentials. A chave continua valendo no server:\n" +
-			"para invalidá-la, revogue em Settings.",
+		Short: "Delete the key stored on this machine",
+		Long: "Deletes ~/.osamu/credentials. The key still works on the server:\n" +
+			"to invalidate it, revoke it in Settings.",
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			removed, err := RemoveCredentials()
@@ -84,7 +84,7 @@ func logoutCmd(s streams) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "saída em JSON")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output as JSON")
 	return cmd
 }
 

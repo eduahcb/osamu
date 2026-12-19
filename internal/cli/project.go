@@ -15,7 +15,7 @@ import (
 )
 
 func projectCmd(s streams) *cobra.Command {
-	cmd := &cobra.Command{Use: "project", Short: "Projetos (repositórios git)"}
+	cmd := &cobra.Command{Use: "project", Short: "Projects (git repositories)"}
 	cmd.AddCommand(projectAddCmd(s))
 	return cmd
 }
@@ -29,11 +29,11 @@ type project struct {
 func projectAddCmd(s streams) *cobra.Command {
 	var asJSON, force bool
 	cmd := &cobra.Command{
-		Use:   "add [pasta]",
-		Short: "Cadastra o repositório da pasta atual e liga o projeto a este clone",
-		Long: "Lê o `origin` do repositório, cadastra o projeto no server (ou reaproveita o que já existe)\n" +
-			"e anota em ~/.osamu/projects.json que este clone é a pasta do projeto.\n" +
-			"As formas ssh e https da mesma URL são o mesmo projeto.",
+		Use:   "add [folder]",
+		Short: "Register the current folder's repository and link the project to this clone",
+		Long: "Reads the repository's `origin`, registers the project on the server (or reuses the existing one)\n" +
+			"and records in ~/.osamu/projects.json that this clone is the project's folder.\n" +
+			"The ssh and https forms of the same URL are the same project.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			folder := "."
@@ -96,8 +96,8 @@ func projectAddCmd(s streams) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "saída em JSON")
-	cmd.Flags().BoolVar(&force, "force", false, "troca a pasta de um projeto que já tem outro clone")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output as JSON")
+	cmd.Flags().BoolVar(&force, "force", false, "replace the folder of a project that already has another clone")
 	return cmd
 }
 

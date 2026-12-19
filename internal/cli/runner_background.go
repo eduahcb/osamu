@@ -84,7 +84,10 @@ func startInBackground(ctx context.Context, s streams, creds Credentials, f agen
 	defer logFile.Close()
 	start, _ := logFile.Seek(0, io.SeekEnd)
 
-	args := []string{"runner", "--foreground", "--executor", f.engine, "--max-turns", strconv.Itoa(f.maxTurns), "--timeout", f.timeout.String()}
+	args := []string{"runner", "--foreground", "--max-turns", strconv.Itoa(f.maxTurns), "--timeout", f.timeout.String()}
+	if f.engine != "" {
+		args = append(args, "--executor", f.engine) // sem a flag, o processo segue a configuração
+	}
 	if f.model != "" {
 		args = append(args, "--model", f.model)
 	}
@@ -196,39 +199,44 @@ func lastLine(text string) string {
 func runnerStopCmd(s streams) *cobra.Command {
 	return &cobra.Command{
 		Use:   "stop",
-		Short: "Para o runner que está em segundo plano",
+		Short: "Stop the background runner",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			home, err := Home()
 			if err != nil {
 				return err
 			}
-			pid, ok := runningPID(home)
-			if !ok {
-				fmt.Fprintln(s.out, "runner is not running")
-				return nil
-			}
-			if err := syscall.Kill(pid, syscall.SIGTERM); err != nil {
-				return fmt.Errorf("could not stop the runner (pid %d): %w", pid, err)
-			}
-			// Uma execução em andamento é cancelada antes de ele sair.
-			for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
-				if !isOurRunner(pid) {
-					_ = os.Remove(pidPath(home))
-					fmt.Fprintf(s.out, "runner stopped (pid %d)\n", pid)
-					return nil
-				}
-			}
-			return fmt.Errorf("the runner (pid %d) did not stop in 15s: `kill -9 %d` ends it", pid, pid)
+			return stopRunner(s, home)
 		},
 	}
+}
+
+// stopRunner encerra o runner em segundo plano, se houver um, e espera ele sair.
+func stopRunner(s streams, home string) error {
+	pid, ok := runningPID(home)
+	if !ok {
+		fmt.Fprintln(s.out, "runner is not running")
+		return nil
+	}
+	if err := syscall.Kill(pid, syscall.SIGTERM); err != nil {
+		return fmt.Errorf("could not stop the runner (pid %d): %w", pid, err)
+	}
+	// Uma execução em andamento é cancelada antes de ele sair.
+	for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		if !isOurRunner(pid) {
+			_ = os.Remove(pidPath(home))
+			fmt.Fprintf(s.out, "runner stopped (pid %d)\n", pid)
+			return nil
+		}
+	}
+	return fmt.Errorf("the runner (pid %d) did not stop in 15s: `kill -9 %d` ends it", pid, pid)
 }
 
 func runnerStatusCmd(s streams) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "status",
-		Short: "Diz se o runner está rodando em segundo plano",
+		Short: "Tell whether the runner is running in the background",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			home, err := Home()
@@ -256,7 +264,7 @@ func runnerStatusCmd(s streams) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "saída em JSON")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output as JSON")
 	return cmd
 }
 
@@ -265,7 +273,7 @@ func runnerLogsCmd(s streams) *cobra.Command {
 	var follow bool
 	cmd := &cobra.Command{
 		Use:   "logs",
-		Short: "Mostra o log do runner em segundo plano",
+		Short: "Show the background runner's log",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			home, err := Home()
@@ -295,8 +303,8 @@ func runnerLogsCmd(s streams) *cobra.Command {
 			return followLog(ctx, s.out, logPath(home), int64(len(data)))
 		},
 	}
-	cmd.Flags().IntVarP(&lines, "lines", "n", 50, "quantas linhas do fim mostrar")
-	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "continua mostrando o que chegar (Ctrl+C sai)")
+	cmd.Flags().IntVarP(&lines, "lines", "n", 50, "how many lines from the end to show")
+	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "keep showing new lines as they arrive (Ctrl+C quits)")
 	return cmd
 }
 

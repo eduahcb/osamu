@@ -11,9 +11,10 @@ import (
 
 // settingKeys são os nomes aceitos, com o que cada um guarda.
 var settingKeys = map[string]string{
-	"base-url": "endereço da API compatível com a da OpenAI (ex.: https://generativelanguage.googleapis.com/v1beta/openai)",
-	"api-key":  "a chave do provedor do modelo",
-	"model":    "o modelo padrão dos agentes",
+	"base-url": "address of an OpenAI-compatible API (e.g. https://generativelanguage.googleapis.com/v1beta/openai)",
+	"api-key":  "the model provider's API key",
+	"model":    "the default model for agents",
+	"executor": "who runs the agent loop: runtime (ours) or claude (Claude Code)",
 }
 
 func field(s *Settings, key string) (*string, error) {
@@ -24,6 +25,8 @@ func field(s *Settings, key string) (*string, error) {
 		return &s.APIKey, nil
 	case "model":
 		return &s.Model, nil
+	case "executor":
+		return &s.Executor, nil
 	}
 	names := make([]string, 0, len(settingKeys))
 	for k := range settingKeys {
@@ -31,6 +34,14 @@ func field(s *Settings, key string) (*string, error) {
 	}
 	sort.Strings(names)
 	return nil, fmt.Errorf("unknown setting %q: use one of %s", key, strings.Join(names, ", "))
+}
+
+// checkExecutor aceita os executores que existem (ou vazio, que é o runtime).
+func checkExecutor(v string) error {
+	if v != "" && v != "runtime" && v != "claude" {
+		return fmt.Errorf("unknown executor %q: use runtime or claude", v)
+	}
+	return nil
 }
 
 // mask esconde a chave do modelo, deixando só o final.
@@ -47,16 +58,16 @@ func mask(key string) string {
 func configCmd(s streams) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "Configuração do runner: o provedor e a chave do modelo",
-		Long: "Guarda em ~/.osamu/config.json (permissão 0600) o que o runner usa para chamar o modelo.\n" +
-			"As chaves do modelo ficam só nesta máquina: o server nunca as vê.\n" +
-			"As variáveis OSAMU_BASE_URL, OSAMU_API_KEY e OSAMU_MODEL, se definidas, valem mais que o arquivo.",
+		Short: "Runner settings: the model provider and key",
+		Long: "Stores in ~/.osamu/config.json (mode 0600) what the runner uses to call the model.\n" +
+			"Model keys stay on this machine: the server never sees them.\n" +
+			"The variables OSAMU_BASE_URL, OSAMU_API_KEY, OSAMU_MODEL and OSAMU_EXECUTOR, when set, win over the file.",
 	}
 
 	var asJSON bool
 	set := &cobra.Command{
-		Use:   "set <base-url|api-key|model> [valor]",
-		Short: "Define uma configuração (sem o valor, lê da entrada padrão)",
+		Use:   "set <base-url|api-key|model|executor> [value]",
+		Short: "Set a setting (without the value, it is read from standard input)",
 		Args:  cobra.RangeArgs(1, 2),
 		RunE: func(_ *cobra.Command, args []string) error {
 			cur, err := LoadSettings()
@@ -77,6 +88,11 @@ func configCmd(s streams) *cobra.Command {
 				value = line
 			}
 			*target = strings.TrimSpace(value)
+			if args[0] == "executor" {
+				if err := checkExecutor(*target); err != nil {
+					return err
+				}
+			}
 			if err := SaveSettings(cur); err != nil {
 				return err
 			}
@@ -89,8 +105,8 @@ func configCmd(s streams) *cobra.Command {
 	}
 
 	get := &cobra.Command{
-		Use:   "get <base-url|api-key|model>",
-		Short: "Mostra uma configuração (a chave aparece mascarada)",
+		Use:   "get <base-url|api-key|model|executor>",
+		Short: "Show a setting (the key is masked)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			cur, err := LoadSettings()
@@ -115,25 +131,25 @@ func configCmd(s streams) *cobra.Command {
 
 	list := &cobra.Command{
 		Use:   "list",
-		Short: "Mostra a configuração inteira",
+		Short: "Show every setting",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			cur, err := LoadSettings()
 			if err != nil {
 				return err
 			}
-			values := map[string]string{"base-url": cur.BaseURL, "api-key": mask(cur.APIKey), "model": cur.Model}
+			values := map[string]string{"base-url": cur.BaseURL, "api-key": mask(cur.APIKey), "model": cur.Model, "executor": cur.Executor}
 			if asJSON {
 				return s.json(values)
 			}
-			for _, k := range []string{"base-url", "api-key", "model"} {
+			for _, k := range []string{"base-url", "api-key", "model", "executor"} {
 				fmt.Fprintf(s.out, "%s = %s\n", k, values[k])
 			}
 			return nil
 		},
 	}
 	for _, c := range []*cobra.Command{set, get, list} {
-		c.Flags().BoolVar(&asJSON, "json", false, "saída em JSON")
+		c.Flags().BoolVar(&asJSON, "json", false, "output as JSON")
 	}
 	cmd.AddCommand(set, get, list)
 	return cmd
