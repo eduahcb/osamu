@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -100,7 +101,8 @@ func (o *Orchestrator) Serve(ctx context.Context, conn Conn) error {
 		if job == nil { // fila vazia: esperar
 			select {
 			case <-o.wake:
-			case <-incoming: // nada esperado agora
+			case msg := <-incoming:
+				o.control(ctx, msg) // nada esperado agora, só o anúncio de modelos
 			case err := <-failed:
 				return err
 			case <-ctx.Done():
@@ -130,6 +132,9 @@ func (o *Orchestrator) execute(ctx context.Context, conn Conn, job protocol.Job,
 	for {
 		select {
 		case msg := <-incoming:
+			if o.control(dbCtx, msg) {
+				continue
+			}
 			if msg.RunID != job.RunID {
 				continue
 			}
@@ -214,7 +219,73 @@ func (o *Orchestrator) Cancel(ctx context.Context, runID int64) error {
 	return o.conn.Send(ctx, protocol.Message{Type: protocol.TypeCancel, RunID: runID})
 }
 
+// control trata as mensagens que não pertencem a uma execução. Devolve true se era uma delas.
+func (o *Orchestrator) control(ctx context.Context, msg protocol.Message) bool {
+	if msg.Type != protocol.TypeModels {
+		return false
+	}
+	if msg.Models == nil {
+		return true
+	}
+	names := msg.Models.Names
+	if names == nil {
+		names = []string{}
+	}
+	err := o.store.Queries().SaveRunnerModels(context.WithoutCancel(ctx), db.SaveRunnerModelsParams{
+		Executor: msg.Models.Executor, Models: names, Error: msg.Models.Error,
+	})
+	if err != nil {
+		slog.Error("save runner models", "error", err)
+		return true
+	}
+	o.Changes.Publish()
+	return true
+}
+
+// RequestModels pede ao runner conectado que anuncie os modelos de novo. A resposta chega
+// pelo próprio WebSocket e é gravada por control.
+func (o *Orchestrator) RequestModels(ctx context.Context) error {
+	o.mu.Lock()
+	conn := o.conn
+	o.mu.Unlock()
+	if conn == nil {
+		return fmt.Errorf("%w: no runner is connected", board.ErrConflict)
+	}
+	return conn.Send(ctx, protocol.Message{Type: protocol.TypeModelsRequest})
+}
+
+// RunnerModels devolve o que o runner anunciou por último, mesmo que ele tenha caído.
+func (o *Orchestrator) RunnerModels(ctx context.Context) (RunnerModels, error) {
+	out := RunnerModels{Connected: o.RunnerConnected(), Models: []string{}}
+	row, err := o.store.Queries().GetRunnerModels(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out, nil
+	}
+	if err != nil {
+		return out, err
+	}
+	out.Executor, out.Models, out.Error, out.UpdatedAt = row.Executor, row.Models, row.Error, &row.UpdatedAt
+	return out, nil
+}
+
+// RunnerModels é a resposta de GET /api/runner/models.
+type RunnerModels struct {
+	Connected bool       `json:"connected"`
+	Executor  string     `json:"executor"`
+	Models    []string   `json:"models"`
+	Error     string     `json:"error"`
+	UpdatedAt *time.Time `json:"updated_at"` // nulo: o runner nunca anunciou
+}
+
 func (o *Orchestrator) record(ctx context.Context, runID int64, event protocol.Event) {
+	// O modelo efetivo vai para o registro da execução, não para o log.
+	if event.Kind == protocol.KindModel {
+		if err := o.store.Queries().SetRunModel(ctx, db.SetRunModelParams{ID: runID, Model: event.Text}); err != nil {
+			slog.Error("record model", "run", runID, "error", err)
+		}
+		o.Changes.Publish()
+		return
+	}
 	// Consumo não entra no log: soma na execução e atualiza o quadro.
 	if event.Kind == "usage" {
 		err := o.store.Queries().AddRunUsage(ctx, db.AddRunUsageParams{

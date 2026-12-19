@@ -77,6 +77,36 @@ func (f *agentFlags) executor() (executor.Executor, string, error) {
 	return nil, "", fmt.Errorf("unknown executor: %q", engine)
 }
 
+// modelLister devolve a função com que o runner anuncia ao server os modelos do provedor dele.
+// No executor claude não há lista (o nome do modelo é digitado na coluna).
+func (f *agentFlags) modelLister() (func(ctx context.Context) protocol.Models, error) {
+	saved, err := LoadSettings()
+	if err != nil {
+		return nil, err
+	}
+	cfg := saved.Effective()
+	engine := withDefault(withDefault(f.engine, cfg.Executor), "runtime")
+	if engine != "runtime" {
+		return func(context.Context) protocol.Models { return protocol.Models{Executor: engine} }, nil
+	}
+	return func(ctx context.Context) protocol.Models {
+		out := protocol.Models{Executor: engine}
+		if cfg.BaseURL == "" {
+			out.Error = "the runner has no provider configured: run `osamu init`"
+			return out
+		}
+		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		defer cancel()
+		names, err := agentruntime.Client{BaseURL: cfg.BaseURL, APIKey: cfg.APIKey}.ListModels(ctx)
+		if err != nil {
+			out.Error = err.Error()
+			return out
+		}
+		out.Names = names
+		return out
+	}, nil
+}
+
 func runnerCmd(s streams) *cobra.Command {
 	var f agentFlags
 	var foreground bool
@@ -110,6 +140,10 @@ func runnerCmd(s streams) *cobra.Command {
 			ctx, stop := signalContext(cmd.Context())
 			defer stop()
 
+			listModels, err := f.modelLister()
+			if err != nil {
+				return err
+			}
 			p := printer{w: s.out}
 			w := worker.Worker{
 				Executor: ex, Home: home, DefaultModel: model, Timeout: f.timeout,
@@ -117,8 +151,9 @@ func runnerCmd(s streams) *cobra.Command {
 			}
 			fmt.Fprintf(s.out, "runner: connecting to %s\n", creds.Server)
 			return client.Client{
-				URL:   runnerURL(creds.Server),
-				Token: creds.Key,
+				URL:    runnerURL(creds.Server),
+				Token:  creds.Key,
+				Models: listModels,
 				// A linha que quem liga o runner espera (o modo em segundo plano a procura no log).
 				OnConnect: func() {
 					fmt.Fprintf(s.out, "%s%s. Waiting for cards (Ctrl+C to stop)\n", connectedMarker, creds.Server)

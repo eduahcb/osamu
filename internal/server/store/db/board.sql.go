@@ -101,7 +101,7 @@ VALUES (
     $1, $2,
     (SELECT COALESCE(MAX(position) + 1, 0) FROM board_columns WHERE board_id = $1)
 )
-RETURNING id, board_id, name, position, created_at, agent_id, produces, advance
+RETURNING id, board_id, name, position, created_at, agent_id, produces, advance, model
 `
 
 type CreateColumnParams struct {
@@ -121,6 +121,7 @@ func (q *Queries) CreateColumn(ctx context.Context, arg CreateColumnParams) (Boa
 		&i.AgentID,
 		&i.Produces,
 		&i.Advance,
+		&i.Model,
 	)
 	return i, err
 }
@@ -216,7 +217,7 @@ func (q *Queries) GetCard(ctx context.Context, id int64) (Card, error) {
 }
 
 const getColumn = `-- name: GetColumn :one
-SELECT id, board_id, name, position, created_at, agent_id, produces, advance FROM board_columns WHERE id = $1
+SELECT id, board_id, name, position, created_at, agent_id, produces, advance, model FROM board_columns WHERE id = $1
 `
 
 func (q *Queries) GetColumn(ctx context.Context, id int64) (BoardColumn, error) {
@@ -231,6 +232,7 @@ func (q *Queries) GetColumn(ctx context.Context, id int64) (BoardColumn, error) 
 		&i.AgentID,
 		&i.Produces,
 		&i.Advance,
+		&i.Model,
 	)
 	return i, err
 }
@@ -329,7 +331,7 @@ func (q *Queries) ListCards(ctx context.Context, boardID int64) ([]Card, error) 
 }
 
 const listColumns = `-- name: ListColumns :many
-SELECT id, board_id, name, position, created_at, agent_id, produces, advance FROM board_columns WHERE board_id = $1 ORDER BY position, id
+SELECT id, board_id, name, position, created_at, agent_id, produces, advance, model FROM board_columns WHERE board_id = $1 ORDER BY position, id
 `
 
 func (q *Queries) ListColumns(ctx context.Context, boardID int64) ([]BoardColumn, error) {
@@ -350,6 +352,7 @@ func (q *Queries) ListColumns(ctx context.Context, boardID int64) ([]BoardColumn
 			&i.AgentID,
 			&i.Produces,
 			&i.Advance,
+			&i.Model,
 		); err != nil {
 			return nil, err
 		}
@@ -403,7 +406,7 @@ func (q *Queries) LockBoard(ctx context.Context, id int64) (int64, error) {
 }
 
 const renameColumn = `-- name: RenameColumn :one
-UPDATE board_columns SET name = $2 WHERE id = $1 RETURNING id, board_id, name, position, created_at, agent_id, produces, advance
+UPDATE board_columns SET name = $2 WHERE id = $1 RETURNING id, board_id, name, position, created_at, agent_id, produces, advance, model
 `
 
 type RenameColumnParams struct {
@@ -423,6 +426,7 @@ func (q *Queries) RenameColumn(ctx context.Context, arg RenameColumnParams) (Boa
 		&i.AgentID,
 		&i.Produces,
 		&i.Advance,
+		&i.Model,
 	)
 	return i, err
 }

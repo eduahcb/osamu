@@ -7,7 +7,14 @@ const (
 	TypeCancel = "cancel" // server → runner: pare a execução RunID
 	TypeEvent  = "event"  // runner → server: algo aconteceu
 	TypeDone   = "done"   // runner → server: terminou, bem ou mal
+
+	TypeModels        = "models"         // runner → server: os modelos que o provedor dele oferece
+	TypeModelsRequest = "models_request" // server → runner: anuncie os modelos de novo
 )
+
+// KindModel é o evento com o modelo que a execução de fato usa (o da coluna ou o padrão do runner).
+// O server o guarda na execução e não o mostra no log.
+const KindModel = "model"
 
 type Message struct {
 	Type  string `json:"type"`
@@ -15,6 +22,16 @@ type Message struct {
 	Job   *Job   `json:"job,omitempty"`
 	Event *Event `json:"event,omitempty"`
 	Done  *Done  `json:"done,omitempty"`
+
+	Models *Models `json:"models,omitempty"`
+}
+
+// Models é o que o runner anuncia: quem executa, os modelos e, se não conseguiu listar, o motivo.
+// Sem o campo, runner e server de versões diferentes seguem funcionando.
+type Models struct {
+	Executor string   `json:"executor"`
+	Names    []string `json:"names"`
+	Error    string   `json:"error,omitempty"`
 }
 
 const KindPublish = "publish" // enviar a branch e abrir o PR; vazio é rodar o agente

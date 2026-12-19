@@ -45,20 +45,19 @@ func (q *Queries) CreateAgent(ctx context.Context, name string) (Agent, error) {
 }
 
 const createAgentVersion = `-- name: CreateAgentVersion :one
-INSERT INTO agent_versions (agent_id, version, description, instructions, model, tools, skill_ids)
+INSERT INTO agent_versions (agent_id, version, description, instructions, tools, skill_ids)
 VALUES (
     $1,
     (SELECT COALESCE(MAX(version), 0) + 1 FROM agent_versions WHERE agent_id = $1),
-    $2, $3, $4, $5, $6
+    $2, $3, $4, $5
 )
-RETURNING id, agent_id, version, instructions, model, tools, skill_ids, created_at, description
+RETURNING id, agent_id, version, instructions, tools, skill_ids, created_at, description
 `
 
 type CreateAgentVersionParams struct {
 	AgentID      int64    `json:"agent_id"`
 	Description  string   `json:"description"`
 	Instructions string   `json:"instructions"`
-	Model        string   `json:"model"`
 	Tools        []string `json:"tools"`
 	SkillIds     []int64  `json:"skill_ids"`
 }
@@ -68,7 +67,6 @@ func (q *Queries) CreateAgentVersion(ctx context.Context, arg CreateAgentVersion
 		arg.AgentID,
 		arg.Description,
 		arg.Instructions,
-		arg.Model,
 		arg.Tools,
 		arg.SkillIds,
 	)
@@ -78,7 +76,6 @@ func (q *Queries) CreateAgentVersion(ctx context.Context, arg CreateAgentVersion
 		&i.AgentID,
 		&i.Version,
 		&i.Instructions,
-		&i.Model,
 		&i.Tools,
 		&i.SkillIds,
 		&i.CreatedAt,
@@ -160,7 +157,7 @@ func (q *Queries) DeleteSkill(ctx context.Context, id int64) (int64, error) {
 }
 
 const getAgent = `-- name: GetAgent :one
-SELECT a.id, a.name, v.version, v.instructions, v.model, v.tools, v.skill_ids
+SELECT a.id, a.name, v.version, v.instructions, v.tools, v.skill_ids
 FROM agents a JOIN agent_versions v ON v.agent_id = a.id
 WHERE a.id = $1
 ORDER BY v.version DESC LIMIT 1
@@ -171,7 +168,6 @@ type GetAgentRow struct {
 	Name         string   `json:"name"`
 	Version      int32    `json:"version"`
 	Instructions string   `json:"instructions"`
-	Model        string   `json:"model"`
 	Tools        []string `json:"tools"`
 	SkillIds     []int64  `json:"skill_ids"`
 }
@@ -184,7 +180,6 @@ func (q *Queries) GetAgent(ctx context.Context, id int64) (GetAgentRow, error) {
 		&i.Name,
 		&i.Version,
 		&i.Instructions,
-		&i.Model,
 		&i.Tools,
 		&i.SkillIds,
 	)
@@ -192,7 +187,7 @@ func (q *Queries) GetAgent(ctx context.Context, id int64) (GetAgentRow, error) {
 }
 
 const listAgents = `-- name: ListAgents :many
-SELECT DISTINCT ON (a.name) a.id, a.name, a.created_at, v.version, v.description, v.instructions, v.model, v.tools, v.skill_ids
+SELECT DISTINCT ON (a.name) a.id, a.name, a.created_at, v.version, v.description, v.instructions, v.tools, v.skill_ids
 FROM agents a JOIN agent_versions v ON v.agent_id = a.id
 ORDER BY a.name, v.version DESC
 `
@@ -204,7 +199,6 @@ type ListAgentsRow struct {
 	Version      int32     `json:"version"`
 	Description  string    `json:"description"`
 	Instructions string    `json:"instructions"`
-	Model        string    `json:"model"`
 	Tools        []string  `json:"tools"`
 	SkillIds     []int64   `json:"skill_ids"`
 }
@@ -225,7 +219,6 @@ func (q *Queries) ListAgents(ctx context.Context) ([]ListAgentsRow, error) {
 			&i.Version,
 			&i.Description,
 			&i.Instructions,
-			&i.Model,
 			&i.Tools,
 			&i.SkillIds,
 		); err != nil {
@@ -426,7 +419,7 @@ func (q *Queries) RenameSkill(ctx context.Context, arg RenameSkillParams) (Skill
 }
 
 const searchAgents = `-- name: SearchAgents :many
-SELECT a.id, a.name, a.created_at, v.version, v.description, v.instructions, v.model, v.tools, v.skill_ids
+SELECT a.id, a.name, a.created_at, v.version, v.description, v.instructions, v.tools, v.skill_ids
 FROM agents a JOIN agent_versions v ON v.agent_id = a.id
     AND v.version = (SELECT MAX(version) FROM agent_versions WHERE agent_id = a.id)
 WHERE a.name ILIKE '%' || $1::text || '%'
@@ -447,7 +440,6 @@ type SearchAgentsRow struct {
 	Version      int32     `json:"version"`
 	Description  string    `json:"description"`
 	Instructions string    `json:"instructions"`
-	Model        string    `json:"model"`
 	Tools        []string  `json:"tools"`
 	SkillIds     []int64   `json:"skill_ids"`
 }
@@ -469,7 +461,6 @@ func (q *Queries) SearchAgents(ctx context.Context, arg SearchAgentsParams) ([]S
 			&i.Version,
 			&i.Description,
 			&i.Instructions,
-			&i.Model,
 			&i.Tools,
 			&i.SkillIds,
 		); err != nil {

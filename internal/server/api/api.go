@@ -58,6 +58,8 @@ func New(app context.Context, b *board.Service, lib *library.Service, o *orchest
 	route("POST /api/runs/{id}/cancel", h.cancelRun)
 	route("GET /api/runs/{id}/stream", h.streamRun)
 	route("GET /api/stream", h.streamState)
+	route("GET /api/runner/models", h.runnerModels)
+	route("POST /api/runner/models/refresh", h.refreshRunnerModels)
 
 	route("GET /api/skills", h.listSkills)
 	route("GET /api/skills/search", h.searchSkills)

@@ -418,3 +418,46 @@ func TestHelpIsInEnglish(t *testing.T) {
 	}
 	walk(NewRoot(strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}))
 }
+
+// O runner anuncia ao server os modelos do provedor configurado, ou o motivo de não conseguir.
+func TestRunnerModelLister(t *testing.T) {
+	isolate(t)
+	model := fakeModel(t)
+	ctx := context.Background()
+
+	// Sem provedor configurado: o motivo vai no anúncio, e o runner continua conectado.
+	list, err := (&agentFlags{}).modelLister()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := list(ctx); got.Executor != "runtime" || len(got.Names) != 0 || !strings.Contains(got.Error, "osamu init") {
+		t.Errorf("without a provider = %+v", got)
+	}
+
+	if err := SaveSettings(Settings{BaseURL: model.URL + "/v1", APIKey: "k"}); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = (&agentFlags{}).modelLister()
+	if got := list(ctx); got.Error != "" || strings.Join(got.Names, ",") != "modelo-a,modelo-b" {
+		t.Errorf("with a provider = %+v", got)
+	}
+
+	// Provedor recusando a chave: o erro do provedor aparece.
+	broken := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, `{"error":"invalid key"}`, http.StatusUnauthorized)
+	}))
+	defer broken.Close()
+	if err := SaveSettings(Settings{BaseURL: broken.URL + "/v1", APIKey: "k"}); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = (&agentFlags{}).modelLister()
+	if got := list(ctx); got.Error == "" || len(got.Names) != 0 {
+		t.Errorf("with a broken provider = %+v", got)
+	}
+
+	// No executor claude não há lista, só quem executa.
+	list, _ = (&agentFlags{engine: "claude"}).modelLister()
+	if got := list(ctx); got.Executor != "claude" || len(got.Names) != 0 || got.Error != "" {
+		t.Errorf("claude = %+v", got)
+	}
+}

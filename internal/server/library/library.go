@@ -46,12 +46,14 @@ type Skill struct {
 }
 
 type AgentInput struct {
-	Name         string   `json:"name"`
-	Description  string   `json:"description"` // para as pessoas; o modelo não a recebe
-	Instructions string   `json:"instructions"`
-	Model        string   `json:"model"` // vazio usa o padrão do runner
-	Tools        []string `json:"tools"`
-	SkillIDs     []int64  `json:"skill_ids"` // na ordem de execução
+	Name         string `json:"name"`
+	Description  string `json:"description"` // para as pessoas; o modelo não a recebe
+	Instructions string `json:"instructions"`
+	// Model é aceito e ignorado, e sai sempre vazio: o modelo agora é da coluna. A web antiga
+	// ainda o lê e o envia; o campo some quando ela deixar de usá-lo.
+	Model    string   `json:"model"`
+	Tools    []string `json:"tools"`
+	SkillIDs []int64  `json:"skill_ids"` // na ordem de execução
 }
 
 type Agent struct {
@@ -197,7 +199,7 @@ func (s *Service) SearchAgents(ctx context.Context, search string, page int) (bo
 func agentFrom(r db.ListAgentsRow) Agent {
 	return Agent{ID: r.ID, Version: r.Version, CreatedAt: r.CreatedAt, AgentInput: AgentInput{
 		Name: r.Name, Description: r.Description, Instructions: r.Instructions,
-		Model: r.Model, Tools: r.Tools, SkillIDs: r.SkillIds,
+		Tools: r.Tools, SkillIDs: r.SkillIds,
 	}}
 }
 
@@ -225,7 +227,7 @@ func (s *Service) SaveAgent(ctx context.Context, id int64, in AgentInput) (Agent
 			return translate(err, "agent")
 		}
 		v, err := q.CreateAgentVersion(ctx, db.CreateAgentVersionParams{
-			AgentID: item.ID, Description: in.Description, Instructions: in.Instructions, Model: in.Model, Tools: in.Tools, SkillIds: in.SkillIDs,
+			AgentID: item.ID, Description: in.Description, Instructions: in.Instructions, Tools: in.Tools, SkillIds: in.SkillIDs,
 		})
 		out.ID, out.Version, out.CreatedAt = item.ID, v.Version, item.CreatedAt
 		return err
@@ -264,7 +266,7 @@ func (in *SkillInput) validate() error {
 }
 
 func (in *AgentInput) validate() error {
-	in.Name, in.Instructions, in.Model = strings.TrimSpace(in.Name), strings.TrimSpace(in.Instructions), strings.TrimSpace(in.Model)
+	in.Name, in.Instructions, in.Model = strings.TrimSpace(in.Name), strings.TrimSpace(in.Instructions), ""
 	in.Description = strings.TrimSpace(in.Description)
 	if in.SkillIDs == nil {
 		in.SkillIDs = []int64{}
