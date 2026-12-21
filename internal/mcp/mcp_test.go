@@ -297,3 +297,13 @@ func TestListToolsAnswerWithListsEvenWhenEmpty(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// O assistente lê isto ao conectar: tem de dizer o que ele não adivinha sozinho.
+func TestServerInstructionsExplainTheFlow(t *testing.T) {
+	text := connect(t, newFake()).InitializeResult().Instructions
+	for _, want := range []string{"in_review", `column "next"`, "request_changes", "only when the user asks", "web app", "cannot be moved"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the instructions do not mention %q:\n%s", want, text)
+		}
+	}
+}

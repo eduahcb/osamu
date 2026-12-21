@@ -14,12 +14,21 @@ const (
 	maxEvents     = 500
 )
 
+// instructions é o que o assistente lê ao conectar: o fluxo e as armadilhas, para ele não adivinhar.
+const instructions = `Osamu runs coding agents on kanban cards. A board has columns; a column may have an agent and a model, and moving a card into such a column (or creating it there) queues a run.
+
+- Boards, columns and projects can be given by name or id. When a name is wrong, the error lists the options.
+- A card's status is idle, queued, running, in_review, succeeded, failed or canceled. Read it with get_card before acting: a card that is queued or running cannot be moved.
+- To advance a card, call move_card with column "next".
+- An in_review card waits for a person. Its documents (such as the plan) come with get_card. Approve with approve_run, or send it back with request_changes and a comment, using the run id in last_run. Do this only when the user asks.
+- If a run failed, the card's error says why; get_run_events shows the log (the last 50 lines by default).
+- publish_card opens a pull request: only when the user asks.
+- Deleting things and configuring boards, agents and models are done in the web app.`
+
 // New monta o servidor MCP com todas as ferramentas, sobre o backend dado.
 func New(b Backend, version string) *sdk.Server {
 	s := sdk.NewServer(&sdk.Implementation{Name: "osamu", Version: version}, &sdk.ServerOptions{
-		Instructions: "Osamu runs coding agents on kanban cards. Boards have columns; a column may have an agent, " +
-			"and moving a card into it queues a run. Boards, columns and projects can be given by name or id. " +
-			"Use get_card to see a card's status, its last run and its documents.",
+		Instructions: instructions,
 	})
 	t := &tools{b: b}
 	t.register(s)

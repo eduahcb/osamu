@@ -408,6 +408,13 @@ claude mcp add --scope user osamu -- osamu mcp     # Claude Code (o `osamu init`
 
 A tela mostra os mesmos comandos, prontos para copiar, e a lista das ferramentas em **Settings → MCP**.
 
+Se o assistente não enxergar o Osamu, rode `osamu mcp --check` (ou `--json`): ele **não serve nada e não muda nada**,
+só diz se você está logado, se o server responde e se o Claude Code tem o servidor registrado, com o comando que
+falta. Falha (código 1) quando o login ou o server não funcionam; o Claude Code ausente é só um aviso. No dia a
+dia basta abrir o `claude` normal em qualquer pasta: o MCP vale em todos os seus projetos. Ao conectar, o servidor
+entrega ao assistente as instruções do fluxo (status do card, `next`, quando aprovar ou publicar), em
+`internal/mcp/tools.go`.
+
 Quadro, coluna e projeto aceitam o **nome** (inteiro, sem diferenciar maiúsculas; ou um pedaço que só uma
 opção tenha) ou o **id**. Nome ambíguo ou inexistente dá um erro que lista as opções com os ids, para o
 assistente acertar na chamada seguinte. Sem quadro citado, vale o único que existir; sem projeto, o único

@@ -87,3 +87,87 @@ func TestMCPServesTheBoardsOverStdio(t *testing.T) {
 		t.Errorf("the server received %q, want the saved key", gotAuth)
 	}
 }
+
+func TestMCPCheckTellsWhatIsMissing(t *testing.T) {
+	// Sem login: diz como entrar e falha.
+	isolate(t)
+	out, _, err := osamu(t, "", "mcp", "--check")
+	if err == nil || !strings.Contains(plainText(out), "Not signed in: run `osamu init`") {
+		t.Fatalf("without login: err %v\n%s", err, out)
+	}
+
+	// Com login e o Claude Code já ligado: tudo certo, e nada foi mudado.
+	srv := newFakeServer(t)
+	if _, _, err := osamu(t, "", "login", "--server", srv.URL, "--key", goodKey); err != nil {
+		t.Fatal(err)
+	}
+	calls := fakeClaude(t, true, nil)
+	out, _, err = osamu(t, "", "mcp", "--check")
+	text := plainText(out)
+	if err != nil || !strings.Contains(text, "Signed in as Ana at "+srv.URL) || !strings.Contains(text, "The server answers") ||
+		!strings.Contains(text, "Claude Code has the osamu MCP server") {
+		t.Fatalf("all good: err %v\n%s", err, out)
+	}
+	for _, c := range *calls {
+		if c[0] != "get" {
+			t.Errorf("--check changed something: claude %v", c)
+		}
+	}
+
+	// Claude Code sem o servidor: avisa e mostra o comando, sem falhar nem registrar.
+	calls = fakeClaude(t, false, nil)
+	out, _, err = osamu(t, "", "mcp", "--check")
+	if err != nil || !strings.Contains(plainText(out), "Run: claude mcp add --scope user osamu -- osamu mcp") || len(*calls) != 1 {
+		t.Fatalf("not registered: err %v, calls %v\n%s", err, *calls, out)
+	}
+
+	// Sem o Claude Code: é um aviso, não um erro.
+	isolateClaude := func() { claudeInstalled = func() bool { return false } }
+	isolateClaude()
+	out, _, err = osamu(t, "", "mcp", "--check")
+	if err != nil || !strings.Contains(plainText(out), "Claude Code was not found") {
+		t.Fatalf("no claude: err %v\n%s", err, out)
+	}
+}
+
+func TestMCPCheckFailsWhenTheServerIsGoneOrRejectsTheKey(t *testing.T) {
+	isolate(t)
+	srv := newFakeServer(t)
+	if _, _, err := osamu(t, "", "login", "--server", srv.URL, "--key", goodKey); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveCredentials(Credentials{Server: srv.URL, Key: "osu_revogada"}); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := osamu(t, "", "mcp", "--check")
+	if err == nil || !strings.Contains(plainText(out), "rejected your key") {
+		t.Fatalf("rejected: err %v\n%s", err, out)
+	}
+
+	if err := SaveCredentials(Credentials{Server: srv.URL, Key: goodKey}); err != nil {
+		t.Fatal(err)
+	}
+	srv.Close()
+	out, _, err = osamu(t, "", "mcp", "--check")
+	if err == nil || !strings.Contains(plainText(out), "The server does not answer") {
+		t.Fatalf("gone: err %v\n%s", err, out)
+	}
+}
+
+func TestMCPCheckJSON(t *testing.T) {
+	isolate(t)
+	srv := newFakeServer(t)
+	if _, _, err := osamu(t, "", "login", "--server", srv.URL, "--key", goodKey); err != nil {
+		t.Fatal(err)
+	}
+	fakeClaude(t, false, nil)
+	out, _, err := osamu(t, "", "mcp", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := jsonOf[mcpCheck](t, out)
+	if !got.SignedIn || !got.Reachable || got.User != "Ana" || got.Claude != "not-registered" ||
+		got.Fix != "claude mcp add --scope user osamu -- osamu mcp" || got.Error != "" {
+		t.Fatalf("check = %+v", got)
+	}
+}
