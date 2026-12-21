@@ -69,6 +69,11 @@ func (a *apiClient) do(ctx context.Context, method, path string, body, out any) 
 	return resp.StatusCode, nil
 }
 
+// Do deixa o MCP usar o cliente sem conhecer o tipo.
+func (a *apiClient) Do(ctx context.Context, method, path string, body, out any) (int, error) {
+	return a.do(ctx, method, path, body, out)
+}
+
 type apiError struct {
 	Status  int
 	Message string

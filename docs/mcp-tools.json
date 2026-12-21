@@ -1,0 +1,87 @@
+[
+  {
+    "name": "approve_run",
+    "description": "Approve a run that is waiting for review; the card moves on.",
+    "kind": "action"
+  },
+  {
+    "name": "cancel_run",
+    "description": "Cancel a queued or running run.",
+    "kind": "action"
+  },
+  {
+    "name": "create_card",
+    "description": "Create a card in a column (the first one by default). Entering a column with an agent queues the card.",
+    "kind": "action"
+  },
+  {
+    "name": "edit_artifact",
+    "description": "Replace the content of one of a card's documents, such as the plan.",
+    "kind": "action"
+  },
+  {
+    "name": "get_board",
+    "description": "Show a board: its columns (agent, model, document produced) and the cards in each, with their status.",
+    "kind": "read"
+  },
+  {
+    "name": "get_card",
+    "description": "Show a card: board, column, project, status, last run and its documents. The status is idle, queued, running, in_review, succeeded, failed or canceled.",
+    "kind": "read"
+  },
+  {
+    "name": "get_run_events",
+    "description": "Show the log of a run: the last events (50 by default).",
+    "kind": "read"
+  },
+  {
+    "name": "list_agents",
+    "description": "List the agents of the library.",
+    "kind": "read"
+  },
+  {
+    "name": "list_boards",
+    "description": "List the boards.",
+    "kind": "read"
+  },
+  {
+    "name": "list_card_runs",
+    "description": "List a card's runs, the newest first.",
+    "kind": "read"
+  },
+  {
+    "name": "list_projects",
+    "description": "List the registered projects (git repositories).",
+    "kind": "read"
+  },
+  {
+    "name": "list_skills",
+    "description": "List the skills of the library.",
+    "kind": "read"
+  },
+  {
+    "name": "move_card",
+    "description": "Move a card to a column of its board, by name, id or \"next\". Entering a column with an agent queues the card; a card with a run in progress cannot move.",
+    "kind": "action"
+  },
+  {
+    "name": "publish_card",
+    "description": "Push the card's branch and open a pull request.",
+    "kind": "action"
+  },
+  {
+    "name": "request_changes",
+    "description": "Reject a run that is waiting for review, with a comment; the agent tries again.",
+    "kind": "action"
+  },
+  {
+    "name": "runner_status",
+    "description": "Tell whether a runner is connected and which models it offers.",
+    "kind": "read"
+  },
+  {
+    "name": "update_card",
+    "description": "Change a card's title, description or project.",
+    "kind": "action"
+  }
+]
