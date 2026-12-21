@@ -27,6 +27,18 @@ test('Settings tem abas; a aba MCP mostra como ligar um assistente e o que ele p
 		'claude mcp add --scope user osamu -- osamu mcp'
 	);
 
+	// O botão de copiar fica dentro do card, mesmo com o comando comprido, em telas estreitas também.
+	for (const width of [1280, 700, 400]) {
+		await page.setViewportSize({ width, height: 800 });
+		for (const card of await page.locator('.snippets li').all()) {
+			const box = await card.boundingBox();
+			const copy = await card.getByRole('button', { name: /^Copy/ }).boundingBox();
+			expect(copy.x + copy.width, `Copy, ${width}px`).toBeLessThanOrEqual(box.x + box.width);
+			expect(copy.x, `Copy, ${width}px`).toBeGreaterThanOrEqual(box.x);
+		}
+	}
+	await page.setViewportSize({ width: 1280, height: 720 });
+
 	// A lista vem do arquivo que o servidor MCP também confere: leitura de um lado, ações do outro.
 	const reading = page.getByRole('list', { name: 'Read tools' });
 	const acting = page.getByRole('list', { name: 'Act tools' });

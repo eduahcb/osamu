@@ -82,6 +82,8 @@
 
 	.snippets li {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		min-width: 0;
 		align-content: start;
 		gap: var(--space-3);
 		padding: var(--space-4);
