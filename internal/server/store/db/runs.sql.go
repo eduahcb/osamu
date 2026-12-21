@@ -198,6 +198,36 @@ func (q *Queries) GetJob(ctx context.Context, id int64) (GetJobRow, error) {
 	return i, err
 }
 
+const getLatestCardRun = `-- name: GetLatestCardRun :one
+SELECT id, card_id, column_id, status, error, result, commit_hash, turns, tokens, created_at, started_at, finished_at, context, review, feedback, kind, input_tokens, output_tokens FROM runs WHERE card_id = $1 ORDER BY id DESC LIMIT 1
+`
+
+func (q *Queries) GetLatestCardRun(ctx context.Context, cardID int64) (Run, error) {
+	row := q.db.QueryRow(ctx, getLatestCardRun, cardID)
+	var i Run
+	err := row.Scan(
+		&i.ID,
+		&i.CardID,
+		&i.ColumnID,
+		&i.Status,
+		&i.Error,
+		&i.Result,
+		&i.CommitHash,
+		&i.Turns,
+		&i.Tokens,
+		&i.CreatedAt,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.Context,
+		&i.Review,
+		&i.Feedback,
+		&i.Kind,
+		&i.InputTokens,
+		&i.OutputTokens,
+	)
+	return i, err
+}
+
 const getRunStatus = `-- name: GetRunStatus :one
 SELECT status FROM runs WHERE id = $1
 `

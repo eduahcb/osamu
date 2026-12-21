@@ -2,7 +2,10 @@ package board
 
 import (
 	"context"
+	"errors"
 	"fmt"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/eduahcb/osamu/internal/server/store/db"
 )
@@ -29,10 +32,26 @@ func (s *Service) CreateCard(ctx context.Context, columnID, projectID int64, tit
 	return out, err
 }
 
-// GetCard devolve um card pelo id.
-func (s *Service) GetCard(ctx context.Context, id int64) (db.Card, error) {
-	card, err := s.store.Queries().GetCard(ctx, id)
-	return card, notFound(err, "card")
+// GetCard devolve um card pelo id, com o estado da última execução.
+func (s *Service) GetCard(ctx context.Context, id int64) (Card, error) {
+	var out Card
+	err := s.store.InSnapshot(ctx, func(q *db.Queries) error {
+		card, err := q.GetCard(ctx, id)
+		if err != nil {
+			return notFound(err, "card")
+		}
+		var last *db.Run
+		run, err := q.GetLatestCardRun(ctx, id)
+		switch {
+		case err == nil:
+			last = &run
+		case !errors.Is(err, pgx.ErrNoRows):
+			return err
+		}
+		out = withStatus(card, last)
+		return nil
+	})
+	return out, err
 }
 
 // CardChanges são os campos editáveis; nil mantém o valor atual.

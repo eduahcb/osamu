@@ -40,7 +40,7 @@ type View struct {
 
 type Column struct {
 	db.BoardColumn
-	Cards []db.Card `json:"cards"`
+	Cards []Card `json:"cards"`
 }
 
 func (s *Service) CreateBoard(ctx context.Context, name string) (db.Board, error) {
@@ -86,13 +86,17 @@ func (s *Service) View(ctx context.Context, boardID int64) (View, error) {
 			return err
 		}
 
-		byColumn := map[int64][]db.Card{}
-		for _, c := range cards {
-			byColumn[c.ColumnID] = append(byColumn[c.ColumnID], c)
-		}
 		runs, err := q.ListLatestRuns(ctx, boardID)
 		if err != nil {
 			return err
+		}
+		latest := make(map[int64]*db.Run, len(runs))
+		for i := range runs {
+			latest[runs[i].CardID] = &runs[i]
+		}
+		byColumn := map[int64][]Card{}
+		for _, c := range cards {
+			byColumn[c.ColumnID] = append(byColumn[c.ColumnID], withStatus(c, latest[c.ID]))
 		}
 		if runs == nil {
 			runs = []db.Run{}
@@ -105,7 +109,7 @@ func (s *Service) View(ctx context.Context, boardID int64) (View, error) {
 		for _, col := range columns {
 			list := byColumn[col.ID]
 			if list == nil {
-				list = []db.Card{} // vira [] no JSON, e não null
+				list = []Card{} // vira [] no JSON, e não null
 			}
 			out.Columns = append(out.Columns, Column{BoardColumn: col, Cards: list})
 		}

@@ -511,6 +511,15 @@ A tela recebe as novidades por **Server-Sent Events**: `GET /api/stream` (estado
 consulta o banco, então uma reconexão não perde linhas. O histórico de execuções anteriores está só
 na API: `GET /api/cards/{id}/runs`.
 
+O card não guarda estado: o servidor o deriva da execução mais recente e o devolve em `GET /api/cards/{id}`
+e nos cards de `GET /api/boards/{id}`, junto com o resto dos campos:
+
+| Campo | Valores |
+|---|---|
+| `status` | `idle` (nunca rodou), `queued`, `running`, `in_review` (terminou e espera aprovação), `succeeded`, `failed`, `canceled` |
+| `error` | o motivo, quando a última execução falhou; vazio nos demais casos |
+| `last_run_id` | id da última execução, ou `null` |
+
 Pendências conhecidas: apagar um card não remove o worktree dele, e muitas abas abertas esgotam o
 limite de conexões do navegador por endereço.
 
