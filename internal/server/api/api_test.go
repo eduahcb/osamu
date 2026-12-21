@@ -144,3 +144,37 @@ func TestGetCard(t *testing.T) {
 	}
 	call(t, srv, "GET", "/api/cards/999999", "", 404, nil)
 }
+
+// O card devolve o estado derivado, e quem já lê o card continua lendo o resto.
+func TestGetCardHasStatus(t *testing.T) {
+	srv := newServer(t)
+	var b, p, col, card struct {
+		ID int64 `json:"id"`
+	}
+	call(t, srv, "POST", "/api/boards", `{"name":"team"}`, 201, &b)
+	call(t, srv, "POST", "/api/projects", `{"origin":"git@github.com:acme/backend.git"}`, 201, &p)
+	call(t, srv, "POST", fmt.Sprintf("/api/boards/%d/columns", b.ID), `{"name":"Todo"}`, 201, &col)
+	call(t, srv, "POST", fmt.Sprintf("/api/columns/%d/cards", col.ID), fmt.Sprintf(`{"title":"Fix login","project_id":%d}`, p.ID), 201, &card)
+
+	var got struct {
+		Status    string `json:"status"`
+		Error     string `json:"error"`
+		LastRunID *int64 `json:"last_run_id"`
+	}
+	call(t, srv, "GET", fmt.Sprintf("/api/cards/%d", card.ID), "", 200, &got)
+	if got.Status != "idle" || got.Error != "" || got.LastRunID != nil {
+		t.Errorf("card = %+v, quero idle sem execução", got)
+	}
+
+	var view struct {
+		Columns []struct {
+			Cards []struct {
+				Status string `json:"status"`
+			} `json:"cards"`
+		} `json:"columns"`
+	}
+	call(t, srv, "GET", fmt.Sprintf("/api/boards/%d", b.ID), "", 200, &view)
+	if len(view.Columns) != 1 || len(view.Columns[0].Cards) != 1 || view.Columns[0].Cards[0].Status != "idle" {
+		t.Errorf("view = %+v", view)
+	}
+}
