@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/eduahcb/osamu/compare/v0.3.0...v0.4.0) (2026-12-19)
+
+
+### Features
+
+* a cli deixa o modelo para a coluna: sai o osamu models, o init confere o provedor ([#72](https://github.com/eduahcb/osamu/issues/72)) ([ce9eb28](https://github.com/eduahcb/osamu/commit/ce9eb288b4cb56f25a98efae020ee270deacf43d))
+* banco novo já traz os agentes dev-plan e dev-implement ([#67](https://github.com/eduahcb/osamu/issues/67)) ([955bacd](https://github.com/eduahcb/osamu/commit/955bacdb288682964d868f5173f8418d4c007a95))
+* o modelo é escolhido na coluna, na tela ([#71](https://github.com/eduahcb/osamu/issues/71)) ([8adc3b6](https://github.com/eduahcb/osamu/commit/8adc3b6e34c66d8c69c2f76035c9b323d7a960f6))
+* o modelo passa do agente para a coluna, e o runner anuncia os que oferece ([#70](https://github.com/eduahcb/osamu/issues/70)) ([3aeb017](https://github.com/eduahcb/osamu/commit/3aeb017949479903acf86db853a14a7f72b8e5bc))
+* osamu init e telas com bubble tea, cli em inglês ([#68](https://github.com/eduahcb/osamu/issues/68)) ([ae5fbf6](https://github.com/eduahcb/osamu/commit/ae5fbf6405e68901f72b7f7518e7029e0bc16ad7))
+* osamu, a cli com api keys, projetos pelo origin e downloads pelo server ([#63](https://github.com/eduahcb/osamu/issues/63)) ([200aa95](https://github.com/eduahcb/osamu/commit/200aa95a1835013bffd3f360ff76bd870acf8d27))
+
 ## [0.3.0](https://github.com/eduahcb/osamu/compare/v0.2.0...v0.3.0) (2026-12-15)
 
 
