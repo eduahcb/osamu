@@ -5,6 +5,8 @@
 ```mermaid
 flowchart LR
     UI["Web (SvelteKit)"]
+    AS["Assistente<br/>(Claude Code, Cursor)"]
+    MCP["osamu mcp<br/>(MCP em stdio)"]
     S["Server (Go)<br/>API, orquestrador, biblioteca"]
     DB[("PostgreSQL")]
     R["Runner (Go)"]
@@ -15,6 +17,8 @@ flowchart LR
 
     UI -- "HTTP (ações)" --> S
     S -- "SSE (atualizações)" --> UI
+    AS -- "inicia, fala MCP" --> MCP
+    MCP -- "HTTP, com a sua API key" --> S
     S --> DB
     R -- "abre WebSocket" --> S
     R --> W
@@ -26,6 +30,7 @@ flowchart LR
 
 - **Server:** guarda os dados e decide o que roda e quando. Só ele acessa o banco.
 - **Runner:** roda na máquina onde está o código. Recebe o trabalho, prepara o ambiente, chama o agente e devolve os eventos.
+- **MCP:** `osamu mcp` dá a um assistente de código as mesmas ações da tela. Veja a seção abaixo.
 
 ## Uma execução
 
@@ -48,6 +53,32 @@ sequenceDiagram
     S-->>U: card "aguardando revisão"
 ```
 
+## Assistentes (MCP)
+
+`osamu mcp` é um servidor MCP em **stdio**: o Claude Code, o Cursor ou outro cliente o inicia como processo filho
+e conversa por stdin e stdout. Ele **não acessa o banco nem o server por dentro**: age como você, chamando a API
+HTTP com a chave de `~/.osamu`. Por isso o que o assistente faz aparece na tela na hora, e o server não precisa
+saber que existe um assistente.
+
+```mermaid
+flowchart LR
+    A["Assistente"] -- "MCP (stdio)" --> T["ferramentas<br/>internal/mcp"]
+    T --> B{{"interface Backend"}}
+    B --> H["APIBackend<br/>HTTP + API key"]
+    H --> S["Server"]
+    B -. "no futuro" .-> D["backend em processo<br/>(MCP em /mcp)"]
+    D -.-> V["serviços do server"]
+```
+
+- As ferramentas (`internal/mcp`) só conhecem a interface `Backend`, com ids e tipos simples. Achar um quadro ou
+  uma coluna **pelo nome** é trabalho das ferramentas, igual para qualquer backend.
+- O `APIBackend` é o único backend de hoje. Um MCP por HTTP dentro do server seria outro `Backend`, chamando os
+  serviços direto, sem reescrever as ferramentas. Também é o que permite testá-las com um backend em memória.
+- O estado do card (`idle`, `queued`, `running`, `in_review`, `succeeded`, `failed`, `canceled`) é **derivado no
+  server** da última execução e vem pronto na API; web e MCP não o recalculam.
+- Só o fluxo de trabalho é exposto (cards, execuções, revisão, publicação). Configuração (quadros, colunas, agentes,
+  skills, modelo) e apagar coisas ficam na tela. A lista de ferramentas está em `docs/mcp-tools.json`.
+
 ## Estados de um card numa coluna com agente
 
 ```mermaid
@@ -63,7 +94,9 @@ stateDiagram-v2
     aguardando_revisao --> [*]: você avança o card
 ```
 
-Nomes no código: `queued`, `running`, `succeeded` (aguardando revisão), `failed` e `canceled`.
+Nomes no código: `queued`, `running`, `succeeded` (aguardando revisão), `failed` e `canceled`. Para quem lê o
+card na API, o servidor junta a execução e a revisão em um só `status`: `idle` (nunca rodou), `queued`, `running`,
+`in_review` (terminou e espera aprovação), `succeeded`, `failed` e `canceled`.
 A verificação chega na fatia 5. A fila é a própria tabela `runs`, consumida com `FOR UPDATE SKIP LOCKED`.
 
 ## Modelo de dados

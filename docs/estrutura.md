@@ -8,7 +8,8 @@ factory/
 │   ├── server/           # main do servidor
 │   └── osamu/            # main da CLI e do runner
 ├── internal/
-│   ├── cli/              # comandos: login, config, project, runner, exec
+│   ├── cli/              # comandos: init, login, config, project, runner, mcp, exec
+│   ├── mcp/              # servidor MCP: ferramentas e a interface Backend (APIBackend fala com a API)
 │   ├── gitorigin/        # normaliza a URL do origin (server e runner usam)
 │   ├── protocol/         # mensagens entre server e runner
 │   ├── server/
