@@ -60,6 +60,9 @@ UPDATE runs SET status = 'failed', error = $1, finished_at = now() WHERE status 
 -- name: ListCardRuns :many
 SELECT * FROM runs WHERE card_id = $1 ORDER BY id DESC;
 
+-- name: GetLatestCardRun :one
+SELECT * FROM runs WHERE card_id = $1 ORDER BY id DESC LIMIT 1;
+
 -- name: CreateRunEvent :exec
 INSERT INTO run_events (run_id, data) VALUES ($1, $2);
 
