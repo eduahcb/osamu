@@ -33,6 +33,15 @@ describe('describeModels', () => {
 		expect(outside.text).toContain('"nope" is not in the runner list');
 	});
 
+	it('knows the fixed list of Claude Code, and warns about a model of another provider', () => {
+		const claude = info({ executor: 'claude', models: ['sonnet', 'opus', 'haiku'] });
+		expect(describeModels(claude, 'opus').warn).toBe(false);
+		const gemini = describeModels(claude, 'models/gemini-flash-lite-latest');
+		expect(gemini.warn).toBe(true);
+		expect(gemini.text).toContain('is not one of sonnet, opus, haiku');
+		expect(gemini.text).toContain('full Claude model name');
+	});
+
 	it('shows the last known list when the runner is offline', () => {
 		const { text, warn } = describeModels(info({ connected: false }), '');
 		expect(text).toContain('No runner is connected: 2 models from the last time it connected');

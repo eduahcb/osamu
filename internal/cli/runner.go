@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -84,7 +85,7 @@ func signalContext(parent context.Context) (context.Context, context.CancelFunc)
 }
 
 // modelLister devolve a função com que o runner anuncia ao server os modelos do provedor dele.
-// No executor claude não há lista (o nome do modelo é digitado na coluna).
+// No executor claude a lista é fixa (os apelidos do `claude --model`): o Claude Code não lista modelos.
 func (f *agentFlags) modelLister() (func(ctx context.Context) protocol.Models, error) {
 	saved, err := LoadSettings()
 	if err != nil {
@@ -93,7 +94,9 @@ func (f *agentFlags) modelLister() (func(ctx context.Context) protocol.Models, e
 	cfg := saved.Effective()
 	engine := withDefault(withDefault(f.engine, cfg.Executor), "runtime")
 	if engine != "runtime" {
-		return func(context.Context) protocol.Models { return protocol.Models{Executor: engine} }, nil
+		return func(context.Context) protocol.Models {
+			return protocol.Models{Executor: engine, Names: slices.Clone(claudecode.Models)}
+		}, nil
 	}
 	return func(ctx context.Context) protocol.Models {
 		out := protocol.Models{Executor: engine}

@@ -15,6 +15,10 @@ import (
 	"github.com/eduahcb/osamu/internal/runner/executor"
 )
 
+// Models são os apelidos que o `claude --model` aceita. O Claude Code não tem um comando que liste os
+// modelos, então esta lista fixa é o que o runner oferece à tela; um nome completo também vale, digitado.
+var Models = []string{"sonnet", "opus", "haiku"}
+
 // toolNames traduz as nossas permissões para as ferramentas do Claude Code.
 var toolNames = map[executor.Tool][]string{
 	executor.ToolRead:     {"Read", "Glob", "Grep"},

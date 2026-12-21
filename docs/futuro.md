@@ -18,7 +18,6 @@ Lista do que ficou fora de propósito e por quê. Cada item entra quando houver 
 | Mais telas com Bubble Tea | Só o `osamu init` tem telas; os outros comandos seguem não interativos, com `--json`. Entram mais telas só onde ajudar de verdade |
 | Automatizar o vínculo de projeto no `init` | O `init` não cadastra projetos: o `osamu project add` continua manual, dentro de cada clone. Melhorar isso (por exemplo, achar ou clonar o repositório sozinho) fica para depois |
 | Rodar de novo com outro modelo | Hoje o modelo é da coluna e vale para os próximos cards; trocar só para uma execução (por exemplo, repetir com um modelo mais forte) pede escolher o modelo por card ou por run |
-| Lista de modelos do Claude Code | No executor `claude` o runner anuncia lista vazia e o nome é digitado na coluna; uma lista fixa (`sonnet`, `opus`, `haiku`) ajudaria |
 | Aba Models com chaves guardadas no server | As chaves de modelo ficam no runner (`osamu config`) e o server nunca as vê; guardá-las exige criptografia em repouso. Hoje a web guarda só o nome do modelo de cada coluna, e o runner anuncia os que o provedor oferece |
 | Clone automático e push | Hoje o projeto aponta para um clone que você já tem; clonar e enviar branches depende da integração com o Git |
 | GitHub e GitLab | Listar repositórios e preencher o projeto pela URL pede OAuth de cada provedor |

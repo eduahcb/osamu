@@ -459,10 +459,24 @@ func TestRunnerModelLister(t *testing.T) {
 		t.Errorf("with a broken provider = %+v", got)
 	}
 
-	// No executor claude não há lista, só quem executa.
+	// No executor claude a lista é fixa, e o provedor configurado não conta.
 	list, _ = (&agentFlags{engine: "claude"}).modelLister()
-	if got := list(ctx); got.Executor != "claude" || len(got.Names) != 0 || got.Error != "" {
+	got := list(ctx)
+	if got.Executor != "claude" || strings.Join(got.Names, ",") != "sonnet,opus,haiku" || got.Error != "" {
 		t.Errorf("claude = %+v", got)
+	}
+	got.Names[0] = "mexido" // quem recebe a lista não estraga a do runner
+	if again := list(ctx); again.Names[0] != "sonnet" {
+		t.Errorf("the fixed list was changed by a caller: %v", again.Names)
+	}
+
+	// Pelo executor salvo na configuração, sem a flag, dá no mesmo: foi assim que o runner subiu.
+	if err := SaveSettings(Settings{Executor: "claude", BaseURL: model.URL + "/v1", APIKey: "k"}); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = (&agentFlags{}).modelLister()
+	if got := list(ctx); got.Executor != "claude" || strings.Join(got.Names, ",") != "sonnet,opus,haiku" {
+		t.Errorf("claude from the settings = %+v", got)
 	}
 }
 
