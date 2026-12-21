@@ -23,7 +23,7 @@ import (
 type initOptions struct {
 	server, key                      string
 	executor, baseURL, apiKey, model string
-	noRunner                         bool
+	noRunner, noMCP                  bool
 	interactive                      bool
 }
 
@@ -36,6 +36,8 @@ type initResult struct {
 	Model    string `json:"model,omitempty"`
 	Runner   string `json:"runner"` // connected, already-running, restarted, skipped
 	PID      int    `json:"pid,omitempty"`
+	// MCP: connected, already-connected, manual (Claude Code ausente ou falhou) ou skipped
+	MCP string `json:"mcp"`
 }
 
 // Trocáveis nos testes: abrir o navegador e perguntar à tela onde ficam as chaves.
@@ -53,18 +55,36 @@ var (
 		return errors.New("unsupported system")
 	}
 	claudeInstalled = func() bool { _, err := exec.LookPath("claude"); return err == nil }
+	// claudeMCP roda `claude mcp ...`. Trocável nos testes, para não mexer no Claude Code de quem testa.
+	claudeMCP = func(ctx context.Context, args ...string) error {
+		return exec.CommandContext(ctx, "claude", append([]string{"mcp"}, args...)...).Run()
+	}
+	// osamuPath é como o Claude Code deve chamar este binário: pelo nome, se ele está no PATH.
+	osamuPath = func() string {
+		if _, err := exec.LookPath("osamu"); err == nil {
+			return "osamu"
+		}
+		if self, err := os.Executable(); err == nil {
+			return self
+		}
+		return "osamu"
+	}
 )
+
+// initSteps é quantos passos o init tem.
+const initSteps = 4
 
 func initCmd(s streams) *cobra.Command {
 	var o initOptions
 	var yes, asJSON bool
 	cmd := &cobra.Command{
 		Use:   "init",
-		Short: "Set up Osamu once: sign in, choose who runs the agents and start the runner",
-		Long: "Walks you through the three steps that make Osamu work on this machine:\n" +
+		Short: "Set up Osamu once: sign in, choose who runs the agents, start the runner and connect Claude Code",
+		Long: "Walks you through the four steps that make Osamu work on this machine:\n" +
 			"  1. sign in with an API key (created in Settings on the web app);\n" +
 			"  2. choose who runs the agents: a model API (Gemini, OpenAI, Ollama...) or Claude Code;\n" +
-			"  3. start the runner in the background.\n" +
+			"  3. start the runner in the background;\n" +
+			"  4. connect Claude Code to your boards over MCP (asks first; see `osamu mcp`).\n" +
 			"A step that is already done is shown and kept unless you choose to redo it.\n" +
 			"Afterwards, run `osamu project add` inside the clone of each project.\n\n" +
 			"With --yes, --json or outside a terminal nothing is asked: pass the values as flags.",
@@ -95,6 +115,7 @@ func initCmd(s streams) *cobra.Command {
 	f.StringVar(&o.apiKey, "api-key", "", "the model provider's API key (runtime executor)")
 	f.StringVar(&o.model, "model", "", "the runner's default model, for columns that choose none (optional)")
 	f.BoolVar(&o.noRunner, "no-runner", false, "do not start the runner")
+	f.BoolVar(&o.noMCP, "no-mcp", false, "do not offer to connect Claude Code over MCP")
 	f.BoolVarP(&yes, "yes", "y", false, "do not ask anything: use the flags and what is already saved")
 	f.BoolVar(&asJSON, "json", false, "output as JSON (implies --yes)")
 	return cmd
@@ -120,7 +141,7 @@ func (r reporter) print(text string) {
 }
 func (r reporter) step(n int, title string) {
 	r.print("")
-	r.print(titleStyle.Render(fmt.Sprintf("Step %d of 3 · %s", n, title)))
+	r.print(titleStyle.Render(fmt.Sprintf("Step %d of %d · %s", n, initSteps, title)))
 }
 func (r reporter) ok(format string, args ...any) {
 	r.print(okStyle.Render("✔") + " " + fmt.Sprintf(format, args...))
@@ -132,7 +153,7 @@ func (r reporter) warn(format string, args ...any) {
 	r.print(warnStyle.Render("!") + " " + fmt.Sprintf(format, args...))
 }
 
-// runInit roda os três passos. Cada passo grava o que decidiu ao terminar, então desistir no meio
+// runInit roda os passos. Cada passo grava o que decidiu ao terminar, então desistir no meio
 // mantém o que já foi feito.
 func runInit(ctx context.Context, s streams, p tui.Prompter, o initOptions, quiet bool) (initResult, error) {
 	rep := reporter{out: s.out, quiet: quiet}
@@ -164,11 +185,15 @@ func runInit(ctx context.Context, s streams, p tui.Prompter, o initOptions, quie
 		return res, err
 	}
 
+	rep.step(4, "Assistants")
+	res.MCP = mcpStep(ctx, p, rep, o)
+
 	rep.print("")
 	rep.print(titleStyle.Render("All set"))
 	rep.print(fmt.Sprintf("  Signed in   %s at %s", who.Name, creds.Server))
 	rep.print(fmt.Sprintf("  Agents      %s", describeModel(saved)))
 	rep.print(fmt.Sprintf("  Runner      %s", describeRunner(res)))
+	rep.print(fmt.Sprintf("  Assistants  %s", describeMCP(res)))
 	rep.print("")
 	rep.print("Next:")
 	rep.print("  1. inside the git clone of a project: " + titleStyle.Render("osamu project add"))
@@ -462,4 +487,50 @@ func runnerStep(ctx context.Context, s streams, p tui.Prompter, rep reporter, o 
 	pid, _ := runningPID(home)
 	rep.ok("The runner is connected to %s (pid %d)", creds.Server, pid)
 	return status, pid, nil
+}
+
+// ---- passo 4: assistentes (MCP) ----
+
+func describeMCP(r initResult) string {
+	switch r.MCP {
+	case "connected", "already-connected":
+		return "Claude Code is connected over MCP"
+	case "manual":
+		return "connect an assistant by hand (see `osamu mcp --help`)"
+	}
+	return "not connected (see `osamu mcp --help`)"
+}
+
+// mcpStep oferece ligar o Claude Code ao quadro. Só mexe na configuração dele com a sua
+// resposta: com --yes, --json ou sem terminal, só diz o comando. Nenhuma falha aqui impede o init.
+func mcpStep(ctx context.Context, p tui.Prompter, rep reporter, o initOptions) string {
+	if o.noMCP {
+		rep.ok("MCP skipped (--no-mcp)")
+		return "skipped"
+	}
+	self := osamuPath()
+	command := "claude mcp add --scope user osamu -- " + self + " mcp"
+	if !claudeInstalled() {
+		rep.note("Claude Code was not found in your PATH. To use another assistant, point it at the command `%s mcp` (Settings → MCP on the web app has the snippet).", self)
+		return "manual"
+	}
+	if claudeMCP(ctx, "get", "osamu") == nil {
+		rep.ok("Claude Code already has the osamu MCP server")
+		return "already-connected"
+	}
+	if !o.interactive {
+		rep.note("To connect Claude Code to your boards, run: %s", command)
+		return "skipped"
+	}
+	yes, err := p.Confirm("Connect Claude Code to your boards over MCP? It adds the osamu server for all your projects.", true)
+	if err != nil || !yes {
+		rep.note("Not connected. To do it later, run: %s", command)
+		return "skipped"
+	}
+	if err := claudeMCP(ctx, "add", "--scope", "user", "osamu", "--", self, "mcp"); err != nil {
+		rep.warn("Claude Code could not add the server (%v). Run it by hand: %s", err, command)
+		return "manual"
+	}
+	rep.ok("Claude Code is connected: ask it about your boards")
+	return "connected"
 }
