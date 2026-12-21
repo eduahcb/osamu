@@ -230,7 +230,7 @@ nos dois. Misturar não funciona.
 ### Chaves de API
 
 Para a CLI e o runner, que não têm navegador, existe a **chave de API**: pessoal, com o mesmo acesso da sua
-sessão e sem escopos. Você cria em **Settings** (menu da conta), em `/settings/api-keys`, com um nome e uma
+sessão e sem escopos. Você cria em **Settings** (menu da conta), em `/settings/api-keys` (a tela Settings tem as abas **API keys** e **MCP**), com um nome e uma
 validade opcional (90 dias vêm sugeridos; "Never" também vale).
 
 - O formato é `osu_` + 43 caracteres. A chave inteira aparece **uma vez**, ao criar. O banco guarda só o hash
@@ -383,7 +383,7 @@ Todo comando funciona sem tela, e os que devolvem dados aceitam `--json` (o `osa
 
 | Comando | O que faz |
 |---|---|
-| `osamu init` | Configura tudo de uma vez, uma vez só, em três passos com telas no terminal: **login** (pede a chave, abre a página de chaves e confere no server), **agentes** (executor `runtime` ou `claude`; no `runtime`, o provedor e a chave, que ele confere listando os modelos: se falhar, oferece tentar de novo, trocar o provedor ou salvar assim mesmo) e **runner** (liga em segundo plano). Passo já feito aparece com o valor atual e fica, a menos que você escolha refazer; se o login ou o provedor mudaram e há um runner rodando, oferece reiniciá-lo. Não pede o modelo: cada coluna do board escolhe o seu. Termina com um resumo e as próximas ações: `osamu project add` no clone e configurar a coluna na tela. Sem terminal, com `--yes` ou `--json`, não pergunta: use `--server`, `--key`, `--executor`, `--base-url`, `--api-key`, `--model` (o modelo padrão do runner, opcional) e `--no-runner` |
+| `osamu init` | Configura tudo de uma vez, uma vez só, em quatro passos com telas no terminal: **login** (pede a chave, abre a página de chaves e confere no server), **agentes** (executor `runtime` ou `claude`; no `runtime`, o provedor e a chave, que ele confere listando os modelos: se falhar, oferece tentar de novo, trocar o provedor ou salvar assim mesmo) **runner** (liga em segundo plano) e **assistentes** (se o `claude` está no PATH e o servidor `osamu` ainda não está registrado nele, pergunta se deve rodar `claude mcp add --scope user osamu -- osamu mcp`; sem o `claude`, só explica como ligar outro assistente). Passo já feito aparece com o valor atual e fica, a menos que você escolha refazer; se o login ou o provedor mudaram e há um runner rodando, oferece reiniciá-lo. Não pede o modelo: cada coluna do board escolhe o seu. Termina com um resumo e as próximas ações: `osamu project add` no clone e configurar a coluna na tela. Sem terminal, com `--yes` ou `--json`, não pergunta: use `--server`, `--key`, `--executor`, `--base-url`, `--api-key`, `--model` (o modelo padrão do runner, opcional) e `--no-runner`. O passo dos assistentes **nunca mexe no Claude Code sem a sua resposta**: com `--yes`, `--json` ou sem terminal ele só mostra o comando, e `--no-mcp` o pula |
 | `osamu login [--server URL] [--key osu_...]` | Confere a chave no server e a guarda em `~/.osamu/credentials` (0600). Sem `--key`, lê da entrada padrão |
 | `osamu logout` | Apaga a chave guardada aqui. Ela continua valendo até você revogá-la em Settings |
 | `osamu config list --models` | Pergunta ao provedor configurado quais modelos ele tem (`--json` também): serve para conferir a chave e ver o que digitar na coluna |
@@ -402,9 +402,11 @@ Todo comando funciona sem tela, e os que devolvem dados aceitam `--json` (o `osa
 assistente faz aparece na tela na hora. Sem login, o comando falha com "you are not logged in".
 
 ```bash
-claude mcp add --scope user osamu -- osamu mcp     # Claude Code
+claude mcp add --scope user osamu -- osamu mcp     # Claude Code (o `osamu init` oferece fazer isso)
 # Cursor e outros: {"command": "osamu", "args": ["mcp"]}
 ```
+
+A tela mostra os mesmos comandos, prontos para copiar, e a lista das ferramentas em **Settings → MCP**.
 
 Quadro, coluna e projeto aceitam o **nome** (inteiro, sem diferenciar maiúsculas; ou um pedaço que só uma
 opção tenha) ou o **id**. Nome ambíguo ou inexistente dá um erro que lista as opções com os ids, para o

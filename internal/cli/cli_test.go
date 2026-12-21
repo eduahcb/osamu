@@ -113,6 +113,11 @@ func isolate(t *testing.T) string {
 	for _, k := range []string{"OSAMU_BASE_URL", "OSAMU_API_KEY", "OSAMU_MODEL"} {
 		t.Setenv(k, "")
 	}
+	// O init oferece ligar o Claude Code: nos testes ele não existe, e nada mexe no de quem testa.
+	oldInstalled, oldMCP := claudeInstalled, claudeMCP
+	claudeInstalled = func() bool { return false }
+	claudeMCP = func(context.Context, ...string) error { return errors.New("claude is not available in tests") }
+	t.Cleanup(func() { claudeInstalled, claudeMCP = oldInstalled, oldMCP })
 	return home
 }
 

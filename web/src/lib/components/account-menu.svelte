@@ -25,7 +25,8 @@
 		['/integrations', 'Integrations', 'integration'],
 		['/settings/api-keys', 'Settings', 'settings']
 	] as const;
-	const current = (path: string) => page.url.pathname.startsWith(path);
+	// Settings tem abas: qualquer uma delas deixa o item marcado.
+	const current = (path: string) => page.url.pathname.startsWith('/' + path.split('/')[1]);
 
 	// Escuro por padrão; o claro é uma escolha sua, guardada no navegador.
 	let light = $state(document.documentElement.dataset.theme === 'light');

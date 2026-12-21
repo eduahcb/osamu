@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -160,7 +161,7 @@ func TestInitFirstRunAsksEveryStep(t *testing.T) {
 		t.Fatalf("runner pid = %d %v", pid, ok)
 	}
 	text := plainText(out.String())
-	for _, want := range []string{"Step 1 of 3 · Sign in", "Step 2 of 3 · Agents", "The provider offers 2 models", "pick its agent and the model it uses", "Step 3 of 3 · Runner", "All set", "osamu project add", "Signed in as Ana"} {
+	for _, want := range []string{"Step 1 of 4 · Sign in", "Step 2 of 4 · Agents", "The provider offers 2 models", "pick its agent and the model it uses", "Step 3 of 4 · Runner", "Step 4 of 4 · Assistants", "All set", "osamu project add", "Signed in as Ana"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the output is missing %q:\n%s", want, text)
 		}
@@ -464,3 +465,106 @@ func TestRunnerModelLister(t *testing.T) {
 		t.Errorf("claude = %+v", got)
 	}
 }
+
+// fakeClaude simula o `claude` com o osamu já registrado ou não, e guarda o que foi pedido.
+func fakeClaude(t *testing.T, registered bool, addErr error) *[][]string {
+	t.Helper()
+	var calls [][]string
+	claudeInstalled = func() bool { return true }
+	claudeMCP = func(_ context.Context, args ...string) error {
+		calls = append(calls, args)
+		switch args[0] {
+		case "get":
+			if registered {
+				return nil
+			}
+			return errors.New("no such server")
+		case "add":
+			return addErr
+		}
+		return errors.New("unexpected")
+	}
+	oldPath := osamuPath
+	osamuPath = func() string { return "osamu" }
+	t.Cleanup(func() { osamuPath = oldPath })
+	return &calls
+}
+
+func TestInitConnectsClaudeCodeWhenYouAgree(t *testing.T) {
+	isolate(t)
+	calls := fakeClaude(t, false, nil)
+	var out bytes.Buffer
+	script := &tui.Script{Answers: []string{"y"}}
+	got := mcpStep(context.Background(), script, reporter{out: &out}, initOptions{interactive: true})
+	if got != "connected" {
+		t.Fatalf("mcp = %q\n%s", got, out.String())
+	}
+	if want := []string{"add", "--scope", "user", "osamu", "--", "osamu", "mcp"}; !equalStrings((*calls)[1], want) {
+		t.Errorf("claude was asked %q, want %q", (*calls)[1], want)
+	}
+	if !contains(script.Asked, "Connect Claude Code to your boards over MCP? It adds the osamu server for all your projects.") {
+		t.Errorf("asked = %v", script.Asked)
+	}
+}
+
+func TestInitLeavesClaudeCodeAloneWhenYouRefuse(t *testing.T) {
+	isolate(t)
+	calls := fakeClaude(t, false, nil)
+	var out bytes.Buffer
+	got := mcpStep(context.Background(), &tui.Script{Answers: []string{"n"}}, reporter{out: &out}, initOptions{interactive: true})
+	if got != "skipped" || len(*calls) != 1 || !strings.Contains(plainText(out.String()), "claude mcp add --scope user osamu -- osamu mcp") {
+		t.Fatalf("mcp = %q, calls %v\n%s", got, *calls, out.String())
+	}
+}
+
+func TestInitDoesNotAskWhenClaudeCodeAlreadyHasTheServer(t *testing.T) {
+	isolate(t)
+	fakeClaude(t, true, nil)
+	script := &tui.Script{}
+	if got := mcpStep(context.Background(), script, reporter{out: io.Discard}, initOptions{interactive: true}); got != "already-connected" || len(script.Asked) != 0 {
+		t.Fatalf("mcp = %q, asked %v", got, script.Asked)
+	}
+}
+
+func TestInitNeverTouchesClaudeCodeWithoutAnAnswer(t *testing.T) {
+	isolate(t)
+	calls := fakeClaude(t, false, nil)
+	var out bytes.Buffer
+	// --yes, --json e sem terminal: só diz o comando.
+	if got := mcpStep(context.Background(), tui.Never{}, reporter{out: &out}, initOptions{}); got != "skipped" || len(*calls) != 1 {
+		t.Fatalf("mcp = %q, calls %v", got, *calls)
+	}
+	if !strings.Contains(plainText(out.String()), "claude mcp add --scope user osamu -- osamu mcp") {
+		t.Errorf("the command is not shown:\n%s", out.String())
+	}
+	// --no-mcp nem pergunta nem olha o claude.
+	*calls = nil
+	if got := mcpStep(context.Background(), &tui.Script{}, reporter{out: io.Discard}, initOptions{interactive: true, noMCP: true}); got != "skipped" || len(*calls) != 0 {
+		t.Fatalf("--no-mcp: mcp = %q, calls %v", got, *calls)
+	}
+}
+
+func TestInitExplainsWhenThereIsNoClaudeCodeOrItFails(t *testing.T) {
+	isolate(t) // sem claude
+	var out bytes.Buffer
+	if got := mcpStep(context.Background(), &tui.Script{}, reporter{out: &out}, initOptions{interactive: true}); got != "manual" || !strings.Contains(plainText(out.String()), "Settings → MCP") {
+		t.Fatalf("without claude: mcp = %q\n%s", got, out.String())
+	}
+
+	fakeClaude(t, false, errors.New("boom"))
+	out.Reset()
+	if got := mcpStep(context.Background(), &tui.Script{Answers: []string{"y"}}, reporter{out: &out}, initOptions{interactive: true}); got != "manual" || !strings.Contains(plainText(out.String()), "Run it by hand") {
+		t.Fatalf("failing add: mcp = %q\n%s", got, out.String())
+	}
+}
+
+func TestInitReportsTheMCPStepInTheResult(t *testing.T) {
+	isolate(t)
+	srv := newFakeServer(t)
+	out, _, err := osamu(t, "", "init", "--server", srv.URL, "--key", goodKey, "--executor", "claude", "--no-runner", "--no-mcp", "--json")
+	if err != nil || jsonOf[initResult](t, out).MCP != "skipped" {
+		t.Fatalf("out = %q, %v", out, err)
+	}
+}
+
+func equalStrings(a, b []string) bool { return strings.Join(a, "\x00") == strings.Join(b, "\x00") }
