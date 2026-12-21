@@ -417,8 +417,14 @@ entrega ao assistente as instruções do fluxo (status do card, `next`, quando a
 
 Quadro, coluna e projeto aceitam o **nome** (inteiro, sem diferenciar maiúsculas; ou um pedaço que só uma
 opção tenha) ou o **id**. Nome ambíguo ou inexistente dá um erro que lista as opções com os ids, para o
-assistente acertar na chamada seguinte. Sem quadro citado, vale o único que existir; sem projeto, o único
-cadastrado.
+assistente acertar na chamada seguinte. Sem quadro citado, vale o único que existir.
+
+**O projeto vem do repositório onde o assistente foi aberto.** O Claude Code inicia o `osamu mcp` na pasta em que
+você o abriu, e o servidor lê o `origin` dela (o mesmo critério do `osamu project add`). Se o repositório já está
+cadastrado, o `create_card` usa esse projeto sem perguntar. Se **não** está, ele recusa e manda cadastrar (em
+Projects na tela, ou `osamu project add` no clone), e **nunca** cai em outro projeto, nem que só exista um. Citar o
+`project` na chamada vale sempre. Numa pasta que não é um repositório, vale o único projeto cadastrado, ou o erro com as
+opções. O `list_projects` diz qual é o projeto desta pasta (`current`).
 
 | Ferramenta | O que faz |
 |---|---|

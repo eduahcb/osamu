@@ -10,7 +10,9 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 
+	"github.com/eduahcb/osamu/internal/gitorigin"
 	"github.com/eduahcb/osamu/internal/mcp"
+	"github.com/eduahcb/osamu/internal/runner/projects"
 )
 
 func mcpCmd(s streams) *cobra.Command {
@@ -37,13 +39,27 @@ func mcpCmd(s streams) *cobra.Command {
 			}
 			ctx, stop := signalContext(cmd.Context())
 			defer stop()
-			server := mcp.New(mcp.NewAPIBackend(api), Version)
+			server := mcp.New(mcp.NewAPIBackend(api), Version, mcp.WithFolder(folderOrigin))
 			return server.Run(ctx, &sdk.StdioTransport{})
 		},
 	}
 	cmd.Flags().BoolVar(&check, "check", false, "do not serve: check the sign-in, the server and Claude Code, and say what is missing")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "output the check as JSON (implies --check)")
 	return cmd
+}
+
+// folderOrigin é o repositório da pasta onde o comando roda (o Claude Code o inicia na pasta em que foi
+// aberto): o origin normalizado, ou "" se a pasta não é um repositório com origin.
+func folderOrigin(ctx context.Context) string {
+	raw, err := projects.RawOrigin(ctx, ".")
+	if err != nil {
+		return ""
+	}
+	origin, err := gitorigin.Normalize(raw)
+	if err != nil {
+		return ""
+	}
+	return origin
 }
 
 // mcpCheck é o resultado do `osamu mcp --check`.

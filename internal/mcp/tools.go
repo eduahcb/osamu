@@ -18,6 +18,7 @@ const (
 const instructions = `Osamu runs coding agents on kanban cards. A board has columns; a column may have an agent and a model, and moving a card into such a column (or creating it there) queues a run.
 
 - Boards, columns and projects can be given by name or id. When a name is wrong, the error lists the options.
+- create_card puts the card in the project of the repository where you were opened, without being told. If that repository is not registered in Osamu, it refuses: tell the user to register it and never pick another project.
 - A card's status is idle, queued, running, in_review, succeeded, failed or canceled. Read it with get_card before acting: a card that is queued or running cannot be moved.
 - To advance a card, call move_card with column "next".
 - An in_review card waits for a person. Its documents (such as the plan) come with get_card. Approve with approve_run, or send it back with request_changes and a comment, using the run id in last_run. Do this only when the user asks.
@@ -26,16 +27,37 @@ const instructions = `Osamu runs coding agents on kanban cards. A board has colu
 - Deleting things and configuring boards, agents and models are done in the web app.`
 
 // New monta o servidor MCP com todas as ferramentas, sobre o backend dado.
-func New(b Backend, version string) *sdk.Server {
+func New(b Backend, version string, options ...Option) *sdk.Server {
 	s := sdk.NewServer(&sdk.Implementation{Name: "osamu", Version: version}, &sdk.ServerOptions{
 		Instructions: instructions,
 	})
 	t := &tools{b: b}
+	for _, o := range options {
+		o(t)
+	}
 	t.register(s)
 	return s
 }
 
-type tools struct{ b Backend }
+type tools struct {
+	b Backend
+	// folder diz qual repositório o assistente abriu: o origin normalizado, ou "" se não houver um.
+	folder func(context.Context) string
+}
+
+// Option ajusta o servidor.
+type Option func(*tools)
+
+// WithFolder diz como achar o repositório onde o assistente foi aberto. Com ele, o card nasce no projeto
+// desse repositório sem ninguém dizer qual.
+func WithFolder(f func(context.Context) string) Option { return func(t *tools) { t.folder = f } }
+
+func (t *tools) folderOrigin(ctx context.Context) string {
+	if t.folder == nil {
+		return ""
+	}
+	return t.folder(ctx)
+}
 
 func no() *bool  { v := false; return &v }
 func yes() *bool { v := true; return &v }
@@ -98,13 +120,21 @@ func (t *tools) getBoard(ctx context.Context, _ *sdk.CallToolRequest, in boardIn
 	return nil, v, err
 }
 
-func (t *tools) listProjects(ctx context.Context, _ *sdk.CallToolRequest, _ noInput) (*sdk.CallToolResult, struct {
+type projectsOutput struct {
 	Projects []Project `json:"projects"`
-}, error) {
+	// Folder é o repositório onde o assistente foi aberto, e Current o projeto cadastrado para ele
+	// (nulo se o repositório não está cadastrado). Sem repositório, os dois ficam vazios.
+	Folder  string   `json:"folder"`
+	Current *Project `json:"current"`
+}
+
+func (t *tools) listProjects(ctx context.Context, _ *sdk.CallToolRequest, _ noInput) (*sdk.CallToolResult, projectsOutput, error) {
 	all, err := t.b.Projects(ctx)
-	return nil, struct {
-		Projects []Project `json:"projects"`
-	}{nonNil(all)}, err
+	out := projectsOutput{Projects: nonNil(all), Folder: t.folderOrigin(ctx)}
+	if p, ok := projectOf(all, out.Folder); ok && out.Folder != "" {
+		out.Current = &p
+	}
+	return nil, out, err
 }
 
 type cardInput struct {
@@ -235,7 +265,7 @@ type createInput struct {
 	Description string `json:"description,omitempty" jsonschema:"what the agent should do; markdown"`
 	Board       string `json:"board,omitempty" jsonschema:"board name or id; optional when there is only one board"`
 	Column      string `json:"column,omitempty" jsonschema:"column name or id; default: the first column"`
-	Project     string `json:"project,omitempty" jsonschema:"project name, origin or id; optional when there is only one project"`
+	Project     string `json:"project,omitempty" jsonschema:"project name, origin or id; default: the project of the repository you were opened in"`
 }
 
 func (t *tools) createCard(ctx context.Context, _ *sdk.CallToolRequest, in createInput) (*sdk.CallToolResult, cardDetail, error) {
@@ -255,7 +285,7 @@ func (t *tools) createCard(ctx context.Context, _ *sdk.CallToolRequest, in creat
 			return nil, cardDetail{}, err
 		}
 	}
-	proj, err := resolveProject(ctx, t.b, in.Project)
+	proj, err := resolveProject(ctx, t.b, in.Project, t.folderOrigin(ctx))
 	if err != nil {
 		return nil, cardDetail{}, err
 	}
@@ -277,7 +307,7 @@ type updateInput struct {
 func (t *tools) updateCard(ctx context.Context, _ *sdk.CallToolRequest, in updateInput) (*sdk.CallToolResult, cardDetail, error) {
 	changes := CardChanges{Title: in.Title, Description: in.Description}
 	if strings.TrimSpace(in.Project) != "" {
-		proj, err := resolveProject(ctx, t.b, in.Project)
+		proj, err := resolveProject(ctx, t.b, in.Project, t.folderOrigin(ctx))
 		if err != nil {
 			return nil, cardDetail{}, err
 		}

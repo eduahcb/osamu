@@ -15,12 +15,12 @@ import (
 )
 
 // connect liga um cliente MCP ao servidor, em memória.
-func connect(t *testing.T, b mcp.Backend) *sdk.ClientSession {
+func connect(t *testing.T, b mcp.Backend, options ...mcp.Option) *sdk.ClientSession {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	t.Cleanup(cancel)
 	server, client := sdk.NewInMemoryTransports()
-	if _, err := mcp.New(b, "test").Connect(ctx, server, nil); err != nil {
+	if _, err := mcp.New(b, "test", options...).Connect(ctx, server, nil); err != nil {
 		t.Fatal(err)
 	}
 	session, err := sdk.NewClient(&sdk.Implementation{Name: "test"}, nil).Connect(ctx, client, nil)
@@ -301,9 +301,67 @@ func ptr[T any](v T) *T { return &v }
 // O assistente lê isto ao conectar: tem de dizer o que ele não adivinha sozinho.
 func TestServerInstructionsExplainTheFlow(t *testing.T) {
 	text := connect(t, newFake()).InitializeResult().Instructions
-	for _, want := range []string{"in_review", `column "next"`, "request_changes", "only when the user asks", "web app", "cannot be moved"} {
+	for _, want := range []string{"in_review", `column "next"`, "request_changes", "only when the user asks", "web app", "cannot be moved", "never pick another project"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the instructions do not mention %q:\n%s", want, text)
 		}
+	}
+}
+
+// inFolder diz em que repositório o assistente foi aberto.
+func inFolder(origin string) mcp.Option {
+	return mcp.WithFolder(func(context.Context) string { return origin })
+}
+
+func TestCardGoesToTheProjectOfTheRepositoryYouAreIn(t *testing.T) {
+	f := newFake()
+	f.projects = append(f.projects, mcp.Project{ID: 8, Name: "blog", Origin: "github.com/acme/blog"})
+	s := connect(t, f, inFolder("github.com/acme/blog"))
+
+	mustCall(t, s, "create_card", map[string]any{"title": "Fix the feed"})
+	if !strings.Contains(f.calls[0], "project=8") {
+		t.Errorf("call = %q, want the blog project", f.calls[0])
+	}
+	// Dizer outro projeto continua valendo.
+	mustCall(t, s, "create_card", map[string]any{"title": "Fix the cart", "project": "shop"})
+	if !strings.Contains(f.calls[1], "project=7") {
+		t.Errorf("call = %q, want the shop project", f.calls[1])
+	}
+}
+
+func TestACardNeverGoesToAnotherProjectWhenTheRepositoryIsNotRegistered(t *testing.T) {
+	// Mesmo com um só projeto cadastrado: o repositório novo não pode cair nele.
+	f := newFake()
+	s := connect(t, f, inFolder("github.com/acme/new-repo"))
+
+	_, failure := call(t, s, "create_card", map[string]any{"title": "Something"})
+	for _, want := range []string{"github.com/acme/new-repo", "not registered", "osamu project add", "Do not use another project"} {
+		if !strings.Contains(failure, want) {
+			t.Errorf("failure %q does not say %q", failure, want)
+		}
+	}
+	if len(f.calls) != 0 {
+		t.Errorf("a card was created anyway: %v", f.calls)
+	}
+	// Quem cita o projeto, escolheu.
+	mustCall(t, s, "create_card", map[string]any{"title": "Something", "project": "shop"})
+	if len(f.calls) != 1 {
+		t.Errorf("calls = %v", f.calls)
+	}
+}
+
+func TestListProjectsSaysWhichOneIsThisRepository(t *testing.T) {
+	f := newFake()
+	out := mustCall(t, connect(t, f, inFolder("github.com/acme/shop")), "list_projects", nil)
+	if out["folder"] != "github.com/acme/shop" || out["current"].(map[string]any)["name"] != "shop" {
+		t.Errorf("registered: %v", out)
+	}
+	out = mustCall(t, connect(t, f, inFolder("github.com/acme/new-repo")), "list_projects", nil)
+	if out["folder"] != "github.com/acme/new-repo" || out["current"] != nil {
+		t.Errorf("not registered: %v", out)
+	}
+	out = mustCall(t, connect(t, f), "list_projects", nil)
+	if out["folder"] != "" || out["current"] != nil {
+		t.Errorf("not a repository: %v", out)
 	}
 }

@@ -171,3 +171,70 @@ func TestMCPCheckJSON(t *testing.T) {
 		t.Fatalf("check = %+v", got)
 	}
 }
+
+// O Claude Code inicia o servidor na pasta em que foi aberto: o repositório dela vira o projeto padrão.
+func TestMCPKnowsTheProjectOfTheFolderItStartsIn(t *testing.T) {
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/me":
+			json.NewEncoder(w).Encode(map[string]any{"id": 1, "name": "Ana", "email": "ana@example.com"})
+		case "/api/projects":
+			json.NewEncoder(w).Encode([]map[string]any{
+				{"id": 7, "name": "shop", "origin": "github.com/acme/shop"},
+				{"id": 8, "name": "blog", "origin": "github.com/acme/blog"},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(api.Close)
+
+	bin := filepath.Join(t.TempDir(), "osamu")
+	if out, err := exec.Command("go", "build", "-o", bin, "../../cmd/osamu").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	home := isolate(t)
+	if _, _, err := osamu(t, "", "login", "--server", api.URL, "--key", goodKey); err != nil {
+		t.Fatal(err)
+	}
+
+	current := func(dir string) any {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		cmd := exec.Command(bin, "mcp")
+		cmd.Dir, cmd.Env = dir, append(cmd.Environ(), "OSAMU_HOME="+home)
+		session, err := sdk.NewClient(&sdk.Implementation{Name: "test"}, nil).Connect(ctx, &sdk.CommandTransport{Command: cmd}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer session.Close()
+		res, err := session.CallTool(ctx, &sdk.CallToolParams{Name: "list_projects"})
+		if err != nil || res.IsError {
+			t.Fatalf("list_projects: %v, %+v", err, res)
+		}
+		out := res.StructuredContent.(map[string]any)
+		if cur, ok := out["current"].(map[string]any); ok {
+			return cur["name"]
+		}
+		return nil
+	}
+	repo := func(origin string) string {
+		dir := t.TempDir()
+		for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", origin}} {
+			if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+				t.Fatalf("git %v: %v\n%s", args, err, out)
+			}
+		}
+		return dir
+	}
+
+	if got := current(repo("git@github.com:acme/blog.git")); got != "blog" {
+		t.Errorf("a registered repository: current = %v, want blog", got)
+	}
+	if got := current(repo("https://github.com/acme/new-repo")); got != nil {
+		t.Errorf("an unregistered repository: current = %v, want none", got)
+	}
+	if got := current(t.TempDir()); got != nil {
+		t.Errorf("a folder that is not a repository: current = %v, want none", got)
+	}
+}
