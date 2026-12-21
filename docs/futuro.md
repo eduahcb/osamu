@@ -12,8 +12,8 @@ Lista do que ficou fora de propósito e por quê. Cada item entra quando houver 
 
 | Item | Por que ficou de fora |
 |---|---|
-| `osamu claude` | Abrir o `claude` na pasta atual, com contexto sobre os comandos `osamu card ... --json`. Fica para a próxima wave (issue #52) |
-| MCP (`osamu mcp`) | Os comandos `osamu card ...` já dão ao agente o acesso ao quadro; o MCP é um segundo formato para a mesma coisa |
+| MCP por HTTP | O `osamu mcp` é stdio e fala com o server pela API. Um endpoint `/mcp` no server, chamando os serviços direto (basta outro `Backend`), serviria clientes remotos, mas pede expor o server e passar a chave no cabeçalho |
+| Chave só de leitura | Hoje a chave do MCP faz tudo o que você faz; escopo por chave pede mudar a tabela `api_keys` |
 | Login da CLI pelo navegador (device flow) | Colar uma API key criada na tela é mais simples e cobre o uso inicial |
 | Mais telas com Bubble Tea | Só o `osamu init` tem telas; os outros comandos seguem não interativos, com `--json`. Entram mais telas só onde ajudar de verdade |
 | Automatizar o vínculo de projeto no `init` | O `init` não cadastra projetos: o `osamu project add` continua manual, dentro de cada clone. Melhorar isso (por exemplo, achar ou clonar o repositório sozinho) fica para depois |

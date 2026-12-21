@@ -531,3 +531,12 @@ func TestVersion(t *testing.T) {
 		t.Fatalf("--version = %q, %v", out, err)
 	}
 }
+
+func jsonOf[T any](t *testing.T, text string) T {
+	t.Helper()
+	var v T
+	if err := json.Unmarshal([]byte(text), &v); err != nil {
+		t.Fatalf("not json: %q: %v", text, err)
+	}
+	return v
+}

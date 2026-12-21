@@ -279,7 +279,7 @@ curl -X POST $api/boards -H "$session" -H "$json" -d '{"name":"time"}'
 curl -X POST $api/boards/1/columns -H "$session" -H "$json" -d '{"name":"Especificar"}'
 curl -X POST $api/boards/1/columns -H "$session" -H "$json" -d '{"name":"Planejar"}'
 curl -X POST $api/columns/1/cards -H "$session" -H "$json" -d '{"title":"Adicionar login","project_id":1}'
-curl $api/cards/1 -H "$session"                  # um card (a CLI usa isto no `card show`)
+curl $api/cards/1 -H "$session"                  # um card (o MCP usa isto no `get_card`)
 curl -X POST $api/cards/1/move -H "$session" -H "$json" -d '{"column_id":2,"position":0}'
 curl -H "$session" $api/boards/1
 ```
@@ -379,7 +379,7 @@ WantedBy=multi-user.target
 ## A CLI `osamu`
 
 Um só binário (`cmd/osamu`, com [cobra](https://cobra.dev)) faz a CLI e o runner. O server é outro binário (`cmd/server`).
-Todo comando funciona sem tela, e os que devolvem dados aceitam `--json`. Só o `osamu init` tem telas interativas (Bubble Tea), e ele tem um modo sem perguntas. Todo texto que a CLI mostra (ajuda, flags, erros e telas) está em inglês.
+Todo comando funciona sem tela, e os que devolvem dados aceitam `--json` (o `osamu mcp` fala o protocolo MCP, não JSON de comando). Só o `osamu init` tem telas interativas (Bubble Tea), e ele tem um modo sem perguntas. Todo texto que a CLI mostra (ajuda, flags, erros e telas) está em inglês.
 
 | Comando | O que faz |
 |---|---|
@@ -389,59 +389,46 @@ Todo comando funciona sem tela, e os que devolvem dados aceitam `--json`. Só o 
 | `osamu config list --models` | Pergunta ao provedor configurado quais modelos ele tem (`--json` também): serve para conferir a chave e ver o que digitar na coluna |
 | `osamu config set\|get\|list` | Provedor e chave do **modelo** (`base-url`, `api-key`, `model`) e o **executor** (`runtime` ou `claude`), em `~/.osamu/config.json` (0600). O server nunca vê as chaves. `OSAMU_BASE_URL`, `OSAMU_API_KEY`, `OSAMU_MODEL` e `OSAMU_EXECUTOR` valem mais que o arquivo. A flag `--executor` do runner vale mais que a configuração |
 | `osamu project add [pasta]` | Cadastra o repositório e liga o projeto a este clone |
-| `osamu card create\|move\|show\|list` | Cria, move, mostra e lista cards (veja abaixo) |
+| `osamu mcp` | Servidor MCP em stdio, para Claude Code, Cursor e outros assistentes (veja abaixo) |
 | `osamu runner` | Conecta ao server com a chave, avisa `runner is connected` e passa para **segundo plano**, devolvendo o terminal. Se o server estiver fora do ar (ou não responder em 10 s) ou a chave for recusada, falha na hora dizendo o motivo, e não sobe |
 | `osamu runner status [--json]` · `logs [-f] [-n 50]` · `stop` | Vê se está rodando (pid, desde quando), lê o log e o encerra. `stop` cancela a execução em andamento antes de sair |
 | `osamu runner --foreground` | Fica neste terminal, com os eventos na tela (Ctrl+C sai). É o que o systemd e o `make runner` usam. Sem rede, tenta de novo com espera crescente (até 30 s); chave recusada: para e manda rodar `osamu login` |
 | `osamu exec --repo --prompt` | Roda um pedido numa pasta, sem server |
 
-### Cards pela CLI
+### MCP
 
-Fala com a API usando a chave, então o que você faz aqui aparece na tela na hora. Quadro, coluna e projeto
-aceitam o **nome** (inteiro, sem diferenciar maiúsculas; ou um pedaço que só uma opção tenha) ou o **id**.
-Nome ambíguo ou inexistente dá um erro que lista as opções com os ids.
+`osamu mcp` fala o protocolo MCP pelo stdin e stdout: o assistente o inicia como um processo filho, e ele age
+**como você**, com a chave que o `osamu login` guardou. Cada ferramenta chama a API do server, então o que o
+assistente faz aparece na tela na hora. Sem login, o comando falha com "you are not logged in".
 
 ```bash
-osamu card create "Corrigir o login" -d "o formulário quebra" --board Time --column Todo --project loja
-osamu card move 12 --column Doing            # --position 1 leva ao topo; sem ela, vai para o fim
-osamu card show 12                           # coluna, projeto, PR e o estado da execução
-osamu card list --board Time --status running
+claude mcp add --scope user osamu -- osamu mcp     # Claude Code
+# Cursor e outros: {"command": "osamu", "args": ["mcp"]}
 ```
 
-- `create <título>`: sem `--board`, usa o único quadro que existir; sem `--column`, a primeira coluna; sem
-  `--project`, o projeto **do clone onde o comando roda** (pelo `origin`). Entrar numa coluna com agente já coloca o
-  card na fila, como na tela.
-- `move <id> --column X [--position N]`: a coluna é a do quadro do card. Um card com execução em andamento não
-  muda de coluna (o server explica o motivo).
-- `list`: `--column` e `--status` filtram; `--status` é o estado da última execução (`queued`, `running`,
-  `succeeded`, `failed`, `canceled`) ou `none`, para os que nunca rodaram.
+Quadro, coluna e projeto aceitam o **nome** (inteiro, sem diferenciar maiúsculas; ou um pedaço que só uma
+opção tenha) ou o **id**. Nome ambíguo ou inexistente dá um erro que lista as opções com os ids, para o
+assistente acertar na chamada seguinte. Sem quadro citado, vale o único que existir; sem projeto, o único
+cadastrado.
 
-**Saída `--json`** (estável: os campos só ganham novos, não mudam de nome). `create`, `move` e `show` devolvem
-um card; `list` devolve `{"board", "cards"}`.
+| Ferramenta | O que faz |
+|---|---|
+| `list_boards`, `get_board` | Quadros; um quadro com colunas (agente, modelo, documento) e os cards de cada uma, com o `status` |
+| `list_projects` | Projetos cadastrados |
+| `get_card` | Card com quadro, coluna, projeto, `status`, última execução e documentos (o plano, por exemplo) |
+| `list_card_runs`, `get_run_events` | Execuções do card; log de uma execução (as últimas 50 linhas, até 500 com `limit`) |
+| `runner_status` | Se há runner conectado e os modelos que ele oferece |
+| `list_agents`, `list_skills` | A biblioteca |
+| `create_card`, `update_card` | Cria (na primeira coluna, se não disser) e edita. Entrar numa coluna com agente coloca o card na fila |
+| `move_card` | A coluna é do quadro do card: nome, id ou `next` (a seguinte). `position` começa em 1; sem ela, vai para o fim. Um card com execução em andamento não muda de coluna |
+| `approve_run`, `request_changes`, `cancel_run` | Revisão e cancelamento, pelo id da execução (`last_run` do `get_card`) |
+| `publish_card`, `edit_artifact` | Abre o PR; troca o conteúdo de um documento |
 
-```jsonc
-// create, move, show
-{
-  "id": 12, "title": "Corrigir o login", "description": "o formulário quebra",
-  "board":   { "id": 1, "name": "Time" },
-  "column":  { "id": 3, "name": "Doing" },
-  "project": { "id": 2, "name": "loja" }, "project_origin": "github.com/acme/loja",
-  "position": 1,                       // começa em 1
-  "pr_url": "", "created_at": "...", "updated_at": "...",
-  "run": {                             // null se o card nunca rodou
-    "id": 40, "kind": "agent",         // agent ou publish
-    "status": "running",               // queued, running, succeeded, failed, canceled
-    "review": "",                      // "", pending, approved ou rejected
-    "error": "", "turns": 3, "tokens": 1200,
-    "created_at": "...", "started_at": "...", "finished_at": null
-  }
-}
-
-// list
-{ "board": { "id": 1, "name": "Time" },
-  "cards": [ { "id": 12, "title": "...", "column": "Doing", "project": "loja",
-               "position": 1, "status": "running", "review": null } ] }   // status e review: null se não há
-```
+Não há ferramenta para apagar nada, nem para configurar quadros, colunas, agentes ou skills: isso fica na tela.
+Cada ferramenta leva as anotações do MCP (somente leitura, destrutiva ou não), e o assistente as usa para pedir
+a sua confirmação. A lista, com as descrições, está em `docs/mcp-tools.json` (um teste confere que ela diz o que
+o servidor oferece). O código fica em `internal/mcp`: as ferramentas só conhecem a interface `Backend`, que hoje
+é a API HTTP (`APIBackend`).
 
 Sem login, os comandos que precisam da chave dizem: "you are not logged in: run `osamu login`". A pasta
 `~/.osamu` pode mudar com `OSAMU_HOME`. Por enquanto a CLI não lê o `.env` sozinha (um clone seu poderia ter

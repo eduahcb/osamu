@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -64,56 +64,114 @@ test('o curl do server instala o osamu, confere o checksum e o binário roda', a
 	}
 });
 
-test('osamu card cria, move, mostra e lista contra o server de verdade', async ({ project }) => {
-	const home = mkdtempSync(join(tmpdir(), 'osamu-card-'));
-	const env = { PATH: process.env.PATH, HOME: home, OSAMU_HOME: home };
-	const osamu = (...args) =>
-		spawnSync(bin, args, { cwd: project.path, env, encoding: 'utf8', timeout: 15_000 });
-	const json = (...args) => {
-		const run = osamu(...args, '--json');
-		expect(run.status, run.stderr).toBe(0);
-		return JSON.parse(run.stdout);
+// Um cliente MCP mínimo: o protocolo é JSON-RPC, uma mensagem por linha, no stdin e no stdout.
+function startMcp(env, cwd) {
+	const child = spawn(bin, ['mcp'], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+	const pending = new Map();
+	let buffer = '';
+	let nextId = 1;
+	child.stdout.on('data', (chunk) => {
+		buffer += chunk;
+		let end;
+		while ((end = buffer.indexOf('\n')) >= 0) {
+			const line = buffer.slice(0, end);
+			buffer = buffer.slice(end + 1);
+			if (!line.trim()) continue;
+			const message = JSON.parse(line);
+			pending.get(message.id)?.(message);
+		}
+	});
+	const request = (method, params) =>
+		new Promise((resolve, reject) => {
+			const id = nextId++;
+			const timer = setTimeout(() => reject(new Error(`${method}: sem resposta`)), 15_000);
+			pending.set(id, (message) => {
+				clearTimeout(timer);
+				resolve(message);
+			});
+			child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+		});
+	return {
+		async init() {
+			const ready = await request('initialize', {
+				protocolVersion: '2025-03-26',
+				capabilities: {},
+				clientInfo: { name: 'e2e', version: '1' }
+			});
+			child.stdin.write(
+				JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n'
+			);
+			return ready.result;
+		},
+		tools: async () => (await request('tools/list', {})).result.tools,
+		// Devolve o conteúdo estruturado, ou lança com o texto do erro da ferramenta.
+		async call(name, args = {}) {
+			const { result, error } = await request('tools/call', { name, arguments: args });
+			if (error) throw new Error(error.message);
+			if (result.isError) throw new Error(result.content.map((c) => c.text).join(' '));
+			return result.structuredContent;
+		},
+		close: () => child.kill()
 	};
+}
+
+test('osamu mcp cria, move e mostra cards contra o server de verdade', async ({ project }) => {
+	const home = mkdtempSync(join(tmpdir(), 'osamu-mcp-'));
+	const env = { PATH: process.env.PATH, HOME: home, OSAMU_HOME: home };
+	let mcp;
 	try {
-		const name = `cli-${Date.now()}`;
+		const name = `mcp-${Date.now()}`;
 		const board = await api('POST', '/boards', { name });
 		await api('POST', `/boards/${board.id}/columns`, { name: 'Todo' });
 		await api('POST', `/boards/${board.id}/columns`, { name: 'Done' });
-		const { key } = await api('POST', '/api-keys', { name: 'cards', expires_in_days: 1 });
-		expect(osamu('login', '--server', server, '--key', key).status).toBe(0);
+		const { key } = await api('POST', '/api-keys', { name: 'mcp', expires_in_days: 1 });
+		const login = spawnSync(bin, ['login', '--server', server, '--key', key], {
+			env,
+			encoding: 'utf8'
+		});
+		expect(login.status, login.stderr).toBe(0);
 
-		// O projeto vem do clone onde o comando roda.
-		const created = json('card', 'create', 'Fix login', '--board', name, '-d', 'the form breaks');
-		expect(created).toMatchObject({
+		mcp = startMcp(env, project.path);
+		expect((await mcp.init()).serverInfo.name).toBe('osamu');
+		const names = (await mcp.tools()).map((t) => t.name);
+		expect(names).toEqual(expect.arrayContaining(['get_board', 'create_card', 'move_card']));
+		expect(names.some((n) => n.includes('delete'))).toBe(false);
+
+		// Quadro e projeto por nome; a coluna padrão é a primeira.
+		const created = await mcp.call('create_card', {
 			title: 'Fix login',
 			description: 'the form breaks',
+			board: name,
+			project: project.name
+		});
+		expect(created).toMatchObject({
+			card: { title: 'Fix login', description: 'the form breaks', status: 'idle' },
 			board: { name },
 			column: { name: 'Todo' },
 			project: { name: project.name },
-			position: 1,
-			run: null
+			last_run: null
 		});
+		const id = created.card.id;
 
-		const moved = json('card', 'move', String(created.id), '--column', 'done');
+		const moved = await mcp.call('move_card', { card_id: id, column: 'next' });
 		expect(moved.column.name).toBe('Done');
-		expect(json('card', 'show', String(created.id)).column.name).toBe('Done');
+		expect((await mcp.call('get_card', { card_id: id })).column.name).toBe('Done');
 
-		const list = json('card', 'list', '--board', name);
-		expect(list.board.name).toBe(name);
-		expect(list.cards).toEqual([
-			expect.objectContaining({ id: created.id, column: 'Done', status: null, position: 1 })
-		]);
+		const view = await mcp.call('get_board', { board: name });
+		expect(view.columns.find((c) => c.name === 'Done').cards.map((c) => c.id)).toEqual([id]);
 
-		// A tela vê o mesmo card, na coluna para onde a CLI o levou.
-		const view = await api('GET', `/boards/${board.id}`);
-		expect(view.columns.find((c) => c.name === 'Done').cards.map((c) => c.id)).toEqual([
-			created.id
-		]);
+		// A tela vê o mesmo card, na coluna para onde o MCP o levou.
+		const screen = await api('GET', `/boards/${board.id}`);
+		expect(screen.columns.find((c) => c.name === 'Done').cards.map((c) => c.id)).toEqual([id]);
 
-		const missing = osamu('card', 'show', '999999');
-		expect(missing.status).not.toBe(0);
-		expect(missing.stderr).toContain('not found');
+		// Erros chegam ao assistente com as opções, sem derrubar o servidor.
+		await expect(mcp.call('move_card', { card_id: id, column: 'Review' })).rejects.toThrow(
+			/options: .*"Todo"/
+		);
+		await expect(mcp.call('get_card', { card_id: 999999 })).rejects.toThrow(/not found/);
+		expect((await mcp.call('runner_status')).models).toBeDefined();
 	} finally {
+		mcp?.close();
 		rmSync(home, { recursive: true, force: true });
 	}
 });
