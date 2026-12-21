@@ -21,8 +21,18 @@ test('Settings tem abas; a aba MCP mostra como ligar um assistente e o que ele p
 	await expect(page.getByText('claude mcp add --scope user osamu -- osamu mcp')).toBeVisible();
 	await expect(page.getByText('"mcpServers"')).toBeVisible();
 	await expect(page.locator('main')).not.toContainText('osu_');
+	// Copiar troca o texto do botão, mas nada se mexe: nem o botão nem o bloco ao lado dele.
+	const layout = () =>
+		page.locator('.snippets li').evaluateAll((cards) =>
+			cards.map((card) => {
+				const rect = (el) => JSON.stringify(el.getBoundingClientRect().toJSON());
+				return [card.querySelector('pre'), card.querySelector('button')].map(rect);
+			})
+		);
+	const before = await layout();
 	await page.getByRole('button', { name: 'Copy: Claude Code' }).click();
 	await expect(page.getByRole('button', { name: 'Copy: Claude Code' })).toContainText('Copied');
+	expect(await layout()).toEqual(before);
 	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
 		'claude mcp add --scope user osamu -- osamu mcp'
 	);

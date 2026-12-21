@@ -21,7 +21,12 @@
 <div class="block">
 	<pre><code>{text}</code></pre>
 	<button type="button" aria-label="Copy: {label}" onclick={copy}>
-		<Icon name={copied ? 'check' : 'copy'} />{copied ? 'Copied' : 'Copy'}
+		<Icon name={copied ? 'check' : 'copy'} />
+		<!-- os dois textos ocupam o mesmo lugar, e o botão tem sempre a largura do maior: não pula ao copiar -->
+		<span class="label">
+			<span class:hidden={copied}>Copy</span>
+			<span class:hidden={!copied}>Copied</span>
+		</span>
 	</button>
 </div>
 <p class="error" role="alert">{error}</p>
@@ -43,6 +48,23 @@
 		overflow-x: auto;
 		background: var(--color-bg);
 		user-select: all;
+	}
+
+	button {
+		flex: none;
+		white-space: nowrap;
+	}
+
+	.label {
+		display: inline-grid;
+	}
+
+	.label > span {
+		grid-area: 1 / 1;
+	}
+
+	.label > .hidden {
+		visibility: hidden;
 	}
 
 	.error:empty {
