@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.0](https://github.com/eduahcb/osamu/compare/v0.4.0...v0.5.0) (2026-12-24)
+
+
+### Features
+
+* mcp para assistentes de código, com abas na settings ([#78](https://github.com/eduahcb/osamu/issues/78)) ([6808b9e](https://github.com/eduahcb/osamu/commit/6808b9ec1587849946f85cf3b781af042c28e4e9))
+* o campo de modelo da coluna mostra todas as opções ao abrir ([#82](https://github.com/eduahcb/osamu/issues/82)) ([cb9c990](https://github.com/eduahcb/osamu/commit/cb9c9906d9cedb24f9333610f3b6ee135e315d1b))
+* o mcp usa o projeto do repositório, osamu mcp --check e instruções ao assistente ([#80](https://github.com/eduahcb/osamu/issues/80)) ([904a3c9](https://github.com/eduahcb/osamu/commit/904a3c952be4dc73eb13b7ef99db1373dd75ac02))
+* o runner com o claude code oferece sonnet, opus e haiku na coluna ([#81](https://github.com/eduahcb/osamu/issues/81)) ([a5e3190](https://github.com/eduahcb/osamu/commit/a5e31903c52af4646aefa71fd745674b4b761da8))
+
 ## [0.4.0](https://github.com/eduahcb/osamu/compare/v0.3.0...v0.4.0) (2026-12-19)
 
 
