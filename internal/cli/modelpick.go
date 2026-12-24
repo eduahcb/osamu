@@ -12,33 +12,33 @@ import (
 	"github.com/eduahcb/osamu/internal/runner/executor/agentruntime"
 )
 
-// provider é um atalho para um provedor com API compatível com a da OpenAI.
-type provider struct {
+// preset é um atalho para um provedor com API compatível com a da OpenAI.
+type preset struct {
 	key      string
 	label    string
 	baseURL  string // vazio: a pessoa digita
 	needsKey bool
 }
 
-var providers = []provider{
+var presets = []preset{
 	{"gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", true},
 	{"openai", "OpenAI", "https://api.openai.com/v1", true},
 	{"ollama", "Ollama (on this machine)", "http://localhost:11434/v1", false},
 	{"custom", "Other OpenAI-compatible API", "", true},
 }
 
-func providerByKey(key string) provider {
-	for _, p := range providers {
+func presetByKey(key string) preset {
+	for _, p := range presets {
 		if p.key == key {
 			return p
 		}
 	}
-	return provider{}
+	return preset{}
 }
 
-// providerOf diz qual atalho corresponde a um endereço; "custom" se nenhum.
-func providerOf(baseURL string) string {
-	for _, p := range providers {
+// presetOf diz qual atalho corresponde a um endereço; "custom" se nenhum.
+func presetOf(baseURL string) string {
+	for _, p := range presets {
 		if p.baseURL != "" && p.baseURL == baseURL {
 			return p.key
 		}
@@ -54,21 +54,21 @@ func validateBaseURL(v string) error {
 	return nil
 }
 
-// askProvider pergunta o provedor e a chave e devolve a configuração com os dois preenchidos.
-func askProvider(p tui.Prompter, cur Settings) (Settings, error) {
-	options := make([]tui.Option, len(providers))
-	for i, pr := range providers {
+// askAPI pergunta o endereço e a chave de um provedor de API e devolve o provedor preenchido.
+func askAPI(p tui.Prompter, cur Provider) (Provider, error) {
+	options := make([]tui.Option, len(presets))
+	for i, pr := range presets {
 		options[i] = tui.Option{Label: pr.label, Value: pr.key, Hint: pr.baseURL}
 	}
 	selected := ""
 	if cur.BaseURL != "" {
-		selected = providerOf(cur.BaseURL)
+		selected = presetOf(cur.BaseURL)
 	}
 	choice, err := p.Select("Which provider serves your model?", options, tui.SelectOptions{Selected: selected})
 	if err != nil {
 		return cur, err
 	}
-	pr := providerByKey(choice)
+	pr := presetByKey(choice)
 	baseURL := pr.baseURL
 	if baseURL == "" {
 		baseURL, err = p.Input("API address", tui.InputOptions{
@@ -101,26 +101,27 @@ func askProvider(p tui.Prompter, cur Settings) (Settings, error) {
 			return cur, err
 		}
 	}
-	cur.BaseURL, cur.APIKey = baseURL, key
+	cur.Type, cur.BaseURL, cur.APIKey = TypeAPI, baseURL, key
 	return cur, nil
+}
+
+// listModels pergunta ao provedor de API os nomes dos modelos.
+func listModels(ctx context.Context, p Provider) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	return agentruntime.Client{BaseURL: p.BaseURL, APIKey: p.APIKey}.ListModels(ctx)
 }
 
 // checkProvider confere o provedor e a chave listando os modelos, para você saber na hora se digitou
 // algo errado. O modelo em si é escolhido em cada coluna do board, não aqui. Se a conferência falhar
 // (chave errada, provedor fora do ar), mostra o motivo e oferece tentar de novo, trocar o provedor
-// ou salvar assim mesmo. Devolve a configuração e uma frase sobre o que a conferência achou.
-func checkProvider(ctx context.Context, p tui.Prompter, cur Settings) (Settings, string, error) {
+// ou salvar assim mesmo. Devolve o provedor e uma frase sobre o que a conferência achou.
+func checkProvider(ctx context.Context, p tui.Prompter, cur Provider) (Provider, string, error) {
 	for {
 		var names []string
-		host := cur.BaseURL
-		if u, err := url.Parse(cur.BaseURL); err == nil && u.Host != "" {
-			host = u.Host
-		}
-		err := p.Run(ctx, "Checking the provider "+host, func(ctx context.Context) error {
-			ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-			defer cancel()
+		err := p.Run(ctx, "Checking the provider "+host(cur.BaseURL), func(ctx context.Context) error {
 			var err error
-			names, err = agentruntime.Client{BaseURL: cur.BaseURL, APIKey: cur.APIKey}.ListModels(ctx)
+			names, err = listModels(ctx, cur)
 			return err
 		})
 		if errors.Is(err, tui.ErrCancelled) {
@@ -143,7 +144,7 @@ func checkProvider(ctx context.Context, p tui.Prompter, cur Settings) (Settings,
 		}
 		switch choice {
 		case "provider":
-			if cur, err = askProvider(p, cur); err != nil {
+			if cur, err = askAPI(p, cur); err != nil {
 				return cur, "", err
 			}
 		case "save":
@@ -179,19 +180,4 @@ func cancelled(s streams, err error) error {
 func firstLine(s string) string {
 	line, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
 	return line
-}
-
-// describeModel resume em uma linha quem roda os agentes.
-func describeModel(s Settings) string {
-	if s.Executor == "claude" {
-		return "Claude Code"
-	}
-	host := s.BaseURL
-	if u, err := url.Parse(s.BaseURL); err == nil && u.Host != "" {
-		host = u.Host
-	}
-	if s.Model == "" {
-		return fmt.Sprintf("a model API at %s (each board column chooses the model)", host)
-	}
-	return fmt.Sprintf("a model API at %s (default model %s)", host, s.Model)
 }

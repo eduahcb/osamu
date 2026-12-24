@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -57,7 +58,7 @@ func TestInitWithFlagsAsksNothing(t *testing.T) {
 		t.Fatalf("credentials = %+v, %v", creds, err)
 	}
 	saved, _ := LoadSettings()
-	if saved.BaseURL != model.URL+"/v1" || saved.APIKey != "k" || saved.Model != "modelo-a" || saved.Executor != "runtime" {
+	if d := defaultOf(t); d.BaseURL != model.URL+"/v1" || d.APIKey != "k" || d.Model != "modelo-a" || d.Type != TypeAPI || len(saved.Providers) != 1 {
 		t.Fatalf("settings = %+v", saved)
 	}
 	if info, err := os.Stat(home + "/config.json"); err != nil || info.Mode().Perm() != 0o600 {
@@ -75,7 +76,7 @@ func TestInitWithFlagsAsksNothing(t *testing.T) {
 	if err != nil || !strings.Contains(plainText(out), "Signed in as Ana") || !strings.Contains(out, "default model modelo-a") {
 		t.Fatalf("second init = %q, %v", out, err)
 	}
-	if saved2, _ := LoadSettings(); saved2 != saved {
+	if saved2, _ := LoadSettings(); !reflect.DeepEqual(saved2, saved) {
 		t.Fatalf("the settings changed on a plain rerun: %+v", saved2)
 	}
 }
@@ -90,8 +91,8 @@ func TestInitWithClaudeAsTheExecutor(t *testing.T) {
 	if res := jsonOf[initResult](t, out); res.Executor != "claude" || res.BaseURL != "" {
 		t.Fatalf("result = %+v", res)
 	}
-	if saved, _ := LoadSettings(); saved.Executor != "claude" {
-		t.Fatalf("settings = %+v", saved)
+	if d := defaultOf(t); !d.IsClaude() {
+		t.Fatalf("default provider = %+v", d)
 	}
 }
 
@@ -129,7 +130,7 @@ func TestInitFirstRunAsksEveryStep(t *testing.T) {
 
 	script := &tui.Script{Answers: []string{
 		srv.URL, goodKey, // login
-		"runtime", "custom", model.URL + "/v1", "model-key", // agents: o modelo não é perguntado
+		"runtime", "custom", model.URL + "/v1", "model-key", "", "n", // provedores: o modelo não é perguntado
 	}}
 	res, err := runInit(context.Background(), s, script, initOptions{interactive: true}, false)
 	if err != nil {
@@ -141,7 +142,7 @@ func TestInitFirstRunAsksEveryStep(t *testing.T) {
 			questions = append(questions, q)
 		}
 	}
-	want := []string{"Server address", "API key", "Who runs the agents?", "Which provider serves your model?", "API address", "API key of"}
+	want := []string{"Server address", "API key", "Who runs the agents?", "Which provider serves your model?", "API address", "API key of", "Name of this provider", "Add another provider?"}
 	if len(questions) != len(want) {
 		t.Fatalf("questions = %v", questions)
 	}
@@ -154,14 +155,14 @@ func TestInitFirstRunAsksEveryStep(t *testing.T) {
 		t.Fatalf("result = %+v", res)
 	}
 	saved, _ := LoadSettings()
-	if saved.Executor != "runtime" || saved.Model != "" || saved.APIKey != "model-key" || saved.BaseURL != model.URL+"/v1" {
+	if d := defaultOf(t); d.Name != "api" || d.Type != TypeAPI || d.Model != "" || d.APIKey != "model-key" || d.BaseURL != model.URL+"/v1" {
 		t.Fatalf("settings = %+v", saved)
 	}
 	if pid, ok := runningPID(home); !ok || pid != res.PID {
 		t.Fatalf("runner pid = %d %v", pid, ok)
 	}
 	text := plainText(out.String())
-	for _, want := range []string{"Step 1 of 4 · Sign in", "Step 2 of 4 · Agents", "The provider offers 2 models", "pick its agent and the model it uses", "Step 3 of 4 · Runner", "Step 4 of 4 · Assistants", "All set", "osamu project add", "Signed in as Ana"} {
+	for _, want := range []string{"Step 1 of 4 · Sign in", "Step 2 of 4 · Providers", "The provider offers 2 models", "pick its agent and the model it uses", "Step 3 of 4 · Runner", "Step 4 of 4 · Assistants", "All set", "osamu project add", "Signed in as Ana"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the output is missing %q:\n%s", want, text)
 		}
@@ -178,7 +179,8 @@ func TestInitRerunKeepsWhatWorksAndRestartsTheRunnerWhenTheProviderChanges(t *te
 	model := fakeModel(t)
 	quietBrowser(t)
 	asOsamu(t, 10*time.Second)
-	if err := SaveSettings(Settings{BaseURL: model.URL + "/v1", APIKey: "k", Model: "modelo-a", Executor: "runtime"}); err != nil {
+	// O formato antigo, de um provedor só: vira a lista ao ler.
+	if err := SaveSettings(Settings{LegacyBaseURL: model.URL + "/v1", LegacyAPIKey: "k", LegacyModel: "modelo-a", LegacyExecutor: "runtime"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -196,27 +198,30 @@ func TestInitRerunKeepsWhatWorksAndRestartsTheRunnerWhenTheProviderChanges(t *te
 		t.Fatalf("again = %+v, %v", again, err)
 	}
 
-	// Trocando o modelo: pergunta se reinicia, e reinicia com outro processo.
+	// Acrescentando um provedor e fazendo dele o padrão: pergunta se reinicia, e reinicia com outro processo.
 	s, out := initStreams()
-	script := &tui.Script{Answers: []string{"keep", "change", "runtime", "custom", model.URL + "/v1", "chave-nova", "y"}}
+	script := &tui.Script{Answers: []string{"keep", "add", "runtime", "custom", model.URL + "/v1", "chave-nova", "", "n", "api-2", "y"}}
 	changed, err := runInit(context.Background(), s, script, initOptions{interactive: true}, false)
 	if err != nil {
 		t.Fatalf("change: %v\n%s", err, out)
 	}
-	if changed.Runner != "restarted" || changed.PID == first.PID || changed.Model != "modelo-a" {
+	if changed.Runner != "restarted" || changed.PID == first.PID || changed.Default != "api-2" || len(changed.Providers) != 2 {
 		t.Fatalf("changed = %+v (first pid %d)", changed, first.PID)
 	}
-	if !contains(script.Asked, "The settings changed. Restart the runner to use them?") {
-		t.Fatalf("asked = %v", script.Asked)
+	for _, q := range []string{"Which provider do columns without a model use?", "The settings changed. Restart the runner to use them?"} {
+		if !contains(script.Asked, q) {
+			t.Fatalf("asked = %v", script.Asked)
+		}
 	}
-	if saved, _ := LoadSettings(); saved.Model != "modelo-a" || saved.APIKey != "chave-nova" {
-		t.Fatalf("settings = %+v (the default model stays: only the provider changed)", saved)
+	saved, _ := LoadSettings()
+	if saved.Providers[0].Model != "modelo-a" || saved.Providers[0].APIKey != "k" || saved.Providers[1].APIKey != "chave-nova" {
+		t.Fatalf("settings = %+v (the first provider keeps its key and model)", saved)
 	}
 	_ = srv
 
 	// Recusar o reinício deixa o runner antigo e avisa.
 	s, out = initStreams()
-	script = &tui.Script{Answers: []string{"keep", "change", "claude", "n"}}
+	script = &tui.Script{Answers: []string{"keep", "add", "claude", "", "n", "claude", "n"}}
 	kept, err := runInit(context.Background(), s, script, initOptions{interactive: true}, false)
 	if err != nil || kept.Runner != "already-running" || kept.PID != changed.PID || !strings.Contains(plainText(out.String()), "keeps the old settings") {
 		t.Fatalf("kept = %+v, %v\n%s", kept, err, out)
@@ -241,7 +246,7 @@ func TestInitWhenTheSavedKeyStoppedWorking(t *testing.T) {
 	}
 	s, out := initStreams()
 	// A chave guardada não vale mais: pergunta o server e a chave. A primeira digitada está errada, a segunda serve.
-	script := &tui.Script{Answers: []string{srv.URL, "osu_errada", goodKey, "claude"}}
+	script := &tui.Script{Answers: []string{srv.URL, "osu_errada", goodKey, "claude", "", "n"}}
 	res, err := runInit(context.Background(), s, script, initOptions{interactive: true, noRunner: true}, false)
 	if err != nil {
 		t.Fatalf("init: %v\n%s", err, out)
@@ -266,7 +271,7 @@ func TestInitProviderStepRecoversFromAProviderThatCannotBeChecked(t *testing.T) 
 
 	// "Save anyway": o provedor pode só estar fora do ar agora, e a configuração fica salva.
 	s, out := initStreams()
-	script := &tui.Script{Answers: []string{"keep", "runtime", "custom", broken.URL + "/v1", "bad-key", "save"}}
+	script := &tui.Script{Answers: []string{"keep", "runtime", "custom", broken.URL + "/v1", "bad-key", "save", "", "n"}}
 	res, err := runInit(context.Background(), s, script, initOptions{interactive: true, noRunner: true}, false)
 	if err != nil || res.BaseURL != broken.URL+"/v1" || res.Model != "" {
 		t.Fatalf("res = %+v, %v\n%s", res, err, out)
@@ -274,13 +279,13 @@ func TestInitProviderStepRecoversFromAProviderThatCannotBeChecked(t *testing.T) 
 	if !strings.Contains(strings.Join(script.Asked, "\n"), "Could not check the provider") || !strings.Contains(plainText(out.String()), "Not checked") {
 		t.Fatalf("asked = %v\n%s", script.Asked, out)
 	}
-	if saved, _ := LoadSettings(); saved.BaseURL != broken.URL+"/v1" || saved.APIKey != "bad-key" {
-		t.Fatalf("settings = %+v", saved)
+	if d := defaultOf(t); d.BaseURL != broken.URL+"/v1" || d.APIKey != "bad-key" {
+		t.Fatalf("settings = %+v", d)
 	}
 
 	// Trocar o provedor: pergunta tudo de novo e confere o novo; o que não passou não fica salvo.
 	s, out = initStreams()
-	script = &tui.Script{Answers: []string{"keep", "change", "runtime", "custom", broken.URL + "/v1", "bad-key", "provider", "custom", good.URL + "/v1", "k", "y"}}
+	script = &tui.Script{Answers: []string{"keep", "add", "runtime", "custom", broken.URL + "/v1", "bad-key", "provider", "custom", good.URL + "/v1", "k", "", "n", "api-2"}}
 	res, err = runInit(context.Background(), s, script, initOptions{interactive: true, noRunner: true}, false)
 	if err != nil || res.BaseURL != good.URL+"/v1" {
 		t.Fatalf("res = %+v, %v\n%s", res, err, out)
@@ -304,7 +309,7 @@ func TestInitCancelledKeepsWhatWasSaved(t *testing.T) {
 	if creds, err := LoadCredentials(); err != nil || creds.Key != goodKey {
 		t.Fatalf("the login must stay: %+v, %v", creds, err)
 	}
-	if saved, _ := LoadSettings(); saved != (Settings{}) {
+	if saved, _ := LoadSettings(); len(saved.Providers) != 0 || saved.Default != "" {
 		t.Fatalf("nothing of the model step must be saved: %+v", saved)
 	}
 	// O comando trata o cancelamento como saída tranquila.
@@ -320,7 +325,7 @@ func TestInitShowsTheKeysPageWhenTheServerKnowsTheWebApp(t *testing.T) {
 	web.listing = `{"files":[],"checksums":false,"web_url":"http://web.example"}`
 	opened := quietBrowser(t)
 	s, out := initStreams()
-	script := &tui.Script{Answers: []string{web.URL, goodKey, "claude"}}
+	script := &tui.Script{Answers: []string{web.URL, goodKey, "claude", "", "n"}}
 	if _, err := runInit(context.Background(), s, script, initOptions{interactive: true, noRunner: true}, false); err != nil {
 		t.Fatal(err)
 	}
@@ -355,8 +360,8 @@ func TestConfigListModels(t *testing.T) {
 	if err != nil || len(body.Models) != 2 || body.Default != "modelo-a" {
 		t.Fatalf("list --models --json = %q, %v", out, err)
 	}
-	// Sem a flag, é a lista das configurações, como sempre.
-	if out, _, _ := osamu(t, "", "config", "list"); !strings.Contains(out, "base-url = ") {
+	// Sem a flag, é a lista dos provedores salvos (o ambiente só vale ao usar).
+	if out, _, _ := osamu(t, "", "config", "list"); !strings.Contains(out, "No providers yet") {
 		t.Fatalf("list = %q", out)
 	}
 }
@@ -380,18 +385,18 @@ func TestConfigExecutor(t *testing.T) {
 	if out, _, _ := osamu(t, "", "config", "get", "executor"); strings.TrimSpace(out) != "claude" {
 		t.Fatalf("get = %q", out)
 	}
-	if out, _, _ := osamu(t, "", "config", "list"); !strings.Contains(out, "executor = claude") {
+	if out, _, _ := osamu(t, "", "config", "list"); !strings.Contains(out, "claude-code") {
 		t.Fatalf("list = %q", out)
 	}
 	t.Setenv("OSAMU_EXECUTOR", "runtime")
-	if got := (Settings{Executor: "claude"}).Effective().Executor; got != "runtime" {
-		t.Fatalf("the environment must win, got %q", got)
+	if got, _ := (Settings{Providers: []Provider{{Name: "claude", Type: TypeClaude}}}).Effective().DefaultProvider(); got.IsClaude() {
+		t.Fatalf("the environment must win, got %+v", got)
 	}
 }
 
 func TestExecutorSettingFeedsTheRunnerFlag(t *testing.T) {
 	isolate(t)
-	if err := SaveSettings(Settings{Executor: "claude"}); err != nil {
+	if err := SaveSettings(Settings{LegacyExecutor: "claude"}); err != nil {
 		t.Fatal(err)
 	}
 	ex, model, err := (&agentFlags{}).executor()
@@ -438,7 +443,7 @@ func TestRunnerModelLister(t *testing.T) {
 		t.Errorf("without a provider = %+v", got)
 	}
 
-	if err := SaveSettings(Settings{BaseURL: model.URL + "/v1", APIKey: "k"}); err != nil {
+	if err := SaveSettings(Settings{LegacyBaseURL: model.URL + "/v1", LegacyAPIKey: "k"}); err != nil {
 		t.Fatal(err)
 	}
 	list, _ = (&agentFlags{}).modelLister()
@@ -451,7 +456,7 @@ func TestRunnerModelLister(t *testing.T) {
 		http.Error(w, `{"error":"invalid key"}`, http.StatusUnauthorized)
 	}))
 	defer broken.Close()
-	if err := SaveSettings(Settings{BaseURL: broken.URL + "/v1", APIKey: "k"}); err != nil {
+	if err := SaveSettings(Settings{Providers: []Provider{{Name: "api", Type: TypeAPI, BaseURL: broken.URL + "/v1", APIKey: "k"}}}); err != nil {
 		t.Fatal(err)
 	}
 	list, _ = (&agentFlags{}).modelLister()
@@ -471,7 +476,7 @@ func TestRunnerModelLister(t *testing.T) {
 	}
 
 	// Pelo executor salvo na configuração, sem a flag, dá no mesmo: foi assim que o runner subiu.
-	if err := SaveSettings(Settings{Executor: "claude", BaseURL: model.URL + "/v1", APIKey: "k"}); err != nil {
+	if err := SaveSettings(Settings{LegacyExecutor: "claude", LegacyBaseURL: model.URL + "/v1", LegacyAPIKey: "k"}); err != nil {
 		t.Fatal(err)
 	}
 	list, _ = (&agentFlags{}).modelLister()
@@ -582,3 +587,14 @@ func TestInitReportsTheMCPStepInTheResult(t *testing.T) {
 }
 
 func equalStrings(a, b []string) bool { return strings.Join(a, "\x00") == strings.Join(b, "\x00") }
+
+// defaultOf é o provedor padrão salvo.
+func defaultOf(t *testing.T) Provider {
+	t.Helper()
+	s, err := LoadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, _ := s.DefaultProvider()
+	return d
+}

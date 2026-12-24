@@ -110,7 +110,7 @@ func isolate(t *testing.T) string {
 	t.Helper()
 	home := filepath.Join(t.TempDir(), "osamu-home")
 	t.Setenv("OSAMU_HOME", home)
-	for _, k := range []string{"OSAMU_BASE_URL", "OSAMU_API_KEY", "OSAMU_MODEL"} {
+	for _, k := range []string{"OSAMU_BASE_URL", "OSAMU_API_KEY", "OSAMU_MODEL", "OSAMU_EXECUTOR"} {
 		t.Setenv(k, "")
 	}
 	// O init oferece ligar o Claude Code: nos testes ele não existe, e nada mexe no de quem testa.
@@ -234,12 +234,16 @@ func TestConfig(t *testing.T) {
 		t.Errorf("the api key must be masked: %q", out)
 	}
 	out, _, _ = osamu(t, "", "config", "list")
-	if strings.Contains(out, "AIzaSy") || !strings.Contains(out, "model = gemini-x") || !strings.Contains(out, "base-url = https://example.test/v1") {
+	if strings.Contains(out, "AIzaSy") || !strings.Contains(out, "gemini-x") || !strings.Contains(out, "example.test") || !strings.Contains(out, "…1234") {
 		t.Errorf("list = %q", out)
 	}
 	out, _, _ = osamu(t, "", "config", "list", "--json")
-	var values map[string]string
-	if json.Unmarshal([]byte(out), &values) != nil || values["api-key"] != "…1234" || values["model"] != "gemini-x" {
+	var values struct {
+		Default   string         `json:"default"`
+		Providers []providerJSON `json:"providers"`
+	}
+	if json.Unmarshal([]byte(out), &values) != nil || len(values.Providers) != 1 || values.Providers[0].APIKey != "…1234" ||
+		values.Providers[0].Model != "gemini-x" || values.Default != values.Providers[0].Name {
 		t.Errorf("list --json = %q", out)
 	}
 	if out, _, _ = osamu(t, "", "config", "get", "model", "--json"); !strings.Contains(out, `"model": "gemini-x"`) {
@@ -262,7 +266,7 @@ func TestConfig(t *testing.T) {
 	// O ambiente vence o arquivo.
 	saved, _ := LoadSettings()
 	t.Setenv("OSAMU_MODEL", "do-ambiente")
-	if got := saved.Effective(); got.Model != "do-ambiente" || got.BaseURL != "https://example.test/v1" {
+	if got, _ := saved.Effective().DefaultProvider(); got.Model != "do-ambiente" || got.BaseURL != "https://example.test/v1" {
 		t.Errorf("effective = %+v", got)
 	}
 

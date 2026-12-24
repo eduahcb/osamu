@@ -53,30 +53,47 @@ func (f *agentFlags) executor() (executor.Executor, string, error) {
 		return nil, "", err
 	}
 	cfg := saved.Effective()
-	model := f.model
-	engine := f.engine
-	if engine == "" {
-		engine = cfg.Executor
+	p, err := f.provider(cfg)
+	if err != nil {
+		return nil, "", err
 	}
-	if engine == "" {
-		engine = "runtime"
+	model := withDefault(f.model, p.Model)
+	if p.IsClaude() {
+		return claudecode.Executor{}, withDefault(model, "sonnet"), nil
 	}
-	switch engine {
-	case "runtime":
-		if model == "" {
-			model = cfg.Model
-		}
-		return agentruntime.Runtime{
-			Client:   agentruntime.Client{BaseURL: cfg.BaseURL, APIKey: cfg.APIKey},
-			MaxTurns: f.maxTurns,
-		}, model, nil
+	return agentruntime.Runtime{
+		Client:   agentruntime.Client{BaseURL: p.BaseURL, APIKey: p.APIKey},
+		MaxTurns: f.maxTurns,
+	}, model, nil
+}
+
+// provider escolhe o provedor que o runner usa: o padrão da configuração. A flag --executor ainda
+// vale, como antes: claude usa o Claude Code; runtime, o primeiro provedor de API.
+func (f *agentFlags) provider(cfg Settings) (Provider, error) {
+	switch f.engine {
+	case "":
 	case "claude":
-		if model == "" {
-			model = "sonnet"
+		for _, p := range cfg.Providers {
+			if p.IsClaude() {
+				return p, nil
+			}
 		}
-		return claudecode.Executor{}, model, nil
+		return Provider{Name: "claude", Type: TypeClaude}, nil
+	case "runtime":
+		for _, p := range cfg.Providers {
+			if !p.IsClaude() {
+				return p, nil
+			}
+		}
+		return Provider{Name: "api", Type: TypeAPI}, nil
+	default:
+		return Provider{}, fmt.Errorf("unknown executor: %q", f.engine)
 	}
-	return nil, "", fmt.Errorf("unknown executor: %q", engine)
+	if p, ok := cfg.DefaultProvider(); ok {
+		return p, nil
+	}
+	// Sem provedor nenhum, o runtime sem endereço: a execução explica o que falta.
+	return Provider{Name: "api", Type: TypeAPI}, nil
 }
 
 // signalContext cancela o contexto no Ctrl+C e no SIGTERM (o que o stop e o systemd enviam).
@@ -91,22 +108,28 @@ func (f *agentFlags) modelLister() (func(ctx context.Context) protocol.Models, e
 	if err != nil {
 		return nil, err
 	}
-	cfg := saved.Effective()
-	engine := withDefault(withDefault(f.engine, cfg.Executor), "runtime")
-	if engine != "runtime" {
+	p, err := f.provider(saved.Effective())
+	if err != nil {
+		return nil, err
+	}
+	executor := "runtime"
+	if p.IsClaude() {
+		executor = "claude"
+	}
+	if p.IsClaude() {
 		return func(context.Context) protocol.Models {
-			return protocol.Models{Executor: engine, Names: slices.Clone(claudecode.Models)}
+			return protocol.Models{Executor: executor, Names: slices.Clone(claudecode.Models)}
 		}, nil
 	}
 	return func(ctx context.Context) protocol.Models {
-		out := protocol.Models{Executor: engine}
-		if cfg.BaseURL == "" {
+		out := protocol.Models{Executor: executor}
+		if p.BaseURL == "" {
 			out.Error = "the runner has no provider configured: run `osamu init`"
 			return out
 		}
 		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
-		names, err := agentruntime.Client{BaseURL: cfg.BaseURL, APIKey: cfg.APIKey}.ListModels(ctx)
+		names, err := agentruntime.Client{BaseURL: p.BaseURL, APIKey: p.APIKey}.ListModels(ctx)
 		if err != nil {
 			out.Error = err.Error()
 			return out

@@ -134,13 +134,17 @@ func runnerURL(server string) string {
 	return "ws" + strings.TrimPrefix(server, "http") + "/api/runner/ws"
 }
 
-// Settings é a configuração do runner (as chaves do modelo), em ~/.osamu/config.json.
+// Settings é a configuração do runner, em ~/.osamu/config.json: os provedores de modelos que ele
+// sabe usar, com as chaves, e qual é o padrão. As chaves ficam só nesta máquina.
 type Settings struct {
-	BaseURL string `json:"base_url,omitempty"`
-	APIKey  string `json:"api_key,omitempty"`
-	Model   string `json:"model,omitempty"`
-	// Executor é quem roda o laço do agente: "runtime" (o nosso) ou "claude". Vazio é runtime.
-	Executor string `json:"executor,omitempty"`
+	Providers []Provider `json:"providers,omitempty"`
+	Default   string     `json:"default,omitempty"`
+
+	// O formato antigo, de um provedor só. É lido para migrar e nunca gravado.
+	LegacyBaseURL  string `json:"base_url,omitempty"`
+	LegacyAPIKey   string `json:"api_key,omitempty"`
+	LegacyModel    string `json:"model,omitempty"`
+	LegacyExecutor string `json:"executor,omitempty"`
 }
 
 func settingsPath() (string, error) {
@@ -158,30 +162,17 @@ func LoadSettings() (Settings, error) {
 	if err := readJSON(path, &s); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Settings{}, err
 	}
+	// O arquivo antigo passa a ser lido como a lista; a próxima gravação já sai no formato novo.
+	s.migrate()
 	return s, nil
 }
 
-// SaveSettings guarda a configuração com permissão 0600: ela tem a chave do modelo.
+// SaveSettings guarda a configuração com permissão 0600: ela tem as chaves dos modelos.
 func SaveSettings(s Settings) error {
+	s.migrate()
 	path, err := settingsPath()
 	if err != nil {
 		return err
 	}
 	return writePrivate(path, s)
-}
-
-// Effective junta o arquivo e o ambiente. A variável de ambiente vence o arquivo.
-func (s Settings) Effective() Settings {
-	pick := func(env, file string) string {
-		if v := os.Getenv(env); v != "" {
-			return v
-		}
-		return file
-	}
-	return Settings{
-		BaseURL:  pick("OSAMU_BASE_URL", s.BaseURL),
-		APIKey:   pick("OSAMU_API_KEY", s.APIKey),
-		Model:    pick("OSAMU_MODEL", s.Model),
-		Executor: pick("OSAMU_EXECUTOR", s.Executor),
-	}
 }
