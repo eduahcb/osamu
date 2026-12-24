@@ -1,8 +1,9 @@
 -- name: SetColumnAgent :one
--- model nulo mantém o que a coluna já tinha; sem agente, o modelo não faz sentido e é limpo.
+-- model e provider nulos mantêm o que a coluna já tinha; sem agente, não fazem sentido e são limpos.
 UPDATE board_columns
 SET agent_id = @agent_id, produces = @produces, advance = @advance,
-    model = CASE WHEN @agent_id::bigint IS NULL THEN '' ELSE COALESCE(sqlc.narg('model')::text, model) END
+    model = CASE WHEN @agent_id::bigint IS NULL THEN '' ELSE COALESCE(sqlc.narg('model')::text, model) END,
+    provider = CASE WHEN @agent_id::bigint IS NULL THEN '' ELSE COALESCE(sqlc.narg('provider')::text, provider) END
 WHERE id = @id RETURNING *;
 
 -- name: CreateRun :one
@@ -22,7 +23,7 @@ RETURNING id, kind;
 -- name: GetJob :one
 -- Não devolve linha se a coluna deixou de ter agente depois de o card entrar na fila.
 SELECT r.id AS run_id, c.id AS card_id, c.title, c.description,
-       p.origin, col.agent_id::bigint AS agent_id, col.model, col.produces, r.feedback
+       p.origin, col.agent_id::bigint AS agent_id, col.provider, col.model, col.produces, r.feedback
 FROM runs r
 JOIN cards c ON c.id = r.card_id
 JOIN projects p ON p.id = c.project_id
@@ -36,14 +37,19 @@ UPDATE runs SET context = $2 WHERE id = $1;
 -- O modelo que o runner de fato usou: o da coluna ou, se vazio, o padrão dele.
 UPDATE runs SET context = jsonb_set(context, '{model}', to_jsonb(@model::text)) WHERE id = @id;
 
+-- name: SetRunProvider :exec
+-- O provedor que o runner de fato usou: o da coluna ou o que ele escolheu.
+UPDATE runs SET provider = @provider WHERE id = @id;
+
 -- name: SaveRunnerModels :exec
-INSERT INTO runner_models (id, executor, models, error, updated_at)
-VALUES (true, @executor, @models, @error, now())
+INSERT INTO runner_models (id, executor, models, error, providers, default_provider, updated_at)
+VALUES (true, @executor, @models, @error, @providers, @default_provider, now())
 ON CONFLICT (id) DO UPDATE
-SET executor = EXCLUDED.executor, models = EXCLUDED.models, error = EXCLUDED.error, updated_at = now();
+SET executor = EXCLUDED.executor, models = EXCLUDED.models, error = EXCLUDED.error,
+    providers = EXCLUDED.providers, default_provider = EXCLUDED.default_provider, updated_at = now();
 
 -- name: GetRunnerModels :one
-SELECT executor, models, error, updated_at FROM runner_models WHERE id;
+SELECT executor, models, error, providers, default_provider, updated_at FROM runner_models WHERE id;
 
 -- name: FinishRun :execrows
 UPDATE runs

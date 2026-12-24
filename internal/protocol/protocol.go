@@ -16,6 +16,10 @@ const (
 // O server o guarda na execução e não o mostra no log.
 const KindModel = "model"
 
+// KindProvider é o evento com o nome do provedor que a execução de fato usa. Vai logo antes do
+// KindModel; o server o guarda na execução e também não o mostra no log.
+const KindProvider = "provider"
+
 type Message struct {
 	Type  string `json:"type"`
 	RunID int64  `json:"run_id"`
@@ -26,12 +30,24 @@ type Message struct {
 	Models *Models `json:"models,omitempty"`
 }
 
-// Models é o que o runner anuncia: quem executa, os modelos e, se não conseguiu listar, o motivo.
-// Sem o campo, runner e server de versões diferentes seguem funcionando.
+// Models é o que o runner anuncia: todos os provedores dele, com os modelos de cada um, e qual é o
+// padrão. Executor, Names e Error repetem os do provedor padrão, para um server mais antigo seguir
+// funcionando; sem os campos novos, runner e server de versões diferentes também.
 type Models struct {
 	Executor string   `json:"executor"`
 	Names    []string `json:"names"`
 	Error    string   `json:"error,omitempty"`
+
+	Providers []ProviderModels `json:"providers"`
+	Default   string           `json:"default"` // nome do provedor padrão
+}
+
+// ProviderModels são os modelos de um provedor; se não conseguiu listar, o motivo vai em Error.
+type ProviderModels struct {
+	Name  string   `json:"name"`
+	Type  string   `json:"type"`
+	Names []string `json:"names"`
+	Error string   `json:"error,omitempty"`
 }
 
 const KindPublish = "publish" // enviar a branch e abrir o PR; vazio é rodar o agente
@@ -44,7 +60,8 @@ type Job struct {
 	Origin       string   `json:"origin"` // URL normalizada do origin; o runner acha a pasta
 	Title        string   `json:"title"`
 	Description  string   `json:"description"`
-	Instructions string   `json:"instructions"` // o papel do agente
+	Instructions string   `json:"instructions"`       // o papel do agente
+	Provider     string   `json:"provider,omitempty"` // vazio: o runner decide
 	Model        string   `json:"model"`
 	Tools        []string `json:"tools"`
 	Skills       []Skill  `json:"skills"` // na ordem em que o agente deve seguir

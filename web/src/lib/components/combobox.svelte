@@ -1,18 +1,51 @@
 <script lang="ts">
-	import { initialActive, moveActive, visibleOptions } from '#lib/combobox.ts';
+	import {
+		buildRows,
+		initialActive,
+		isChosen,
+		moveActive,
+		optionsOf,
+		type Choice,
+		type Group
+	} from '#lib/combobox.ts';
+
+	interface Action {
+		label: string;
+		/** Enquanto espera, mostra este texto no lugar do rótulo e não deixa pedir de novo. */
+		busyLabel: string;
+		busy: boolean;
+		disabled: boolean;
+		run: () => void;
+	}
 
 	interface Props {
 		label: string;
+		/** O texto do campo. */
 		value: string;
-		options: string[];
+		/** O que está escolhido, para marcar e destacar a opção. */
+		choice: Choice;
+		groups: Group[];
+		/** Chamado ao escolher uma opção da lista (digitar não passa por aqui). */
+		onpick: (group: string, option: string) => void;
 		placeholder?: string;
 		disabled?: boolean;
+		/** Um último item da lista, discreto, que faz algo em vez de escolher. */
+		action?: Action;
 	}
 
-	let { label, value = $bindable(), options, placeholder = '', disabled = false }: Props = $props();
+	let {
+		label,
+		value = $bindable(),
+		choice,
+		groups,
+		onpick,
+		placeholder = '',
+		disabled = false,
+		action
+	}: Props = $props();
 
-	// Campo de texto com uma lista de sugestões: o nome digitado vale, e abrir mostra todas as opções
-	// (o <datalist> do navegador só mostra as que contêm o texto, e o valor atual esconde as outras).
+	// Campo de texto com uma lista de sugestões agrupadas: o nome digitado vale, e abrir mostra todas as
+	// opções (o <datalist> do navegador só mostra as que contêm o texto, e o valor atual esconde as outras).
 	const uid = $props.id();
 	const listId = `${uid}-list`;
 
@@ -21,13 +54,16 @@
 	let active = $state(-1);
 	let input: HTMLInputElement;
 
-	let shown = $derived(visibleOptions(options, value, typed));
+	let rows = $derived(buildRows(groups, value, typed));
+	let options = $derived(optionsOf(rows));
+	// O item de ação vem depois das opções e entra na navegação pelo teclado.
+	let count = $derived(options.length + (action ? 1 : 0));
 
 	function show() {
 		if (open || disabled) return;
 		typed = false;
 		open = true;
-		active = initialActive(visibleOptions(options, value, false), value);
+		active = initialActive(buildRows(groups, value, false), choice);
 	}
 
 	function close() {
@@ -35,10 +71,15 @@
 		active = -1;
 	}
 
-	function choose(option: string) {
-		value = option;
+	function choose(group: string, option: string) {
+		onpick(group, option);
 		close();
 		input.focus();
+	}
+
+	function runAction() {
+		if (!action || action.disabled || action.busy) return;
+		action.run();
 	}
 
 	function oninput() {
@@ -56,13 +97,14 @@
 					show();
 					return;
 				}
-				active = moveActive(active, event.key === 'ArrowDown' ? 1 : -1, shown.length);
+				active = moveActive(active, event.key === 'ArrowDown' ? 1 : -1, count);
 				break;
 			case 'Enter':
-				// Com uma opção em foco, escolhe; sem ela, o Enter segue para o formulário.
+				// Com um item em foco, age; sem ele, o Enter segue para o formulário.
 				if (open && active >= 0) {
 					event.preventDefault();
-					choose(shown[active]);
+					if (active < options.length) choose(options[active].group, options[active].option);
+					else runAction();
 				}
 				break;
 			case 'Escape':
@@ -79,7 +121,7 @@
 		}
 	}
 
-	// Mantém a opção em foco à vista, quando a lista rola.
+	// Mantém o item em foco à vista, quando a lista rola.
 	$effect(() => {
 		if (open && active >= 0) {
 			document.getElementById(`${uid}-${active}`)?.scrollIntoView({ block: 'nearest' });
@@ -107,7 +149,7 @@
 		{oninput}
 		{onkeydown}
 	/>
-	{#if open && shown.length > 0}
+	{#if open && count > 0}
 		<!-- O mousedown não tira o foco do campo; a escolha acontece no clique. -->
 		<ul
 			id={listId}
@@ -115,19 +157,41 @@
 			aria-label={label}
 			onmousedown={(event) => event.preventDefault()}
 		>
-			{#each shown as option, index (option)}
-				<!-- O foco fica no campo, que trata as teclas (aria-activedescendant). -->
+			{#each rows as row (row.key)}
+				{#if row.kind === 'group'}
+					<li role="presentation" class="group">
+						<span>{row.label}</span>
+						{#if row.hint}<small>{row.hint}</small>{/if}
+					</li>
+				{:else}
+					<!-- O foco fica no campo, que trata as teclas (aria-activedescendant). -->
+					<!-- svelte-ignore a11y_click_events_have_key_events -->
+					<li
+						id="{uid}-{row.index}"
+						role="option"
+						aria-selected={isChosen(row, choice)}
+						class:active={row.index === active}
+						class:indented={row.group !== ''}
+						onclick={() => choose(row.group, row.option)}
+					>
+						{row.option}
+					</li>
+				{/if}
+			{/each}
+			{#if action}
 				<!-- svelte-ignore a11y_click_events_have_key_events -->
 				<li
-					id="{uid}-{index}"
+					id="{uid}-{options.length}"
 					role="option"
-					aria-selected={option === value.trim()}
-					class:active={index === active}
-					onclick={() => choose(option)}
+					aria-selected="false"
+					aria-disabled={action.disabled || action.busy}
+					class="action"
+					class:active={options.length === active}
+					onclick={runAction}
 				>
-					{option}
+					{action.busy ? action.busyLabel : action.label}
 				</li>
-			{/each}
+			{/if}
 		</ul>
 	{/if}
 </div>
@@ -156,6 +220,35 @@
 		padding: var(--space-2) var(--space-3);
 		cursor: pointer;
 		overflow-wrap: anywhere;
+	}
+
+	li.group {
+		display: flex;
+		gap: var(--space-2);
+		align-items: baseline;
+		padding: var(--space-2) var(--space-3) var(--space-1);
+		cursor: default;
+		font-weight: 700;
+		font-size: 0.85em;
+	}
+
+	li.group small {
+		font-weight: 400;
+		opacity: 0.7;
+	}
+
+	li.indented {
+		padding-left: var(--space-5, 1.5rem);
+	}
+
+	li.action {
+		border-top: var(--px) solid var(--color-border);
+		font-size: 0.85em;
+		opacity: 0.75;
+	}
+
+	li.action[aria-disabled='true'] {
+		cursor: default;
 	}
 
 	li[aria-selected='true'] {

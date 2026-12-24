@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
-	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -18,9 +18,8 @@ import (
 	"github.com/eduahcb/osamu/internal/protocol"
 	"github.com/eduahcb/osamu/internal/runner/client"
 	"github.com/eduahcb/osamu/internal/runner/executor"
-	"github.com/eduahcb/osamu/internal/runner/executor/agentruntime"
-	"github.com/eduahcb/osamu/internal/runner/executor/claudecode"
 	"github.com/eduahcb/osamu/internal/runner/projects"
+	"github.com/eduahcb/osamu/internal/runner/providers"
 	"github.com/eduahcb/osamu/internal/runner/worker"
 )
 
@@ -41,79 +40,112 @@ func (f *agentFlags) bind(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&f.envFile, "env-file", "", "load variables from a .env file (for development)")
 }
 
-// executor monta o executor e devolve o modelo a usar.
-func (f *agentFlags) executor() (executor.Executor, string, error) {
+// registry monta os provedores do runner e o registro que escolhe entre eles.
+func (f *agentFlags) registry() (*providers.Registry, error) {
 	if f.envFile != "" {
 		if err := envfile.Load(f.envFile); err != nil {
-			return nil, "", err
+			return nil, err
 		}
 	}
+	set, err := f.providerSet()
+	if err != nil {
+		return nil, err
+	}
+	return providers.New(set, f.maxTurns), nil
+}
+
+// providerSet lê a configuração (com as variáveis OSAMU_*) e monta o conjunto de provedores.
+// É também o que o runner refaz ao receber SIGHUP.
+func (f *agentFlags) providerSet() (providers.Set, error) {
 	saved, err := LoadSettings()
+	if err != nil {
+		return providers.Set{}, err
+	}
+	return f.setFrom(saved.Effective())
+}
+
+// setFrom converte a configuração no conjunto do runner. A flag --executor ainda vale, como antes:
+// claude usa o Claude Code; runtime, o primeiro provedor de API; os dois para todas as execuções.
+// A flag --model troca o modelo padrão do provedor escolhido.
+func (f *agentFlags) setFrom(cfg Settings) (providers.Set, error) {
+	set := providers.Set{}
+	for _, p := range cfg.Providers {
+		set.Providers = append(set.Providers, providers.Provider{Name: p.Name, Type: p.Type, BaseURL: p.BaseURL, APIKey: p.APIKey, Model: p.Model})
+	}
+	if d, ok := cfg.DefaultProvider(); ok {
+		set.Default = d.Name
+	}
+	switch f.engine {
+	case "":
+	case "claude":
+		set.Force = true
+		forceType(&set, providers.TypeClaude, "claude")
+	case "runtime":
+		set.Force = true
+		forceType(&set, providers.TypeAPI, "api")
+	default:
+		return providers.Set{}, fmt.Errorf("unknown executor: %q", f.engine)
+	}
+	if f.model != "" {
+		for i, p := range set.Providers {
+			if p.Name == set.Default {
+				set.Providers[i].Model = f.model
+			}
+		}
+	}
+	return set, nil
+}
+
+// forceType faz do primeiro provedor do tipo o padrão. Sem nenhum, entra um sem configuração:
+// a execução explica o que falta.
+func forceType(set *providers.Set, kind, name string) {
+	for _, p := range set.Providers {
+		if p.Type == kind {
+			set.Default = p.Name
+			return
+		}
+	}
+	set.Providers = append(set.Providers, providers.Provider{Name: name, Type: kind})
+	set.Default = name
+}
+
+// executor monta o executor e devolve o modelo a usar, para o exec.
+func (f *agentFlags) executor() (executor.Executor, string, error) {
+	reg, err := f.registry()
 	if err != nil {
 		return nil, "", err
 	}
-	cfg := saved.Effective()
-	model := f.model
-	engine := f.engine
-	if engine == "" {
-		engine = cfg.Executor
+	c, err := reg.Choose("", "")
+	if err != nil {
+		return nil, "", err
 	}
-	if engine == "" {
-		engine = "runtime"
-	}
-	switch engine {
-	case "runtime":
-		if model == "" {
-			model = cfg.Model
-		}
-		return agentruntime.Runtime{
-			Client:   agentruntime.Client{BaseURL: cfg.BaseURL, APIKey: cfg.APIKey},
-			MaxTurns: f.maxTurns,
-		}, model, nil
-	case "claude":
-		if model == "" {
-			model = "sonnet"
-		}
-		return claudecode.Executor{}, model, nil
-	}
-	return nil, "", fmt.Errorf("unknown executor: %q", engine)
+	return c.Executor, c.Model, nil
 }
 
 // signalContext cancela o contexto no Ctrl+C e no SIGTERM (o que o stop e o systemd enviam).
+// O SIGHUP não para o runner: ele recarrega os provedores.
 func signalContext(parent context.Context) (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 }
 
-// modelLister devolve a função com que o runner anuncia ao server os modelos do provedor dele.
-// No executor claude a lista é fixa (os apelidos do `claude --model`): o Claude Code não lista modelos.
-func (f *agentFlags) modelLister() (func(ctx context.Context) protocol.Models, error) {
-	saved, err := LoadSettings()
-	if err != nil {
-		return nil, err
-	}
-	cfg := saved.Effective()
-	engine := withDefault(withDefault(f.engine, cfg.Executor), "runtime")
-	if engine != "runtime" {
-		return func(context.Context) protocol.Models {
-			return protocol.Models{Executor: engine, Names: slices.Clone(claudecode.Models)}
-		}, nil
-	}
-	return func(ctx context.Context) protocol.Models {
-		out := protocol.Models{Executor: engine}
-		if cfg.BaseURL == "" {
-			out.Error = "the runner has no provider configured: run `osamu init`"
-			return out
+// reloadOnHangup recarrega os provedores a cada sinal em hup e pede um novo anúncio. Um erro ao ler
+// a configuração mantém os provedores de antes. Volta quando ctx acaba.
+func reloadOnHangup(ctx context.Context, hup <-chan os.Signal, reg *providers.Registry, load func() (providers.Set, error), announce func(), out io.Writer) {
+	for {
+		select {
+		case <-hup:
+			set, err := load()
+			if err != nil {
+				fmt.Fprintf(out, "runner: could not reload the providers, keeping the old ones: %v\n", err)
+				continue
+			}
+			reg.Swap(set)
+			fmt.Fprintf(out, "runner: reloaded %d provider%s\n", len(set.Providers), plural(len(set.Providers)))
+			announce()
+		case <-ctx.Done():
+			return
 		}
-		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-		defer cancel()
-		names, err := agentruntime.Client{BaseURL: cfg.BaseURL, APIKey: cfg.APIKey}.ListModels(ctx)
-		if err != nil {
-			out.Error = err.Error()
-			return out
-		}
-		out.Names = names
-		return out
-	}, nil
+	}
 }
 
 func runnerCmd(s streams) *cobra.Command {
@@ -137,7 +169,7 @@ func runnerCmd(s streams) *cobra.Command {
 			if !foreground {
 				return startInBackground(cmd.Context(), s, creds, f)
 			}
-			ex, model, err := f.executor()
+			reg, err := f.registry()
 			if err != nil {
 				return err
 			}
@@ -149,20 +181,27 @@ func runnerCmd(s streams) *cobra.Command {
 			ctx, stop := signalContext(cmd.Context())
 			defer stop()
 
-			listModels, err := f.modelLister()
-			if err != nil {
-				return err
-			}
+			// SIGHUP recarrega os provedores sem derrubar nada: uma execução em andamento termina com o
+			// executor que já tinha.
+			hup := make(chan os.Signal, 1)
+			signal.Notify(hup, syscall.SIGHUP)
+			defer signal.Stop(hup)
+			reannounce := make(chan struct{}, 1)
+			go reloadOnHangup(ctx, hup, reg, f.providerSet, func() {
+				select {
+				case reannounce <- struct{}{}:
+				default: // já há um pedido a caminho
+				}
+			}, s.out)
+
 			p := printer{w: s.out}
-			w := worker.Worker{
-				Executor: ex, Home: home, DefaultModel: model, Timeout: f.timeout,
-				Folder: projects.Map{Home: home}.Folder,
-			}
+			w := worker.Worker{Choose: reg.Choose, Home: home, Timeout: f.timeout, Folder: projects.Map{Home: home}.Folder}
 			fmt.Fprintf(s.out, "runner: connecting to %s\n", creds.Server)
 			return client.Client{
-				URL:    runnerURL(creds.Server),
-				Token:  creds.Key,
-				Models: listModels,
+				URL:        runnerURL(creds.Server),
+				Token:      creds.Key,
+				Models:     reg.Announce,
+				Reannounce: reannounce,
 				// A linha que quem liga o runner espera (o modo em segundo plano a procura no log).
 				OnConnect: func() {
 					fmt.Fprintf(s.out, "%s%s. Waiting for cards (Ctrl+C to stop)\n", connectedMarker, creds.Server)
