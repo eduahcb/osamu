@@ -226,7 +226,6 @@ test('o modelo é da coluna: o mesmo agente, um modelo em cada board', async ({
 		await page.getByRole('button', { name: 'Configure Doing' }).click();
 		await dialog.getByRole('combobox', { name: /^Agent/ }).selectOption({ label: dev.name });
 		await expect(dialog.getByText('2 models from the runner')).toBeVisible();
-		await expect(dialog.locator('datalist option')).toHaveCount(2);
 		await dialog.getByLabel('Model').fill(model);
 		await dialog.getByRole('button', { name: 'Save' }).click();
 		await expect(dialog).toBeHidden();
@@ -241,6 +240,32 @@ test('o modelo é da coluna: o mesmo agente, um modelo em cada board', async ({
 			.getByRole('button', { name: /^Configure Doing/ })
 			.getByText('Runner default', { exact: true })
 	).toBeVisible();
+
+	// Com um modelo escolhido, abrir a lista mostra todas as opções, com a atual marcada; digitar filtra.
+	await page.goto(`/boards/${first.id}`);
+	await page.getByRole('button', { name: 'Configure Doing' }).click();
+	const field = dialog.getByRole('combobox', { name: 'Model' });
+	const options = dialog.getByRole('listbox', { name: 'Model' }).getByRole('option');
+	await expect(field).toHaveValue('forte');
+	await field.click();
+	await expect(options).toHaveText(['falso', 'forte']);
+	await expect(options.filter({ hasText: 'forte' })).toHaveAttribute('aria-selected', 'true');
+	await field.press('Escape'); // fecha só a lista, não o diálogo
+	await expect(options).toHaveCount(0);
+	await expect(dialog).toBeVisible();
+	await field.press('ArrowDown'); // abre de novo, com a opção atual em foco
+	await field.press('ArrowDown'); // dá a volta, para a primeira
+	await field.press('Enter'); // escolhe a opção em foco, sem enviar o formulário
+	await expect(field).toHaveValue('falso');
+	await expect(dialog).toBeVisible();
+	await field.fill('for');
+	await expect(options).toHaveText(['forte']);
+	await options.first().click();
+	await expect(field).toHaveValue('forte');
+	await field.fill('inventado'); // um nome fora da lista também vale
+	await expect(options).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await page.goto(`/boards/${second.id}`);
 
 	// Um modelo fora da lista é avisado, e "Refresh models" pede a lista de novo.
 	await page.getByRole('button', { name: 'Configure Doing' }).click();

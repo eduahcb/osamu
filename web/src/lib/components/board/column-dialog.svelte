@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { getRunnerModels, refreshRunnerModels } from '#lib/api/runner.ts';
 	import { streamState } from '#lib/api/runs.ts';
+	import Combobox from '#lib/components/combobox.svelte';
 	import { describeModels } from '#lib/runner-models.ts';
 	import type { Agent, Column, ColumnConfig, RunnerModels } from '#lib/types.ts';
 
@@ -25,7 +26,6 @@
 	let runner = $state<RunnerModels | null>(null);
 	let refreshing = $state(false);
 	let hint = $derived(describeModels(runner, model));
-	let listId = $derived(`models-${column.id}`);
 
 	async function load() {
 		try {
@@ -94,21 +94,13 @@
 			<p role="status">Choose an agent to enable the options below.</p>
 		{/if}
 		<div class="model">
-			<label>
-				Model
-				<input
-					bind:value={model}
-					list={listId}
-					placeholder="Runner default"
-					autocomplete="off"
-					disabled={agentId === null}
-				/>
-				<datalist id={listId}>
-					{#each runner?.models ?? [] as name (name)}
-						<option value={name}></option>
-					{/each}
-				</datalist>
-			</label>
+			<Combobox
+				label="Model"
+				bind:value={model}
+				options={runner?.models ?? []}
+				placeholder="Runner default"
+				disabled={agentId === null}
+			/>
 			<button
 				type="button"
 				onclick={refresh}
