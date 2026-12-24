@@ -137,12 +137,12 @@ test('osamu mcp cria, move e mostra cards contra o server de verdade', async ({ 
 		expect(names).toEqual(expect.arrayContaining(['get_board', 'create_card', 'move_card']));
 		expect(names.some((n) => n.includes('delete'))).toBe(false);
 
-		// Quadro e projeto por nome; a coluna padrão é a primeira.
+		// O quadro vai por nome; o projeto é o do repositório onde o assistente foi aberto (aqui, o clone
+		// do projeto), sem ninguém dizer qual; a coluna padrão é a primeira.
 		const created = await mcp.call('create_card', {
 			title: 'Fix login',
 			description: 'the form breaks',
-			board: name,
-			project: project.name
+			board: name
 		});
 		expect(created).toMatchObject({
 			card: { title: 'Fix login', description: 'the form breaks', status: 'idle' },

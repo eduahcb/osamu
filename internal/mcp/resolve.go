@@ -137,13 +137,23 @@ func (v BoardView) column(id int64) Column {
 	return Column{ID: id}
 }
 
-// resolveProject acha o projeto citado; sem citar, o único cadastrado.
-func resolveProject(ctx context.Context, b Backend, text string) (Project, error) {
+// resolveProject acha o projeto citado. Sem citar, vale o do repositório onde o assistente foi aberto
+// (folder é o origin normalizado dele, ou "" se a pasta não é um repositório). Um repositório que não
+// está cadastrado nunca cai em outro projeto: o card iria para o lugar errado.
+func resolveProject(ctx context.Context, b Backend, text, folder string) (Project, error) {
 	all, err := b.Projects(ctx)
 	if err != nil {
 		return Project{}, err
 	}
 	if strings.TrimSpace(text) == "" {
+		if folder != "" {
+			if p, ok := projectOf(all, folder); ok {
+				return p, nil
+			}
+			return Project{}, fmt.Errorf("the repository of this folder (%s) is not registered in Osamu: "+
+				"ask the user to add it (Projects on the web app, or `osamu project add` inside the clone), then try again. "+
+				"Do not use another project", folder)
+		}
 		switch len(all) {
 		case 0:
 			return Project{}, errors.New("there is no project yet: run `osamu project add` inside a clone")
@@ -170,4 +180,13 @@ func resolveProject(ctx context.Context, b Backend, text string) (Project, error
 		}
 	}
 	return Project{}, errors.New("project not found")
+}
+
+func projectOf(all []Project, origin string) (Project, bool) {
+	for _, p := range all {
+		if p.Origin == origin {
+			return p, true
+		}
+	}
+	return Project{}, false
 }
