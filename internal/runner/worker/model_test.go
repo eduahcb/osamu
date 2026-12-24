@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -55,12 +56,51 @@ func TestRunWithoutAnyModelFailsBeforeTouchingTheRepository(t *testing.T) {
 
 	events := 0
 	done := w.Run(context.Background(), protocol.Job{CardID: 1, Origin: "github.com/o/r"}, func(protocol.Event) { events++ })
-	for _, want := range []string{"no model for this column", "column settings", "osamu config set model"} {
+	for _, want := range []string{"no model for this column", "column settings", "osamu provider add <name> --model <model>"} {
 		if !strings.Contains(done.Error, want) {
 			t.Errorf("error %q lacks %q", done.Error, want)
 		}
 	}
 	if len(rec.models) != 0 || folder || events != 0 {
 		t.Errorf("the run went on: executor %v, folder %v, events %d", rec.models, folder, events)
+	}
+}
+
+func TestChooseDecidesTheProviderAndTheEventComesBeforeTheModel(t *testing.T) {
+	w, _, _, _ := setup(t)
+	rec := &recorder{}
+	w.Choose = func(provider, model string) (Choice, error) {
+		return Choice{Provider: "p-" + provider, Model: "m-" + model, Executor: rec}, nil
+	}
+	var kinds []string
+	var texts []string
+	done := w.Run(context.Background(), protocol.Job{CardID: 7, Origin: "github.com/o/r", Title: "t", Provider: "x", Model: "y"}, func(e protocol.Event) {
+		if e.Kind == protocol.KindProvider || e.Kind == protocol.KindModel {
+			kinds, texts = append(kinds, e.Kind), append(texts, e.Text)
+		}
+	})
+	if done.Error != "" {
+		t.Fatal(done.Error)
+	}
+	if strings.Join(kinds, ",") != "provider,model" || strings.Join(texts, ",") != "p-x,m-y" {
+		t.Errorf("events = %v %v", kinds, texts)
+	}
+	if len(rec.models) != 1 || rec.models[0] != "m-y" {
+		t.Errorf("the executor got %v", rec.models)
+	}
+}
+
+func TestAProviderThatCannotBeChosenFailsBeforeTheRepository(t *testing.T) {
+	rec := &recorder{}
+	folder := false
+	w := Worker{Home: t.TempDir(), Timeout: time.Minute,
+		Choose: func(string, string) (Choice, error) {
+			return Choice{}, errors.New("provider \"x\" is not configured on this runner")
+		},
+		Folder: func(context.Context, string) (string, error) { folder = true; return "", nil }}
+	events := 0
+	done := w.Run(context.Background(), protocol.Job{CardID: 1, Origin: "github.com/o/r", Provider: "x"}, func(protocol.Event) { events++ })
+	if !strings.Contains(done.Error, "not configured on this runner") || folder || events != 0 || len(rec.models) != 0 {
+		t.Errorf("done = %q, folder %v, events %d", done.Error, folder, events)
 	}
 }

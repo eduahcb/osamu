@@ -184,6 +184,7 @@ func providerAddCmd(s streams) *cobra.Command {
 			}
 			d, _ := cur.DefaultProvider()
 			if asJSON {
+				reloadRunner(s, true)
 				return s.json(providerJSON{Name: p.Name, Type: p.Type, BaseURL: p.BaseURL, APIKey: mask(p.APIKey), Model: p.Model, Default: d.Name == p.Name})
 			}
 			verb := "Added"
@@ -198,7 +199,7 @@ func providerAddCmd(s streams) *cobra.Command {
 			if d.Name == name {
 				fmt.Fprintln(s.out, "It is the default provider.")
 			}
-			fmt.Fprintln(s.out, "A running runner keeps the old list until you restart it (`osamu runner stop`, then `osamu runner`).")
+			reloadRunner(s, false)
 			return nil
 		},
 	}
@@ -233,6 +234,7 @@ func providerRemoveCmd(s streams) *cobra.Command {
 			if d, ok := cur.DefaultProvider(); ok {
 				fmt.Fprintf(s.out, "The default provider is %s.\n", d.Name)
 			}
+			reloadRunner(s, false)
 			return nil
 		},
 	}
@@ -256,6 +258,7 @@ func providerDefaultCmd(s streams) *cobra.Command {
 				return err
 			}
 			fmt.Fprintf(s.out, "The default provider is %s.\n", args[0])
+			reloadRunner(s, false)
 			return nil
 		},
 	}

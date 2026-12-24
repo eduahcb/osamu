@@ -53,6 +53,16 @@ sequenceDiagram
     S-->>U: card "aguardando revisão"
 ```
 
+## Provedores do runner
+
+O runner pode ter vários **provedores** de modelos, cada um com um nome (`osamu provider add`). Ao conectar, a cada 6
+horas e quando recarrega a configuração (`SIGHUP`), ele manda ao server a mensagem `models` com a lista `providers`
+(`name`, `type`, `names`, `error`) e o `default`; os campos antigos `executor`, `names` e `error` repetem os do provedor
+padrão, para um server ou uma tela mais antiga seguir funcionando. O server guarda o último anúncio (tabela
+`runner_models`). A coluna guarda o nome do provedor (`board_columns.provider`), o trabalho o leva em `Job.Provider`, e
+o runner escolhe o executor e o modelo (`internal/runner/providers`). Antes de começar, ele manda os eventos `provider` e
+`model`, que o server guarda na execução (`runs.provider` e o contexto) e não mostra no log.
+
 ## Assistentes (MCP)
 
 `osamu mcp` é um servidor MCP em **stdio**: o Claude Code, o Cursor ou outro cliente o inicia como processo filho

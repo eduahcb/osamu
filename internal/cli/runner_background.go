@@ -28,6 +28,8 @@ var (
 	// Trocáveis pelos testes: o binário que vira o runner e quanto esperar pela conexão.
 	runnerExe      = os.Executable
 	connectTimeout = 10 * time.Second
+	// hangup manda o SIGHUP ao runner, que recarrega os provedores.
+	hangup = func(pid int) error { return syscall.Kill(pid, syscall.SIGHUP) }
 )
 
 func pidPath(home string) string { return filepath.Join(home, "runner.pid") }
@@ -47,6 +49,27 @@ func runningPID(home string) (int, bool) {
 	}
 	_ = os.Remove(pidPath(home))
 	return 0, false
+}
+
+// reloadRunner avisa o runner em segundo plano, se há um, de que os provedores mudaram: ele
+// recarrega sem reiniciar. Sem runner, não diz nada. Devolve se avisou.
+func reloadRunner(s streams, quiet bool) bool {
+	home, err := Home()
+	if err != nil {
+		return false
+	}
+	pid, ok := runningPID(home)
+	if !ok {
+		return false
+	}
+	if err := hangup(pid); err != nil {
+		fmt.Fprintf(s.err, "warning: could not tell the runner (pid %d) to reload: %v. Restart it with `osamu runner stop` and `osamu runner`.\n", pid, err)
+		return false
+	}
+	if !quiet {
+		fmt.Fprintln(s.out, "The runner reloaded the providers.")
+	}
+	return true
 }
 
 func isOurRunner(pid int) bool {

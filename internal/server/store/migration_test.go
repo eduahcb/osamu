@@ -87,7 +87,7 @@ func TestColumnModelMigration(t *testing.T) {
 	exec(`INSERT INTO board_columns (board_id, name, position, agent_id) VALUES
 		(1, 'c1', 0, 1), (2, 'c2', 0, 1), (2, 'c3', 1, NULL), (1, 'c4', 1, 2)`)
 
-	if _, err := provider.Up(ctx); err != nil {
+	if _, err := provider.UpTo(ctx, 10); err != nil {
 		t.Fatal(err)
 	}
 	got := scan(`SELECT name || '=' || model FROM board_columns ORDER BY id`)
@@ -102,6 +102,30 @@ func TestColumnModelMigration(t *testing.T) {
 	exec(`INSERT INTO runner_models (executor, models) VALUES ('runtime', '{a,b}')`)
 	if _, err := pool.Exec(ctx, `INSERT INTO runner_models (id, executor) VALUES (false, 'x')`); err == nil {
 		t.Errorf("runner_models accepted a second row")
+	}
+
+	// A migration 11 acrescenta o provedor e desfaz sem perder o resto.
+	hasColumn := func(table, column string) bool {
+		return len(scan(`SELECT column_name FROM information_schema.columns WHERE table_name = '`+table+`' AND column_name = '`+column+`'`)) == 1
+	}
+	if _, err := provider.UpTo(ctx, 11); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range [][2]string{{"board_columns", "provider"}, {"runs", "provider"}, {"runner_models", "providers"}, {"runner_models", "default_provider"}} {
+		if !hasColumn(c[0], c[1]) {
+			t.Errorf("%s.%s is missing after migration 11", c[0], c[1])
+		}
+	}
+	if got := scan(`SELECT providers::text || '|' || default_provider FROM runner_models`); fmt.Sprint(got) != "[[]|]" {
+		t.Errorf("runner_models defaults = %v", got)
+	}
+	if _, err := provider.Down(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range [][2]string{{"board_columns", "provider"}, {"runs", "provider"}, {"runner_models", "providers"}, {"runner_models", "default_provider"}} {
+		if hasColumn(c[0], c[1]) {
+			t.Errorf("%s.%s is still there after Down of migration 11", c[0], c[1])
+		}
 	}
 
 	// Desfazer devolve o modelo ao agente, vindo de uma das colunas que o usam.

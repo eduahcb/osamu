@@ -39,7 +39,7 @@ type initResult struct {
 	Model     string         `json:"model,omitempty"`
 	Providers []providerJSON `json:"providers"`
 	Default   string         `json:"default"`
-	Runner    string         `json:"runner"` // connected, already-running, restarted, skipped
+	Runner    string         `json:"runner"` // connected, already-running, restarted, reloaded, skipped
 	PID       int            `json:"pid,omitempty"`
 	// MCP: connected, already-connected, manual (Claude Code ausente ou falhou) ou skipped
 	MCP string `json:"mcp"`
@@ -175,7 +175,7 @@ func runInit(ctx context.Context, s streams, p tui.Prompter, o initOptions, quie
 	res.Server, res.User = creds.Server, who
 
 	rep.step(2, "Providers")
-	saved, modelChanged, err := providerStep(ctx, p, rep, o)
+	saved, providersChanged, err := providerStep(ctx, p, rep, o)
 	if err != nil {
 		return res, err
 	}
@@ -190,7 +190,7 @@ func runInit(ctx context.Context, s streams, p tui.Prompter, o initOptions, quie
 	}
 
 	rep.step(3, "Runner")
-	res.Runner, res.PID, err = runnerStep(ctx, s, p, rep, o, creds, loginChanged || modelChanged)
+	res.Runner, res.PID, err = runnerStep(ctx, s, p, rep, o, creds, loginChanged, providersChanged)
 	if err != nil {
 		return res, err
 	}
@@ -217,6 +217,8 @@ func describeRunner(r initResult) string {
 		return fmt.Sprintf("connected (pid %d)", r.PID)
 	case "restarted":
 		return fmt.Sprintf("restarted and connected (pid %d)", r.PID)
+	case "reloaded":
+		return fmt.Sprintf("already running (pid %d), reloaded the providers", r.PID)
 	case "already-running":
 		return fmt.Sprintf("already running (pid %d)", r.PID)
 	}
@@ -550,7 +552,7 @@ func finishProvider(rep reporter, before, after Settings) (Settings, bool, error
 
 // ---- passo 3: runner ----
 
-func runnerStep(ctx context.Context, s streams, p tui.Prompter, rep reporter, o initOptions, creds Credentials, changed bool) (string, int, error) {
+func runnerStep(ctx context.Context, s streams, p tui.Prompter, rep reporter, o initOptions, creds Credentials, loginChanged, providersChanged bool) (string, int, error) {
 	if o.noRunner {
 		rep.ok("Runner not started (--no-runner)")
 		return "skipped", 0, nil
@@ -561,11 +563,16 @@ func runnerStep(ctx context.Context, s streams, p tui.Prompter, rep reporter, o 
 	}
 	status := "connected"
 	if pid, running := runningPID(home); running {
-		if !changed {
+		if !loginChanged {
+			// Só os provedores mudaram: o runner os recarrega sem reiniciar.
+			if providersChanged && reloadRunner(streams{in: s.in, out: io.Discard, err: s.err}, true) {
+				rep.ok("The runner reloaded the providers (pid %d)", pid)
+				return "reloaded", pid, nil
+			}
 			rep.ok("The runner is already running (pid %d)", pid)
 			return "already-running", pid, nil
 		}
-		restart, err := p.Confirm("The settings changed. Restart the runner to use them?", true)
+		restart, err := p.Confirm("The login changed. Restart the runner to use them?", true)
 		if errors.Is(err, tui.ErrNoTerminal) {
 			restart, err = true, nil
 		}

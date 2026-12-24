@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"encoding/json"
+
+	"github.com/eduahcb/osamu/internal/protocol"
 )
 
 const geminiURL = "https://generativelanguage.googleapis.com/v1beta/openai"
@@ -312,7 +314,7 @@ func TestRunnerUsesDefaultProvider(t *testing.T) {
 	if err != nil || m != "sonnet" {
 		t.Fatalf("model = %q, %v", m, err)
 	}
-	lister, err := (&agentFlags{}).modelLister()
+	lister, err := announcer(&agentFlags{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +330,7 @@ func TestRunnerUsesDefaultProvider(t *testing.T) {
 	if err != nil || m != "modelo-b" {
 		t.Fatalf("model = %q, %v", m, err)
 	}
-	lister, _ = (&agentFlags{}).modelLister()
+	lister, _ = announcer(&agentFlags{})
 	if got := lister(context.Background()); got.Executor != "runtime" || !equalStrings(got.Names, []string{"modelo-a", "modelo-b"}) {
 		t.Fatalf("models = %+v", got)
 	}
@@ -343,4 +345,13 @@ func TestConfigSetBaseURLOnClaudeDefault(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "osamu provider add") {
 		t.Fatalf("err = %v", err)
 	}
+}
+
+// announcer é o que o runner anuncia ao server, para os testes olharem sem subir um runner.
+func announcer(f *agentFlags) (func(context.Context) protocol.Models, error) {
+	reg, err := f.registry()
+	if err != nil {
+		return nil, err
+	}
+	return reg.Announce, nil
 }

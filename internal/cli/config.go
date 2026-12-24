@@ -166,9 +166,11 @@ func configCmd(s streams) *cobra.Command {
 				return err
 			}
 			if asJSON {
+				reloadRunner(s, true)
 				return s.json(map[string]string{"key": args[0]})
 			}
 			fmt.Fprintf(s.out, "Saved %s.\n", args[0])
+			reloadRunner(s, false)
 			return nil
 		},
 	}
