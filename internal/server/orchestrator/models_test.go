@@ -216,3 +216,76 @@ func TestRunnerModelsArriveDuringARun(t *testing.T) {
 		return len(runs) == 1 && runs[0].Status == "succeeded"
 	})
 }
+
+func TestRunnerAnnouncesAllProviders(t *testing.T) {
+	ctx := context.Background()
+	st := storetest.Open(t)
+	o, p := serve(t, st)
+	p.in <- protocol.Message{Type: protocol.TypeModels, Models: &protocol.Models{
+		Executor: "runtime", Names: []string{"m1"}, Default: "gemini",
+		Providers: []protocol.ProviderModels{
+			{Name: "gemini", Type: "openai-compatible", Names: []string{"m1"}},
+			{Name: "claude", Type: "claude-code", Names: []string{"sonnet", "opus"}},
+			{Name: "broken", Type: "openai-compatible", Error: "provider returned 401"},
+		},
+	}}
+	waitFor(t, func() bool { m, _ := o.RunnerModels(ctx); return len(m.Providers) == 3 })
+	got, _ := o.RunnerModels(ctx)
+	if got.Default != "gemini" || got.Executor != "runtime" || len(got.Models) != 1 {
+		t.Fatalf("legacy fields = %+v", got)
+	}
+	if c := got.Providers[1]; c.Name != "claude" || c.Type != "claude-code" || len(c.Models) != 2 {
+		t.Errorf("claude = %+v", c)
+	}
+	if b := got.Providers[2]; b.Error == "" || b.Models == nil || len(b.Models) != 0 {
+		t.Errorf("broken = %+v (models must be [] and the error kept)", b)
+	}
+	// Um anúncio no formato antigo (sem provedores) deixa a lista vazia, nunca nula.
+	p.in <- protocol.Message{Type: protocol.TypeModels, Models: &protocol.Models{Executor: "runtime", Names: []string{"old"}}}
+	waitFor(t, func() bool { m, _ := o.RunnerModels(ctx); return len(m.Providers) == 0 && len(m.Models) == 1 })
+	if m, _ := o.RunnerModels(ctx); m.Providers == nil {
+		t.Error("providers must never be nil")
+	}
+}
+
+func TestJobCarriesTheColumnProviderAndTheRunKeepsTheChosenOne(t *testing.T) {
+	ctx := context.Background()
+	st := storetest.Open(t)
+	boards, lib := board.NewService(st), library.NewService(st)
+	repo, _ := boards.CreateProject(ctx, "git@github.com:o/r.git")
+	b, _ := boards.CreateBoard(ctx, "b")
+	col, _ := boards.CreateColumn(ctx, b.ID, "c")
+	agent, _ := lib.SaveAgent(ctx, 0, library.AgentInput{Name: "a", Instructions: "i", Tools: []string{"read"}})
+	provider := "gemini"
+	if _, err := boards.SetColumnConfig(ctx, col.ID, board.ColumnConfig{AgentID: &agent.ID, Provider: &provider}); err != nil {
+		t.Fatal(err)
+	}
+	card, err := boards.CreateCard(ctx, col.ID, repo.ID, "t", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	o, p := serve(t, st)
+	o.Wake()
+	msg := p.next(t)
+	if msg.Job.Provider != "gemini" {
+		t.Fatalf("job provider = %q", msg.Job.Provider)
+	}
+	p.in <- protocol.Message{Type: protocol.TypeEvent, RunID: msg.RunID, Event: &protocol.Event{Kind: protocol.KindProvider, Text: "gemini"}}
+	p.in <- protocol.Message{Type: protocol.TypeDone, RunID: msg.RunID, Done: &protocol.Done{Result: "ok"}}
+	waitFor(t, func() bool {
+		runs, _ := boards.CardRuns(ctx, card.ID)
+		return len(runs) == 1 && runs[0].Status == "succeeded"
+	})
+	runs, _ := boards.CardRuns(ctx, card.ID)
+	if runs[0].Provider != "gemini" {
+		t.Errorf("run provider = %q", runs[0].Provider)
+	}
+	events, _ := st.Queries().ListRunEvents(ctx, msg.RunID)
+	for _, e := range events {
+		var ev protocol.Event
+		if json.Unmarshal(e.Data, &ev) == nil && ev.Kind == protocol.KindProvider {
+			t.Errorf("the provider event must not go to the log")
+		}
+	}
+}

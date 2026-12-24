@@ -31,7 +31,15 @@ type Client struct {
 	// Models lista os modelos do provedor. Sem ele, o runner não anuncia nenhum.
 	// Falhar não derruba a conexão: o motivo vai no próprio anúncio.
 	Models func(ctx context.Context) protocol.Models
+	// Reannounce pede um novo anúncio na hora (o runner recarregou os provedores). Pode ser nulo.
+	Reannounce <-chan struct{}
+	// AnnounceEvery é de quanto em quanto tempo o runner anuncia de novo, para o server ver os
+	// modelos que o provedor passou a oferecer. Zero usa DefaultAnnounceEvery.
+	AnnounceEvery time.Duration
 }
+
+// DefaultAnnounceEvery é o intervalo do anúncio periódico dos modelos.
+const DefaultAnnounceEvery = 6 * time.Hour
 
 // Run mantém o runner conectado até o contexto acabar, reconectando quando cair.
 func (c Client) Run(ctx context.Context) error {
@@ -93,12 +101,16 @@ func (c Client) session(ctx context.Context) (bool, error) {
 			if models.Names == nil {
 				models.Names = []string{}
 			}
+			if models.Providers == nil {
+				models.Providers = []protocol.ProviderModels{}
+			}
 			if err := wsjson.Write(ctx, ws, protocol.Message{Type: protocol.TypeModels, Models: &models}); err != nil {
 				slog.Warn("send models", "error", err)
 			}
 		})
 	}
 	announce()
+	jobs.Go(func() { c.reannounceLoop(ctx, announce) })
 
 	var running int64
 	cancelJob := context.CancelFunc(func() {})
@@ -131,6 +143,26 @@ func (c Client) session(ctx context.Context) (bool, error) {
 				})
 				send(protocol.Message{Type: protocol.TypeDone, Done: &done})
 			})
+		}
+	}
+}
+
+// reannounceLoop anuncia de novo a cada AnnounceEvery e sempre que o runner pede, até a sessão acabar.
+func (c Client) reannounceLoop(ctx context.Context, announce func()) {
+	every := c.AnnounceEvery
+	if every <= 0 {
+		every = DefaultAnnounceEvery
+	}
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ticker.C:
+			announce()
+		case <-c.Reannounce:
+			announce()
+		case <-ctx.Done():
+			return
 		}
 	}
 }

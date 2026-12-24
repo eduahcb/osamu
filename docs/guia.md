@@ -132,7 +132,8 @@ Cada coluna é configurada à parte, em **Configure**. O Osamu não conhece nome
 | Opção | O que faz |
 |---|---|
 | Agent | quem roda quando o card entra. Sem agente, o card só fica ali |
-| Model | o modelo que o agente usa **nesta coluna**. Vazio usa o padrão do runner (`osamu config set model`) |
+| Provider | o provedor (pelo nome que você deu no `osamu provider add`) que roda o agente **nesta coluna**. Vazio deixa o runner escolher (veja abaixo) |
+| Model | o modelo que o agente usa **nesta coluna**. Vazio usa o padrão do provedor (`osamu provider add <nome> --model <modelo>`) |
 | Produces | título do documento que o agente preenche (opcional) |
 | When the agent finishes | ficar, esperar sua aprovação ou avançar sozinho (modo autônomo) |
 
@@ -142,8 +143,28 @@ vem do seu runner: ao conectar, ele pergunta ao provedor quais modelos tem e os 
 (`GET /api/runner/models`). O botão **Refresh models** pede a lista de novo, sem reiniciar o runner. Sem runner
 conectado, a tela mostra a última lista; se o provedor falhar, mostra o motivo, e em todo caso o nome pode ser
 digitado. No executor `claude` a lista é fixa (`sonnet`, `opus` e `haiku`, os apelidos do `claude --model`), porque o Claude Code não lista modelos; um nome completo também serve, digitado, e o nome de outro provedor (como `models/gemini-...`) não serve. Um nome fora da lista é avisado, e a execução falha com a mensagem do provedor se ele não o conhecer.
-Sem modelo na coluna e sem padrão no runner, a execução falha antes de começar, dizendo as duas saídas. O log do
-card mostra o modelo que a execução usou.
+Sem modelo na coluna e sem padrão no provedor, a execução falha antes de começar, dizendo as duas saídas (no
+Claude Code o último recurso é `sonnet`). O log do card mostra o modelo que a execução usou, e a execução guarda o
+provedor.
+
+**Como o runner escolhe o provedor.** O runner anuncia ao server **todos** os provedores dele, cada um com a sua lista
+de modelos; um provedor que falha só mostra o próprio erro. A coluna manda o nome do provedor com o trabalho, e:
+
+1. com `provider` na coluna, é esse. Se ele não estiver configurado neste runner, a execução **falha antes de
+   começar** (sem worktree e sem chamar modelo), dizendo para rodar `osamu provider add <nome>` ou escolher outro;
+2. sem `provider`, mas com um modelo que aparece na última lista de **um só** provedor, é esse provedor;
+3. senão, o provedor padrão (`osamu provider default`).
+
+A flag `--executor claude|runtime` do `osamu runner` continua valendo: força o primeiro provedor daquele tipo em todas as
+execuções, ignorando a coluna.
+
+**Recarregar sem reiniciar.** `osamu provider add|remove|default` e `osamu config set` avisam o runner em segundo plano
+(`SIGHUP`), que relê o `config.json`, troca os provedores e anuncia de novo, e a saída diz
+`The runner reloaded the providers.`. Uma execução em andamento termina com o provedor que já tinha. Se o runner roda
+em primeiro plano, mande o `kill -HUP <pid>` você mesmo. Além disso, o runner anuncia os modelos de novo a cada 6 horas
+enquanto está conectado, e o `osamu init` só oferece reiniciar quando o login muda. A API devolve a lista completa em
+`GET /api/runner/models` (`providers`, com `name`, `type`, `models` e `error`, e `default`), e mantém `executor`,
+`models` e `error` do provedor padrão para telas antigas.
 
 Um card nasce pelo botão **New card**, no alto do quadro, onde você escolhe a coluna. Se ela tiver
 agente, ele começa assim que o card é criado.
@@ -185,7 +206,7 @@ go run ./cmd/osamu init                     # login, provedor e runner, passo a 
 go run ./cmd/osamu config set base-url https://generativelanguage.googleapis.com/v1beta/openai
 go run ./cmd/osamu config set api-key       # a chave é lida da entrada, fora do histórico
 go run ./cmd/osamu config list --models     # confere a chave e mostra os nomes dos modelos
-go run ./cmd/osamu config set model <nome>  # o modelo padrão do runner (opcional: a coluna escolhe o dela)
+go run ./cmd/osamu config set model <nome>  # o modelo padrão do provedor padrão (opcional: a coluna escolhe o dela)
 go run ./cmd/osamu exec --repo /caminho/de/um/repo-de-teste --prompt "Explique este projeto"
 ```
 
@@ -383,11 +404,11 @@ Todo comando funciona sem tela, e os que devolvem dados aceitam `--json` (o `osa
 
 | Comando | O que faz |
 |---|---|
-| `osamu init` | Configura tudo de uma vez, uma vez só, em quatro passos com telas no terminal: **login** (pede a chave, abre a página de chaves e confere no server), **provedores** (adiciona um ou mais provedores, cada um com um nome: Claude Code ou uma API de modelos, cuja chave ele confere listando os modelos; se falhar, oferece tentar de novo, trocar o provedor ou salvar assim mesmo. O provedor padrão é o das colunas sem modelo), **runner** (liga em segundo plano) e **assistentes** (se o `claude` está no PATH e o servidor `osamu` ainda não está registrado nele, pergunta se deve rodar `claude mcp add --scope user osamu -- osamu mcp`; sem o `claude`, só explica como ligar outro assistente). Passo já feito aparece com o valor atual e fica, a menos que você escolha refazer; se o login ou o provedor mudaram e há um runner rodando, oferece reiniciá-lo. Não pede o modelo: cada coluna do board escolhe o seu. Termina com um resumo e as próximas ações: `osamu project add` no clone e configurar a coluna na tela. Sem terminal, com `--yes` ou `--json`, não pergunta: use `--server`, `--key`, `--executor`, `--base-url`, `--api-key`, `--model` (o modelo padrão do runner, opcional) e `--no-runner`. O passo dos assistentes **nunca mexe no Claude Code sem a sua resposta**: com `--yes`, `--json` ou sem terminal ele só mostra o comando, e `--no-mcp` o pula |
+| `osamu init` | Configura tudo de uma vez, uma vez só, em quatro passos com telas no terminal: **login** (pede a chave, abre a página de chaves e confere no server), **provedores** (adiciona um ou mais provedores, cada um com um nome: Claude Code ou uma API de modelos, cuja chave ele confere listando os modelos; se falhar, oferece tentar de novo, trocar o provedor ou salvar assim mesmo. O provedor padrão é o das colunas sem modelo), **runner** (liga em segundo plano) e **assistentes** (se o `claude` está no PATH e o servidor `osamu` ainda não está registrado nele, pergunta se deve rodar `claude mcp add --scope user osamu -- osamu mcp`; sem o `claude`, só explica como ligar outro assistente). Passo já feito aparece com o valor atual e fica, a menos que você escolha refazer; se o login mudou e há um runner rodando, oferece reiniciá-lo; se só os provedores mudaram, o runner os recarrega sozinho. Não pede o modelo: cada coluna do board escolhe o seu. Termina com um resumo e as próximas ações: `osamu project add` no clone e configurar a coluna na tela. Sem terminal, com `--yes` ou `--json`, não pergunta: use `--server`, `--key`, `--executor`, `--base-url`, `--api-key`, `--model` (o modelo padrão do runner, opcional) e `--no-runner`. O passo dos assistentes **nunca mexe no Claude Code sem a sua resposta**: com `--yes`, `--json` ou sem terminal ele só mostra o comando, e `--no-mcp` o pula |
 | `osamu login [--server URL] [--key osu_...]` | Confere a chave no server e a guarda em `~/.osamu/credentials` (0600). Sem `--key`, lê da entrada padrão |
 | `osamu logout` | Apaga a chave guardada aqui. Ela continua valendo até você revogá-la em Settings |
 | `osamu config list --models` | Pergunta ao provedor configurado quais modelos ele tem (`--json` também): serve para conferir a chave e ver o que digitar na coluna |
-| `osamu provider add\|list\|remove\|default\|models` | Gerencia os provedores do runner, cada um com nome. Ex.: `osamu provider add gemini --type gemini` e `osamu provider add claude --type claude-code`; `osamu provider default gemini` troca o padrão. Nesta versão o runner ainda roda todos os cards no provedor padrão; escolher o provedor por coluna vem a seguir |
+| `osamu provider add\|list\|remove\|default\|models` | Gerencia os provedores do runner, cada um com nome. Ex.: `osamu provider add gemini --type gemini` e `osamu provider add claude --type claude-code`; `osamu provider default gemini` troca o padrão. A coluna escolhe o provedor pelo nome, e o runner em segundo plano recarrega a lista na hora, sem reiniciar |
 | `osamu config set\|get\|list` | As chaves antigas (`base-url`, `api-key`, `model`, `executor`) agora atuam no **provedor padrão**; o arquivo `~/.osamu/config.json` (0600) guarda uma lista de provedores, e arquivos do formato antigo migram sozinhos ao serem lidos. O server nunca vê as chaves. `OSAMU_BASE_URL`, `OSAMU_API_KEY`, `OSAMU_MODEL` e `OSAMU_EXECUTOR` valem mais que o arquivo. A flag `--executor` do runner vale mais que a configuração |
 | `osamu project add [pasta]` | Cadastra o repositório e liga o projeto a este clone |
 | `osamu mcp` | Servidor MCP em stdio, para Claude Code, Cursor e outros assistentes (veja abaixo) |

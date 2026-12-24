@@ -78,11 +78,52 @@ func TestRunnerModelsEndpoints(t *testing.T) {
 		Models    []string `json:"models"`
 		Error     string   `json:"error"`
 		UpdatedAt *string  `json:"updated_at"`
+		Providers []any    `json:"providers"`
+		Default   string   `json:"default"`
 	}
 	call(t, srv, "GET", "/api/runner/models", "", 200, &models)
-	if models.Connected || models.Models == nil || len(models.Models) != 0 || models.UpdatedAt != nil {
+	if models.Connected || models.Models == nil || len(models.Models) != 0 || models.UpdatedAt != nil || models.Providers == nil || len(models.Providers) != 0 {
 		t.Errorf("empty = %+v", models)
 	}
 	// Sem runner conectado, pedir a lista de novo é um conflito claro.
 	call(t, srv, "POST", "/api/runner/models/refresh", "", 409, nil)
+}
+
+// A coluna escolhe o provedor pelo nome: ausente mantém, vazio deixa o runner decidir, nome inválido é recusado.
+func TestColumnProvider(t *testing.T) {
+	srv := newServer(t)
+	var board, agent, col id
+	call(t, srv, "POST", "/api/boards", `{"name":"b"}`, 201, &board)
+	call(t, srv, "POST", "/api/agents", `{"name":"dev","instructions":"faça","tools":["read"]}`, 201, &agent)
+	call(t, srv, "POST", fmt.Sprintf("/api/boards/%d/columns", board.ID), `{"name":"Plan"}`, 201, &col)
+
+	type column struct {
+		AgentID  *int64 `json:"agent_id"`
+		Provider string `json:"provider"`
+	}
+	set := func(body string, status int) column {
+		var out column
+		call(t, srv, "PUT", fmt.Sprintf("/api/columns/%d/agent", col.ID), body, status, &out)
+		return out
+	}
+	with := func(provider string) string {
+		return fmt.Sprintf(`{"agent_id":%d,"produces":"","advance":"manual","provider":%q}`, agent.ID, provider)
+	}
+
+	if got := set(with(" gemini-2 "), 200); got.Provider != "gemini-2" {
+		t.Errorf("set = %+v", got)
+	}
+	if got := set(fmt.Sprintf(`{"agent_id":%d,"produces":"","advance":"manual"}`, agent.ID), 200); got.Provider != "gemini-2" {
+		t.Errorf("absent must keep the provider, got %+v", got)
+	}
+	if got := set(with(""), 200); got.Provider != "" {
+		t.Errorf("cleared = %+v", got)
+	}
+	for _, bad := range []string{"Gemini", "two words", "-x", fmt.Sprintf("%033d", 1)} {
+		set(with(bad), 400)
+	}
+	set(with("claude"), 200)
+	if got := set(`{"agent_id":null,"produces":"","advance":"manual"}`, 200); got.AgentID != nil || got.Provider != "" {
+		t.Errorf("without agent = %+v", got)
+	}
 }

@@ -13,15 +13,27 @@ import (
 	"github.com/eduahcb/osamu/internal/runner/worktree"
 )
 
-// ErrNoModel é a mensagem da execução que não tem modelo na coluna nem padrão no runner.
-const ErrNoModel = "no model for this column: choose one in the column settings, or run `osamu config set model <name>` on the runner"
+// ErrNoModel é a mensagem da execução que não tem modelo na coluna nem padrão no provedor.
+const ErrNoModel = "no model for this column: choose one in the column settings, or run `osamu provider add <name> --model <model>` on the runner"
+
+// Choice é o que o worker usa numa execução: quem roda, com que provedor e com que modelo.
+type Choice struct {
+	Provider string // nome do provedor; vazio se o worker não tem provedores nomeados
+	Model    string
+	Executor executor.Executor
+}
 
 type Worker struct {
+	// Choose escolhe o provedor e o modelo de cada execução, a partir do que a coluna pediu.
+	// Um erro dele é a falha da execução, antes de qualquer trabalho.
+	Choose func(provider, model string) (Choice, error)
+	// Executor e DefaultModel valem quando Choose é nil: um executor só e o modelo padrão dele.
 	Executor     executor.Executor
-	Home         string // onde ficam os worktrees
 	DefaultModel string
-	Timeout      time.Duration
-	GH           string // o "gh" do GitHub; vazio usa o do PATH
+
+	Home    string // onde ficam os worktrees
+	Timeout time.Duration
+	GH      string // o "gh" do GitHub; vazio usa o do PATH
 	// Folder acha, nesta máquina, a pasta do clone de um origin (URL normalizada).
 	Folder func(ctx context.Context, origin string) (string, error)
 }
@@ -43,15 +55,16 @@ func (w Worker) Run(ctx context.Context, job protocol.Job, emit func(protocol.Ev
 		return w.publish(ctx, job, emit)
 	}
 
-	// O modelo da coluna vale mais que o padrão do runner. Sem nenhum dos dois, falha aqui,
-	// antes de preparar o worktree e de chamar o provedor com um nome vazio.
-	model := job.Model
-	if model == "" {
-		model = w.DefaultModel
+	// O provedor e o modelo da coluna valem mais que os padrões do runner. Se não der para escolher,
+	// falha aqui, antes de preparar o worktree e de chamar o provedor com um nome vazio.
+	choice, err := w.choose(job)
+	if err != nil {
+		return protocol.Done{Error: err.Error()}
 	}
-	if model == "" {
-		return protocol.Done{Error: ErrNoModel}
+	if choice.Provider != "" {
+		emit(protocol.Event{Kind: protocol.KindProvider, Text: choice.Provider})
 	}
+	model := choice.Model
 	emit(protocol.Event{Kind: protocol.KindModel, Text: model})
 
 	repo, err := w.repo(ctx, job)
@@ -82,7 +95,7 @@ func (w Worker) Run(ctx context.Context, job protocol.Job, emit func(protocol.Ev
 
 	var done protocol.Done
 	document := ""
-	err = w.Executor.Run(ctx, task, func(e executor.Event) {
+	err = choice.Executor.Run(ctx, task, func(e executor.Event) {
 		if e.Kind == executor.KindArtifact {
 			document = e.Text // vai no Done; no log já aparece a chamada da ferramenta
 			return
@@ -114,6 +127,21 @@ func (w Worker) Run(ctx context.Context, job protocol.Job, emit func(protocol.Ev
 		done.Error = err.Error()
 	}
 	return done
+}
+
+// choose decide quem roda o job. Sem Choose, é o executor único do worker.
+func (w Worker) choose(job protocol.Job) (Choice, error) {
+	if w.Choose != nil {
+		return w.Choose(job.Provider, job.Model)
+	}
+	model := job.Model
+	if model == "" {
+		model = w.DefaultModel
+	}
+	if model == "" {
+		return Choice{}, errors.New(ErrNoModel)
+	}
+	return Choice{Model: model, Executor: w.Executor}, nil
 }
 
 // prompt é o pedido: o card. O papel e as skills vão separados.

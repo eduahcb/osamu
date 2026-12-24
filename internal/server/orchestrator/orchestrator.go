@@ -231,9 +231,22 @@ func (o *Orchestrator) control(ctx context.Context, msg protocol.Message) bool {
 	if names == nil {
 		names = []string{}
 	}
-	err := o.store.Queries().SaveRunnerModels(context.WithoutCancel(ctx), db.SaveRunnerModelsParams{
-		Executor: msg.Models.Executor, Models: names, Error: msg.Models.Error,
-	})
+	providers := msg.Models.Providers
+	if providers == nil {
+		providers = []protocol.ProviderModels{}
+	}
+	for i := range providers {
+		if providers[i].Names == nil {
+			providers[i].Names = []string{}
+		}
+	}
+	list, err := json.Marshal(providers)
+	if err == nil {
+		err = o.store.Queries().SaveRunnerModels(context.WithoutCancel(ctx), db.SaveRunnerModelsParams{
+			Executor: msg.Models.Executor, Models: names, Error: msg.Models.Error,
+			Providers: list, DefaultProvider: msg.Models.Default,
+		})
+	}
 	if err != nil {
 		slog.Error("save runner models", "error", err)
 		return true
@@ -256,7 +269,7 @@ func (o *Orchestrator) RequestModels(ctx context.Context) error {
 
 // RunnerModels devolve o que o runner anunciou por último, mesmo que ele tenha caído.
 func (o *Orchestrator) RunnerModels(ctx context.Context) (RunnerModels, error) {
-	out := RunnerModels{Connected: o.RunnerConnected(), Models: []string{}}
+	out := RunnerModels{Connected: o.RunnerConnected(), Models: []string{}, Providers: []ProviderModels{}}
 	row, err := o.store.Queries().GetRunnerModels(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil
@@ -265,20 +278,53 @@ func (o *Orchestrator) RunnerModels(ctx context.Context) (RunnerModels, error) {
 		return out, err
 	}
 	out.Executor, out.Models, out.Error, out.UpdatedAt = row.Executor, row.Models, row.Error, &row.UpdatedAt
+	out.Default = row.DefaultProvider
+	var stored []protocol.ProviderModels // guardado como o runner anunciou
+	if err := json.Unmarshal(row.Providers, &stored); err != nil {
+		return out, fmt.Errorf("read announced providers: %w", err)
+	}
+	for _, p := range stored {
+		out.Providers = append(out.Providers, ProviderModels{Name: p.Name, Type: p.Type, Models: nonNil(p.Names), Error: p.Error})
+	}
 	return out, nil
 }
 
-// RunnerModels é a resposta de GET /api/runner/models.
+// RunnerModels é a resposta de GET /api/runner/models. Executor, Models e Error são os do provedor
+// padrão e existem para telas mais antigas; Providers tem todos.
 type RunnerModels struct {
-	Connected bool       `json:"connected"`
-	Executor  string     `json:"executor"`
-	Models    []string   `json:"models"`
-	Error     string     `json:"error"`
-	UpdatedAt *time.Time `json:"updated_at"` // nulo: o runner nunca anunciou
+	Connected bool             `json:"connected"`
+	Executor  string           `json:"executor"`
+	Models    []string         `json:"models"`
+	Error     string           `json:"error"`
+	Providers []ProviderModels `json:"providers"`
+	Default   string           `json:"default"`    // nome do provedor padrão do runner
+	UpdatedAt *time.Time       `json:"updated_at"` // nulo: o runner nunca anunciou
+}
+
+// ProviderModels são os modelos de um provedor do runner.
+type ProviderModels struct {
+	Name   string   `json:"name"`
+	Type   string   `json:"type"`
+	Models []string `json:"models"`
+	Error  string   `json:"error"`
+}
+
+func nonNil(names []string) []string {
+	if names == nil {
+		return []string{}
+	}
+	return names
 }
 
 func (o *Orchestrator) record(ctx context.Context, runID int64, event protocol.Event) {
-	// O modelo efetivo vai para o registro da execução, não para o log.
+	// O provedor e o modelo efetivos vão para o registro da execução, não para o log.
+	if event.Kind == protocol.KindProvider {
+		if err := o.store.Queries().SetRunProvider(ctx, db.SetRunProviderParams{ID: runID, Provider: event.Text}); err != nil {
+			slog.Error("record provider", "run", runID, "error", err)
+		}
+		o.Changes.Publish()
+		return
+	}
 	if event.Kind == protocol.KindModel {
 		if err := o.store.Queries().SetRunModel(ctx, db.SetRunModelParams{ID: runID, Model: event.Text}); err != nil {
 			slog.Error("record model", "run", runID, "error", err)

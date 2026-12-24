@@ -45,7 +45,7 @@ func buildJob(ctx context.Context, q *db.Queries, row db.GetJobRow) (*protocol.J
 		Produces: row.Produces, Feedback: row.Feedback,
 		RunID: row.RunID, CardID: row.CardID, Origin: row.Origin,
 		Title: row.Title, Description: row.Description,
-		Instructions: agent.Instructions, Model: row.Model, Tools: agent.Tools,
+		Instructions: agent.Instructions, Provider: row.Provider, Model: row.Model, Tools: agent.Tools,
 	}
 	for _, d := range docs {
 		job.Artifacts = append(job.Artifacts, protocol.Artifact{Name: d.Name, Content: d.Content})

@@ -17,12 +17,16 @@ type ColumnConfig struct {
 	AgentID  *int64  `json:"agent_id"` // nil: coluna sem agente
 	Produces string  `json:"produces"` // documento que a etapa entrega; vazio: nenhum
 	Advance  string  `json:"advance"`  // manual, approval ou auto
+	Provider *string `json:"provider"` // nome do provedor no runner; ausente mantém o atual; vazio: o runner decide
 	Model    *string `json:"model"`    // ausente mantém o atual; vazio usa o padrão do runner
 }
 
 const maxModelName = 200
 
 // O nome é um título, como "Plano". Ele vai para a URL e para o contexto do modelo.
+// O nome do provedor segue a regra do `osamu provider add`: é o nome que o dono do runner escolheu.
+var providerName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+
 var artifactName = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,63}$`)
 
 func (s *Service) SetColumnConfig(ctx context.Context, id int64, config ColumnConfig) (db.BoardColumn, error) {
@@ -33,6 +37,13 @@ func (s *Service) SetColumnConfig(ctx context.Context, id int64, config ColumnCo
 			return db.BoardColumn{}, fmt.Errorf("%w: model must be a name without spaces, up to %d characters", ErrInvalid, maxModelName)
 		}
 		config.Model = &name
+	}
+	if config.Provider != nil {
+		name := strings.TrimSpace(*config.Provider)
+		if name != "" && !providerName.MatchString(name) {
+			return db.BoardColumn{}, fmt.Errorf("%w: provider must be lowercase letters, digits and dashes, up to 32 characters", ErrInvalid)
+		}
+		config.Provider = &name
 	}
 	if config.Advance == "" {
 		config.Advance = "manual"
@@ -47,8 +58,12 @@ func (s *Service) SetColumnConfig(ctx context.Context, id int64, config ColumnCo
 	if config.Model != nil {
 		model = pgtype.Text{String: *config.Model, Valid: true}
 	}
+	provider := pgtype.Text{} // nulo: manter o provedor da coluna
+	if config.Provider != nil {
+		provider = pgtype.Text{String: *config.Provider, Valid: true}
+	}
 	out, err := s.store.Queries().SetColumnAgent(ctx, db.SetColumnAgentParams{
-		ID: id, AgentID: config.AgentID, Produces: config.Produces, Advance: config.Advance, Model: model,
+		ID: id, AgentID: config.AgentID, Produces: config.Produces, Advance: config.Advance, Model: model, Provider: provider,
 	})
 	if hasCode(err, foreignKeyViolation) {
 		return db.BoardColumn{}, fmt.Errorf("%w: unknown agent", ErrInvalid)

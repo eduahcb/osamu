@@ -173,7 +173,7 @@ func TestInitFirstRunAsksEveryStep(t *testing.T) {
 	}
 }
 
-func TestInitRerunKeepsWhatWorksAndRestartsTheRunnerWhenTheProviderChanges(t *testing.T) {
+func TestInitRerunKeepsWhatWorksAndReloadsTheRunnerWhenTheProviderChangesAndRestartsItWhenTheLoginDoes(t *testing.T) {
 	isolate(t)
 	srv := loggedIn(t)
 	model := fakeModel(t)
@@ -198,34 +198,60 @@ func TestInitRerunKeepsWhatWorksAndRestartsTheRunnerWhenTheProviderChanges(t *te
 		t.Fatalf("again = %+v, %v", again, err)
 	}
 
-	// Acrescentando um provedor e fazendo dele o padrão: pergunta se reinicia, e reinicia com outro processo.
+	// Acrescentando um provedor e fazendo dele o padrão: o runner recarrega, sem reiniciar (mesmo processo).
 	s, out := initStreams()
-	script := &tui.Script{Answers: []string{"keep", "add", "runtime", "custom", model.URL + "/v1", "chave-nova", "", "n", "api-2", "y"}}
+	script := &tui.Script{Answers: []string{"keep", "add", "runtime", "custom", model.URL + "/v1", "chave-nova", "", "n", "api-2"}}
 	changed, err := runInit(context.Background(), s, script, initOptions{interactive: true}, false)
 	if err != nil {
 		t.Fatalf("change: %v\n%s", err, out)
 	}
-	if changed.Runner != "restarted" || changed.PID == first.PID || changed.Default != "api-2" || len(changed.Providers) != 2 {
+	if changed.Runner != "reloaded" || changed.PID != first.PID || changed.Default != "api-2" || len(changed.Providers) != 2 {
 		t.Fatalf("changed = %+v (first pid %d)", changed, first.PID)
 	}
-	for _, q := range []string{"Which provider do columns without a model use?", "The settings changed. Restart the runner to use them?"} {
+	for _, q := range []string{"Which provider do columns without a model use?"} {
 		if !contains(script.Asked, q) {
 			t.Fatalf("asked = %v", script.Asked)
 		}
 	}
+	if contains(script.Asked, "The login changed. Restart the runner to use it?") {
+		t.Fatalf("a provider change must not ask to restart: %v", script.Asked)
+	}
+	// O runner de verdade recebeu o SIGHUP e continua de pé.
+	waitLog(t, "runner: reloaded 2 providers")
 	saved, _ := LoadSettings()
 	if saved.Providers[0].Model != "modelo-a" || saved.Providers[0].APIKey != "k" || saved.Providers[1].APIKey != "chave-nova" {
 		t.Fatalf("settings = %+v (the first provider keeps its key and model)", saved)
 	}
 	_ = srv
 
-	// Recusar o reinício deixa o runner antigo e avisa.
+	// Entrar de novo (outra sessão) pergunta se reinicia; recusar deixa o runner antigo e avisa.
 	s, out = initStreams()
-	script = &tui.Script{Answers: []string{"keep", "add", "claude", "", "n", "claude", "n"}}
+	script = &tui.Script{Answers: []string{"again", srv.URL, goodKey, "keep", "n"}}
 	kept, err := runInit(context.Background(), s, script, initOptions{interactive: true}, false)
 	if err != nil || kept.Runner != "already-running" || kept.PID != changed.PID || !strings.Contains(plainText(out.String()), "keeps the old settings") {
-		t.Fatalf("kept = %+v, %v\n%s", kept, err, out)
+		t.Fatalf("kept = %+v, %v\n%s\n%v", kept, err, out, script.Asked)
 	}
+
+	// Aceitar reinicia, com outro processo.
+	s, out = initStreams()
+	script = &tui.Script{Answers: []string{"again", srv.URL, goodKey, "keep", "y"}}
+	restarted, err := runInit(context.Background(), s, script, initOptions{interactive: true}, false)
+	if err != nil || restarted.Runner != "restarted" || restarted.PID == changed.PID {
+		t.Fatalf("restarted = %+v, %v\n%s\n%v", restarted, err, out, script.Asked)
+	}
+}
+
+// waitLog espera o log do runner em segundo plano ter a linha.
+func waitLog(t *testing.T, line string) {
+	t.Helper()
+	home, _ := Home()
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		if data, _ := os.ReadFile(logPath(home)); strings.Contains(string(data), line) {
+			return
+		}
+	}
+	data, _ := os.ReadFile(logPath(home))
+	t.Fatalf("the runner log never had %q:\n%s", line, data)
 }
 
 func contains(list []string, item string) bool {
@@ -435,7 +461,7 @@ func TestRunnerModelLister(t *testing.T) {
 	ctx := context.Background()
 
 	// Sem provedor configurado: o motivo vai no anúncio, e o runner continua conectado.
-	list, err := (&agentFlags{}).modelLister()
+	list, err := announcer(&agentFlags{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -446,7 +472,7 @@ func TestRunnerModelLister(t *testing.T) {
 	if err := SaveSettings(Settings{LegacyBaseURL: model.URL + "/v1", LegacyAPIKey: "k"}); err != nil {
 		t.Fatal(err)
 	}
-	list, _ = (&agentFlags{}).modelLister()
+	list, _ = announcer(&agentFlags{})
 	if got := list(ctx); got.Error != "" || strings.Join(got.Names, ",") != "modelo-a,modelo-b" {
 		t.Errorf("with a provider = %+v", got)
 	}
@@ -459,13 +485,13 @@ func TestRunnerModelLister(t *testing.T) {
 	if err := SaveSettings(Settings{Providers: []Provider{{Name: "api", Type: TypeAPI, BaseURL: broken.URL + "/v1", APIKey: "k"}}}); err != nil {
 		t.Fatal(err)
 	}
-	list, _ = (&agentFlags{}).modelLister()
+	list, _ = announcer(&agentFlags{})
 	if got := list(ctx); got.Error == "" || len(got.Names) != 0 {
 		t.Errorf("with a broken provider = %+v", got)
 	}
 
 	// No executor claude a lista é fixa, e o provedor configurado não conta.
-	list, _ = (&agentFlags{engine: "claude"}).modelLister()
+	list, _ = announcer(&agentFlags{engine: "claude"})
 	got := list(ctx)
 	if got.Executor != "claude" || strings.Join(got.Names, ",") != "sonnet,opus,haiku" || got.Error != "" {
 		t.Errorf("claude = %+v", got)
@@ -479,7 +505,7 @@ func TestRunnerModelLister(t *testing.T) {
 	if err := SaveSettings(Settings{LegacyExecutor: "claude", LegacyBaseURL: model.URL + "/v1", LegacyAPIKey: "k"}); err != nil {
 		t.Fatal(err)
 	}
-	list, _ = (&agentFlags{}).modelLister()
+	list, _ = announcer(&agentFlags{})
 	if got := list(ctx); got.Executor != "claude" || strings.Join(got.Names, ",") != "sonnet,opus,haiku" {
 		t.Errorf("claude from the settings = %+v", got)
 	}

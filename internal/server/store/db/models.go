@@ -73,6 +73,7 @@ type BoardColumn struct {
 	Produces  string    `json:"produces"`
 	Advance   string    `json:"advance"`
 	Model     string    `json:"model"`
+	Provider  string    `json:"provider"`
 }
 
 type Card struct {
@@ -114,6 +115,7 @@ type Run struct {
 	Kind         string          `json:"kind"`
 	InputTokens  int32           `json:"input_tokens"`
 	OutputTokens int32           `json:"output_tokens"`
+	Provider     string          `json:"provider"`
 }
 
 type RunEvent struct {
@@ -124,11 +126,13 @@ type RunEvent struct {
 }
 
 type RunnerModel struct {
-	ID        bool      `json:"id"`
-	Executor  string    `json:"executor"`
-	Models    []string  `json:"models"`
-	Error     string    `json:"error"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID              bool            `json:"id"`
+	Executor        string          `json:"executor"`
+	Models          []string        `json:"models"`
+	Error           string          `json:"error"`
+	UpdatedAt       time.Time       `json:"updated_at"`
+	Providers       json.RawMessage `json:"providers"`
+	DefaultProvider string          `json:"default_provider"`
 }
 
 type Session struct {

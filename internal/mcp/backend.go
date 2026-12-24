@@ -43,6 +43,7 @@ type Column struct {
 	Name     string `json:"name"`
 	Position int    `json:"position"`
 	AgentID  *int64 `json:"agent_id"`
+	Provider string `json:"provider"`
 	Model    string `json:"model"`
 	Produces string `json:"produces"`
 	Advance  string `json:"advance"`
