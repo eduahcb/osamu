@@ -9,7 +9,9 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,13 +31,16 @@ type initOptions struct {
 
 // initResult é o resumo do que ficou configurado.
 type initResult struct {
-	Server   string `json:"server"`
-	User     me     `json:"user"`
-	Executor string `json:"executor"`
-	BaseURL  string `json:"base_url,omitempty"`
-	Model    string `json:"model,omitempty"`
-	Runner   string `json:"runner"` // connected, already-running, restarted, skipped
-	PID      int    `json:"pid,omitempty"`
+	Server string `json:"server"`
+	User   me     `json:"user"`
+	// Executor, BaseURL e Model são os do provedor padrão (o formato de antes, de um provedor só).
+	Executor  string         `json:"executor"`
+	BaseURL   string         `json:"base_url,omitempty"`
+	Model     string         `json:"model,omitempty"`
+	Providers []providerJSON `json:"providers"`
+	Default   string         `json:"default"`
+	Runner    string         `json:"runner"` // connected, already-running, restarted, skipped
+	PID       int            `json:"pid,omitempty"`
 	// MCP: connected, already-connected, manual (Claude Code ausente ou falhou) ou skipped
 	MCP string `json:"mcp"`
 }
@@ -82,7 +87,7 @@ func initCmd(s streams) *cobra.Command {
 		Short: "Set up Osamu once: sign in, choose who runs the agents, start the runner and connect Claude Code",
 		Long: "Walks you through the four steps that make Osamu work on this machine:\n" +
 			"  1. sign in with an API key (created in Settings on the web app);\n" +
-			"  2. choose who runs the agents: a model API (Gemini, OpenAI, Ollama...) or Claude Code;\n" +
+			"  2. add the providers that run the agents: model APIs (Gemini, OpenAI, Ollama...) and Claude Code;\n" +
 			"  3. start the runner in the background;\n" +
 			"  4. connect Claude Code to your boards over MCP (asks first; see `osamu mcp`).\n" +
 			"A step that is already done is shown and kept unless you choose to redo it.\n" +
@@ -110,10 +115,10 @@ func initCmd(s streams) *cobra.Command {
 	f := cmd.Flags()
 	f.StringVar(&o.server, "server", "", "server address (default: the saved one, else "+DefaultServer+")")
 	f.StringVar(&o.key, "key", "", "API key (osu_...); without it the key is asked or kept")
-	f.StringVar(&o.executor, "executor", "", "who runs the agents: runtime or claude")
-	f.StringVar(&o.baseURL, "base-url", "", "address of an OpenAI-compatible API (runtime executor)")
-	f.StringVar(&o.apiKey, "api-key", "", "the model provider's API key (runtime executor)")
-	f.StringVar(&o.model, "model", "", "the runner's default model, for columns that choose none (optional)")
+	f.StringVar(&o.executor, "executor", "", "the default provider: claude (Claude Code) or runtime (a model API)")
+	f.StringVar(&o.baseURL, "base-url", "", "add a model API provider at this OpenAI-compatible address (it becomes the default)")
+	f.StringVar(&o.apiKey, "api-key", "", "the model API provider's key")
+	f.StringVar(&o.model, "model", "", "the default provider's default model, for columns that choose none (optional)")
 	f.BoolVar(&o.noRunner, "no-runner", false, "do not start the runner")
 	f.BoolVar(&o.noMCP, "no-mcp", false, "do not offer to connect Claude Code over MCP")
 	f.BoolVarP(&yes, "yes", "y", false, "do not ask anything: use the flags and what is already saved")
@@ -169,14 +174,19 @@ func runInit(ctx context.Context, s streams, p tui.Prompter, o initOptions, quie
 	}
 	res.Server, res.User = creds.Server, who
 
-	rep.step(2, "Agents")
+	rep.step(2, "Providers")
 	saved, modelChanged, err := providerStep(ctx, p, rep, o)
 	if err != nil {
 		return res, err
 	}
-	res.Executor, res.BaseURL, res.Model = withDefault(saved.Executor, "runtime"), saved.BaseURL, saved.Model
-	if res.Executor == "claude" {
-		res.BaseURL = ""
+	d, _ := saved.DefaultProvider()
+	res.Executor, res.BaseURL, res.Model, res.Default = "runtime", d.BaseURL, d.Model, d.Name
+	if d.IsClaude() {
+		res.Executor = "claude"
+	}
+	res.Providers = []providerJSON{}
+	for _, pr := range saved.Providers {
+		res.Providers = append(res.Providers, providerJSON{Name: pr.Name, Type: pr.Type, BaseURL: pr.BaseURL, APIKey: mask(pr.APIKey), Model: pr.Model, Default: pr.Name == d.Name})
 	}
 
 	rep.step(3, "Runner")
@@ -191,7 +201,7 @@ func runInit(ctx context.Context, s streams, p tui.Prompter, o initOptions, quie
 	rep.print("")
 	rep.print(titleStyle.Render("All set"))
 	rep.print(fmt.Sprintf("  Signed in   %s at %s", who.Name, creds.Server))
-	rep.print(fmt.Sprintf("  Agents      %s", describeModel(saved)))
+	rep.print(fmt.Sprintf("  Providers   %s", describeProviders(saved)))
 	rep.print(fmt.Sprintf("  Runner      %s", describeRunner(res)))
 	rep.print(fmt.Sprintf("  Assistants  %s", describeMCP(res)))
 	rep.print("")
@@ -338,8 +348,8 @@ func showKeyHelp(ctx context.Context, rep reporter, server string) {
 
 // ---- passo 2: quem executa os agentes ----
 
-// providerStep decide o executor e, no runtime, o provedor e a chave. O modelo não é escolhido aqui:
-// cada coluna do board escolhe o seu, e o `model` salvo é só o padrão do runner (`config set model`).
+// providerStep monta a lista de provedores. O modelo não é escolhido aqui: cada coluna do board
+// escolhe provedor e modelo, e o `model` de cada provedor é só o padrão dele.
 func providerStep(ctx context.Context, p tui.Prompter, rep reporter, o initOptions) (Settings, bool, error) {
 	saved, err := LoadSettings()
 	if err != nil {
@@ -353,74 +363,169 @@ func providerStep(ctx context.Context, p tui.Prompter, rep reporter, o initOptio
 
 	// Pelas flags: sem perguntar nada, e sem rede.
 	if o.executor != "" || o.baseURL != "" || o.apiKey != "" || o.model != "" {
-		next := saved
-		if o.executor != "" {
-			next.Executor = o.executor
-		}
-		if o.baseURL != "" {
-			next.BaseURL = o.baseURL
-		}
-		if o.apiKey != "" {
-			next.APIKey = o.apiKey
-		}
-		if o.model != "" {
-			next.Model = o.model
-		}
-		if err := checkExecutor(next.Executor); err != nil {
+		next, err := providersFromFlags(saved, o)
+		if err != nil {
 			return saved, false, err
-		}
-		if next.Executor != "claude" {
-			if next.BaseURL == "" {
-				return saved, false, errors.New("the runtime executor needs a provider: pass --base-url (and --api-key), or --executor claude")
-			}
-			if err := validateBaseURL(next.BaseURL); err != nil {
-				return saved, false, fmt.Errorf("--base-url: %w", err)
-			}
 		}
 		return finishProvider(rep, saved, next)
 	}
 
-	configured := saved.Executor == "claude" || saved.BaseURL != ""
-	if configured {
-		choice, err := p.Select("Agents run on "+describeModel(saved), []tui.Option{
-			{Label: "Keep it", Value: "keep"},
-			{Label: "Change it", Value: "change"},
-		}, tui.SelectOptions{Selected: "keep"})
+	next := saved.clone()
+	if len(saved.Providers) > 0 {
+		options := []tui.Option{
+			{Label: "Keep them", Value: "keep"},
+			{Label: "Add a provider", Value: "add", Hint: "Claude Code or a model API, next to the ones you have"},
+		}
+		if len(saved.Providers) > 1 {
+			options = append(options, tui.Option{Label: "Choose the default", Value: "default"})
+		}
+		choice, err := p.Select("Providers: "+describeProviders(saved), options, tui.SelectOptions{Selected: "keep"})
 		if err != nil && !errors.Is(err, tui.ErrNoTerminal) {
 			return saved, false, err
 		}
 		if err != nil || choice == "keep" {
-			rep.ok("Agents run on %s", describeModel(saved))
+			rep.ok("Providers: %s", describeProviders(saved))
 			return saved, false, nil
+		}
+		if choice == "default" {
+			if next.Default, err = askDefault(p, next); err != nil {
+				return saved, false, err
+			}
+			return finishProvider(rep, saved, next)
 		}
 	} else if !o.interactive {
 		return saved, false, errors.New("no provider configured: pass --executor claude, or --base-url (and --api-key)")
 	}
 
+	for {
+		added, err := askNewProvider(ctx, p, rep, next)
+		if err != nil {
+			return saved, false, err
+		}
+		next.put(added)
+		more, err := p.Confirm("Add another provider?", false)
+		if err != nil {
+			return saved, false, err
+		}
+		if !more {
+			break
+		}
+	}
+	if len(next.Providers) > 1 {
+		if next.Default, err = askDefault(p, next); err != nil {
+			return saved, false, err
+		}
+	}
+	return finishProvider(rep, saved, next)
+}
+
+// askNewProvider pergunta o tipo, o endereço e a chave (numa API, conferidos) e o nome.
+func askNewProvider(ctx context.Context, p tui.Prompter, rep reporter, cur Settings) (Provider, error) {
 	engine, err := p.Select("Who runs the agents?", []tui.Option{
 		{Label: "A model API", Value: "runtime", Hint: "Gemini, OpenAI, Ollama or any OpenAI-compatible API"},
 		{Label: "Claude Code", Value: "claude", Hint: "uses the claude CLI, which signs in by itself"},
-	}, tui.SelectOptions{Selected: withDefault(saved.Executor, "runtime")})
+	}, tui.SelectOptions{Selected: "runtime"})
 	if err != nil {
-		return saved, false, err
+		return Provider{}, err
 	}
-	next := saved
-	next.Executor = engine
+	np := Provider{Type: TypeClaude}
+	suggested := "claude"
 	if engine == "claude" {
 		if !claudeInstalled() {
 			rep.warn("The claude command was not found in your PATH. Install Claude Code before running cards.")
 		}
-		return finishProvider(rep, saved, next)
+	} else {
+		if np, err = askAPI(p, Provider{}); err != nil {
+			return Provider{}, err
+		}
+		var checked string
+		if np, checked, err = checkProvider(ctx, p, np); err != nil {
+			return Provider{}, err
+		}
+		rep.note("%s", capitalize(checked))
+		suggested = nameFor(np.BaseURL)
 	}
-	if next, err = askProvider(p, next); err != nil {
-		return saved, false, err
+	np.Name, err = p.Input("Name of this provider", tui.InputOptions{
+		Default: cur.freeName(suggested),
+		Help:    "Board columns choose the provider by this name",
+		Validate: func(v string) error {
+			if err := checkProviderName(v); err != nil {
+				return err
+			}
+			if _, taken := cur.find(v); taken {
+				return fmt.Errorf("there is already a provider %q", v)
+			}
+			return nil
+		},
+	})
+	return np, err
+}
+
+// askDefault pergunta qual provedor vale para as colunas que não escolhem um.
+func askDefault(p tui.Prompter, s Settings) (string, error) {
+	options := make([]tui.Option, len(s.Providers))
+	for i, pr := range s.Providers {
+		options[i] = tui.Option{Label: pr.Name, Value: pr.Name, Hint: describeProvider(pr)}
 	}
-	next, checked, err := checkProvider(ctx, p, next)
-	if err != nil {
-		return saved, false, err
+	d, _ := s.DefaultProvider()
+	return p.Select("Which provider do columns without a model use?", options, tui.SelectOptions{Selected: d.Name})
+}
+
+// providersFromFlags aplica as flags de antes à lista: --executor claude põe o Claude Code como
+// padrão; --base-url acrescenta (ou atualiza) uma API, que vira o padrão; --model é o modelo padrão
+// do provedor padrão.
+func providersFromFlags(saved Settings, o initOptions) (Settings, error) {
+	next := saved.clone()
+	if err := checkExecutor(o.executor); err != nil {
+		return saved, err
 	}
-	rep.note("%s", capitalize(checked))
-	return finishProvider(rep, saved, next)
+	if o.baseURL != "" {
+		if err := validateBaseURL(o.baseURL); err != nil {
+			return saved, fmt.Errorf("--base-url: %w", err)
+		}
+		api := Provider{Name: next.freeName(nameFor(o.baseURL)), Type: TypeAPI}
+		for _, pr := range next.Providers {
+			if !pr.IsClaude() && pr.BaseURL == o.baseURL {
+				api = pr
+			}
+		}
+		api.BaseURL = o.baseURL
+		if o.apiKey != "" {
+			api.APIKey = o.apiKey
+		}
+		next.put(api)
+		next.Default = api.Name
+	} else if o.apiKey != "" {
+		i := slices.IndexFunc(next.Providers, func(p Provider) bool { return !p.IsClaude() })
+		if d, ok := next.DefaultProvider(); ok && !d.IsClaude() {
+			i, _ = next.find(d.Name)
+		}
+		if i < 0 {
+			return saved, errors.New("--api-key needs a model API provider: pass --base-url too")
+		}
+		next.Providers[i].APIKey = o.apiKey
+	}
+	switch o.executor {
+	case "claude":
+		if err := setSetting(&next, "executor", "claude"); err != nil {
+			return saved, err
+		}
+	case "runtime":
+		if o.baseURL == "" {
+			if err := setSetting(&next, "executor", "runtime"); err != nil {
+				return saved, errors.New("the runtime executor needs a provider: pass --base-url (and --api-key), or --executor claude")
+			}
+		}
+	}
+	if len(next.Providers) == 0 {
+		return saved, errors.New("no provider configured: pass --executor claude, or --base-url (and --api-key)")
+	}
+	if o.model != "" {
+		d, _ := next.DefaultProvider()
+		d.Model = o.model
+		next.put(d)
+	}
+	return next, nil
 }
 
 func capitalize(s string) string {
@@ -430,19 +535,16 @@ func capitalize(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// finishProvider grava a escolha, se mudou algo, e diz o que ficou.
+// finishProvider grava a lista, se mudou algo, e diz o que ficou.
 func finishProvider(rep reporter, before, after Settings) (Settings, bool, error) {
-	after.Executor = withDefault(after.Executor, "runtime")
-	was := before
-	was.Executor = withDefault(was.Executor, "runtime")
-	if after == was {
-		rep.ok("Agents run on %s", describeModel(after))
+	if reflect.DeepEqual(before.Providers, after.Providers) && before.Default == after.Default {
+		rep.ok("Providers: %s", describeProviders(after))
 		return after, false, nil
 	}
 	if err := SaveSettings(after); err != nil {
 		return before, false, err
 	}
-	rep.ok("Agents run on %s", describeModel(after))
+	rep.ok("Providers: %s", describeProviders(after))
 	return after, true, nil
 }
 
