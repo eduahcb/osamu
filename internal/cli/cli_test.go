@@ -110,7 +110,7 @@ func isolate(t *testing.T) string {
 	t.Helper()
 	home := filepath.Join(t.TempDir(), "osamu-home")
 	t.Setenv("OSAMU_HOME", home)
-	for _, k := range []string{"OSAMU_BASE_URL", "OSAMU_API_KEY", "OSAMU_MODEL"} {
+	for _, k := range []string{"OSAMU_BASE_URL", "OSAMU_API_KEY", "OSAMU_MODEL", "OSAMU_EXECUTOR"} {
 		t.Setenv(k, "")
 	}
 	// O init oferece ligar o Claude Code: nos testes ele não existe, e nada mexe no de quem testa.
