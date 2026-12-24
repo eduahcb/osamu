@@ -211,13 +211,16 @@ test('o modelo é da coluna: o mesmo agente, um modelo em cada board', async ({
 	await page.getByRole('button', { name: 'Configure Doing' }).click();
 	await dialog.getByRole('combobox', { name: /^Agent/ }).selectOption({ label: dev.name });
 	await expect(dialog.getByLabel('Model')).toHaveAttribute('placeholder', 'Runner default');
-	await expect(dialog.getByRole('button', { name: 'Refresh models' })).toBeDisabled();
+	// Sem runner conectado, a lista não oferece o "Refresh list".
+	await dialog.getByLabel('Model').click();
+	await expect(dialog.getByRole('option', { name: 'Refresh list' })).toHaveCount(0);
 	// Se um teste anterior já conectou um runner, mostra a última lista; senão, pede o nome.
 	await expect(dialog.getByText(/No runner (is connected|has connected yet)/)).toBeVisible();
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 
 	// Com o runner, a lista do provedor aparece; o modelo fica na coluna de cada board.
 	await startRunner();
+	const { default: provider } = await api('GET', '/runner/models');
 	for (const [{ id }, model] of [
 		[first, 'forte'],
 		[second, '']
@@ -245,35 +248,57 @@ test('o modelo é da coluna: o mesmo agente, um modelo em cada board', async ({
 	await page.goto(`/boards/${first.id}`);
 	await page.getByRole('button', { name: 'Configure Doing' }).click();
 	const field = dialog.getByRole('combobox', { name: 'Model' });
-	const options = dialog.getByRole('listbox', { name: 'Model' }).getByRole('option');
+	const list = dialog.getByRole('listbox', { name: 'Model' });
+	const refresh = list.getByRole('option', { name: /^(Refresh list|Asking the runner)/ });
+	const options = list.getByRole('option').filter({ hasNotText: /^(Refresh list|Asking)/ });
 	await expect(field).toHaveValue('forte');
 	await field.click();
 	await expect(options).toHaveText(['falso', 'forte']);
 	await expect(options.filter({ hasText: 'forte' })).toHaveAttribute('aria-selected', 'true');
+	await expect(refresh).toHaveText('Refresh list'); // o último item da lista
 	await field.press('Escape'); // fecha só a lista, não o diálogo
 	await expect(options).toHaveCount(0);
 	await expect(dialog).toBeVisible();
 	await field.press('ArrowDown'); // abre de novo, com a opção atual em foco
+	await field.press('ArrowDown'); // o "Refresh list" também se alcança pelo teclado
 	await field.press('ArrowDown'); // dá a volta, para a primeira
 	await field.press('Enter'); // escolhe a opção em foco, sem enviar o formulário
-	await expect(field).toHaveValue('falso');
+	await expect(field).toHaveValue(`${provider} › falso`);
 	await expect(dialog).toBeVisible();
 	await field.fill('for');
-	await expect(options).toHaveText(['forte']);
+	await expect(options).toHaveText([/forte/]);
 	await options.first().click();
-	await expect(field).toHaveValue('forte');
+	await expect(field).toHaveValue(`${provider} › forte`);
 	await field.fill('inventado'); // um nome fora da lista também vale
 	await expect(options).toHaveCount(0);
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 	await page.goto(`/boards/${second.id}`);
 
-	// Um modelo fora da lista é avisado, e "Refresh models" pede a lista de novo.
+	// Um modelo fora da lista é avisado, e "Refresh list" (no fim da lista) pede a lista de novo.
 	await page.getByRole('button', { name: 'Configure Doing' }).click();
 	await dialog.getByLabel('Model').fill('inventado');
-	await expect(dialog.getByText('"inventado" is not in the runner list')).toBeVisible();
-	await dialog.getByRole('button', { name: 'Refresh models' }).click();
-	await expect(dialog.getByRole('button', { name: 'Refresh models' })).toBeEnabled();
+	await expect(dialog.getByText('"inventado" is not in any provider list')).toBeVisible();
+	await refresh.click();
+	await expect(refresh).toHaveText('Refresh list');
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+	// Escolher da lista guarda provedor e modelo: o resumo da coluna mostra `provedor › modelo`.
+	await page.getByRole('button', { name: 'Configure Doing' }).click();
+	await dialog.getByLabel('Model').click();
+	await expect(list.getByText(`${provider} (default)`)).toBeVisible();
+	await options.filter({ hasText: 'falso' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(
+		page.getByRole('button', { name: /^Configure Doing/ }).getByText(`${provider} › falso`)
+	).toBeVisible();
+	await api('PUT', `/columns/${second.ids.Doing}/agent`, {
+		agent_id: dev.id,
+		produces: '',
+		advance: 'manual',
+		provider: '',
+		model: ''
+	});
 
 	// A execução usa o modelo da coluna do board, e o log diz qual foi (o padrão do runner, se vazio).
 	for (const [{ id, ids }, shown] of [
@@ -287,7 +312,7 @@ test('o modelo é da coluna: o mesmo agente, um modelo em cada board', async ({
 		await page.goto(`/boards/${id}`);
 		await page.getByRole('button', { name: 'Open' }).click();
 		await dialog.getByRole('tab', { name: 'Log' }).click();
-		await expect(dialog.getByText(`Model ${shown}`)).toBeVisible();
+		await expect(dialog.getByText(`Model ${provider} › ${shown}`)).toBeVisible();
 		await page.keyboard.press('Escape');
 		expect(card.id).toBeGreaterThan(0);
 	}

@@ -132,20 +132,20 @@ Cada coluna é configurada à parte, em **Configure**. O Osamu não conhece nome
 | Opção | O que faz |
 |---|---|
 | Agent | quem roda quando o card entra. Sem agente, o card só fica ali |
-| Provider | o provedor (pelo nome que você deu no `osamu provider add`) que roda o agente **nesta coluna**. Vazio deixa o runner escolher (veja abaixo) |
-| Model | o modelo que o agente usa **nesta coluna**. Vazio usa o padrão do provedor (`osamu provider add <nome> --model <modelo>`) |
+| Model | o provedor e o modelo que o agente usa **nesta coluna**, numa lista só: um grupo por provedor (o nome que você deu no `osamu provider add`, com `(default)` no padrão e o tipo: Claude Code ou model API) e, embaixo, os modelos dele. Escolher um item guarda os dois e o resumo da coluna mostra `provedor › modelo`. Digitar um nome livre guarda só o modelo, e o runner decide o provedor (veja abaixo). Vazio usa o padrão do runner |
 | Produces | título do documento que o agente preenche (opcional) |
 | When the agent finishes | ficar, esperar sua aprovação ou avançar sozinho (modo autônomo) |
 
 O modelo é da coluna, não do agente: o mesmo agente pode rodar em vários boards, cada coluna com um modelo
 (mais forte para planejar, mais barato para implementar), e trocá-lo vale para os próximos cards. A lista
 vem do seu runner: ao conectar, ele pergunta ao provedor quais modelos tem e os anuncia ao server, que a guarda
-(`GET /api/runner/models`). O botão **Refresh models** pede a lista de novo, sem reiniciar o runner. Sem runner
+(`GET /api/runner/models`). O último item da lista, **Refresh list**, pede a lista de novo, sem reiniciar o runner (some sem runner conectado). Sem runner
 conectado, a tela mostra a última lista; se o provedor falhar, mostra o motivo, e em todo caso o nome pode ser
-digitado. No executor `claude` a lista é fixa (`sonnet`, `opus` e `haiku`, os apelidos do `claude --model`), porque o Claude Code não lista modelos; um nome completo também serve, digitado, e o nome de outro provedor (como `models/gemini-...`) não serve. Um nome fora da lista é avisado, e a execução falha com a mensagem do provedor se ele não o conhecer.
+digitado. No executor `claude` a lista é fixa (`sonnet`, `opus` e `haiku`, os apelidos do `claude --model`), porque o Claude Code não lista modelos; um nome completo também serve, digitado, e o nome de outro provedor (como `models/gemini-...`) não serve. A tela avisa se o provedor da coluna não está no runner (a execução falha até você rodar `osamu provider add <nome>`), se ele
+deu erro ao listar, e se o modelo não está em nenhuma lista; sem provedor escolhido e com o modelo em dois provedores, ela
+diz que o padrão será usado. Um nome fora da lista é avisado, e a execução falha com a mensagem do provedor se ele não o conhecer.
 Sem modelo na coluna e sem padrão no provedor, a execução falha antes de começar, dizendo as duas saídas (no
-Claude Code o último recurso é `sonnet`). O log do card mostra o modelo que a execução usou, e a execução guarda o
-provedor.
+Claude Code o último recurso é `sonnet`). O log do card mostra o provedor e o modelo que a execução usou (`Model provedor › modelo`).
 
 **Como o runner escolhe o provedor.** O runner anuncia ao server **todos** os provedores dele, cada um com a sua lista
 de modelos; um provedor que falha só mostra o próprio erro. A coluna manda o nome do provedor com o trabalho, e:

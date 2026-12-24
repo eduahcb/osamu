@@ -7,6 +7,7 @@
 	import ConfirmDialog from '#lib/components/confirm-dialog.svelte';
 	import MarkdownField from '#lib/components/editor/markdown-field.svelte';
 	import UnsavedGuard from '#lib/components/editor/unsaved-guard.svelte';
+	import { formatChoice } from '#lib/combobox.ts';
 	import Icon from '#lib/components/icon.svelte';
 	import { detailedTokens, totalUsage } from '#lib/token-usage.ts';
 	import type { Artifact, Card, Project, Run } from '#lib/types.ts';
@@ -208,7 +209,11 @@
 				{@const used = [run.context.agent, ...(run.context.skills ?? [])]}
 				<p>Agent {used.map((item) => `${item.name} v${item.version}`).join(' · ')}</p>
 			{/if}
-			{#if run.context.model}<p>Model <code>{run.context.model}</code></p>{/if}
+			{#if run.context.model}
+				<p>
+					Model <code>{formatChoice({ provider: run.provider, model: run.context.model })}</code>
+				</p>
+			{/if}
 			{#if run.commit_hash}
 				<p>Commit <code>{run.commit_hash}</code> on branch <code>osamu/card-{card.id}</code></p>
 			{/if}
