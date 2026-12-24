@@ -28,6 +28,13 @@ export function describeModels(
 
 	const known = info.models.includes(model.trim());
 	if (model.trim() !== '' && !known) {
+		if (info.executor === 'claude') {
+			// O Claude Code aceita os apelidos da lista e nomes completos de modelos dele, e só dele.
+			return {
+				text: `"${model.trim()}" is not one of ${info.models.join(', ')}: only a full Claude model name works besides these, and the run fails otherwise.`,
+				warn: true
+			};
+		}
 		return {
 			text: `"${model.trim()}" is not in the runner list: the run fails if the provider does not know it.`,
 			warn: true
