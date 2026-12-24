@@ -3,7 +3,8 @@
 	import { getRunnerModels, refreshRunnerModels } from '#lib/api/runner.ts';
 	import { streamState } from '#lib/api/runs.ts';
 	import Combobox from '#lib/components/combobox.svelte';
-	import { describeModels } from '#lib/runner-models.ts';
+	import { formatChoice, parseChoice, type Group } from '#lib/combobox.ts';
+	import { describeModels, providersOf, typeHint } from '#lib/runner-models.ts';
 	import type { Agent, Column, ColumnConfig, RunnerModels } from '#lib/types.ts';
 
 	interface Props {
@@ -19,13 +20,30 @@
 	let agentId = $state(untrack(() => column.agent_id));
 	let produces = $state(untrack(() => column.produces));
 	let advance = $state(untrack(() => column.advance));
-	let model = $state(untrack(() => column.model));
+	// O texto do campo é a fonte da escolha: `provedor › modelo` escolhe os dois, e um nome livre deixa
+	// o provedor vazio (o runner decide).
+	let text = $state(
+		untrack(() => formatChoice({ provider: column.provider, model: column.model }))
+	);
 	let error = $state('');
 
 	// O que o runner anunciou, e se estamos esperando uma lista nova.
 	let runner = $state<RunnerModels | null>(null);
 	let refreshing = $state(false);
-	let hint = $derived(describeModels(runner, model));
+	let providers = $derived(providersOf(runner));
+	// O provedor que a coluna já tem conta mesmo que o runner não o anuncie (para o aviso).
+	let names = $derived([...providers.map((item) => item.name), column.provider].filter(Boolean));
+	let choice = $derived(parseChoice(text, names));
+	let hint = $derived(describeModels(runner, choice));
+	let groups = $derived<Group[]>(
+		providers.map((item) => ({
+			name: item.name,
+			label:
+				item.name === '' ? '' : item.name + (item.name === runner?.default ? ' (default)' : ''),
+			hint: item.name === '' ? '' : typeHint(item.type),
+			options: item.models
+		}))
+	);
 
 	async function load() {
 		try {
@@ -49,7 +67,7 @@
 		refreshing = true;
 		try {
 			await refreshRunnerModels();
-			// A resposta chega pelo stream; se não vier, não deixa o botão preso.
+			// A resposta chega pelo stream; se não vier, não deixa o item preso.
 			setTimeout(() => (refreshing = false), 15_000);
 		} catch (cause) {
 			refreshing = false;
@@ -69,7 +87,8 @@
 				agent_id: agentId,
 				produces,
 				advance,
-				model: agentId === null ? '' : model.trim()
+				provider: agentId === null ? '' : choice.provider,
+				model: agentId === null ? '' : choice.model
 			});
 			onclose();
 		} catch (cause) {
@@ -93,22 +112,24 @@
 		{#if agentId === null}
 			<p role="status">Choose an agent to enable the options below.</p>
 		{/if}
-		<div class="model">
-			<Combobox
-				label="Model"
-				bind:value={model}
-				options={runner?.models ?? []}
-				placeholder="Runner default"
-				disabled={agentId === null}
-			/>
-			<button
-				type="button"
-				onclick={refresh}
-				disabled={agentId === null || !runner?.connected || refreshing}
-			>
-				{refreshing ? 'Asking the runner…' : 'Refresh models'}
-			</button>
-		</div>
+		<Combobox
+			label="Model"
+			bind:value={text}
+			{choice}
+			{groups}
+			onpick={(provider: string, model: string) => (text = formatChoice({ provider, model }))}
+			placeholder="Runner default"
+			disabled={agentId === null}
+			action={runner?.connected
+				? {
+						label: 'Refresh list',
+						busyLabel: 'Asking the runner…',
+						busy: refreshing,
+						disabled: agentId === null,
+						run: refresh
+					}
+				: undefined}
+		/>
 		<small class:error={hint.warn} role="status">{hint.text}</small>
 		<label>
 			Produces
@@ -130,12 +151,3 @@
 		</div>
 	</form>
 </dialog>
-
-<style>
-	.model {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: var(--space-2);
-		align-items: end;
-	}
-</style>

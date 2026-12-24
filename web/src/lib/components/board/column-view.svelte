@@ -3,6 +3,7 @@
 	import { flip } from 'svelte/animate';
 	import { dndzone, type DndEvent } from 'svelte-dnd-action';
 	import type { Agent, Card, Column, Run } from '#lib/types.ts';
+	import { formatChoice } from '#lib/combobox.ts';
 	import Icon from '#lib/components/icon.svelte';
 	import { shortTokens } from '#lib/token-usage.ts';
 	import RunAge from './run-age.svelte';
@@ -105,7 +106,7 @@
 			<span>
 				<Icon name={rule.icon} />{rule.label}{column.produces ? ` · ${column.produces}` : ''}
 			</span>
-			<span><Icon name="cpu" />{column.model || 'Runner default'}</span>
+			<span><Icon name="cpu" />{formatChoice(column) || 'Runner default'}</span>
 		{/if}
 	</button>
 

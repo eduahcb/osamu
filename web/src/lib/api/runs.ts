@@ -17,6 +17,8 @@ export const RunSchema = v.object({
 	// Zero nas execuções antigas, que só guardaram o total.
 	input_tokens: v.number(),
 	output_tokens: v.number(),
+	// O provedor que a execução usou; vazio até o runner pegar a execução e nas antigas.
+	provider: v.optional(v.string(), ''),
 	review: v.picklist(['', 'pending', 'approved', 'rejected']),
 	// Vazio até o runner pegar a execução.
 	context: v.object({

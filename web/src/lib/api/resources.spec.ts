@@ -29,7 +29,13 @@ const agent = {
 	tools: ['read'],
 	skill_ids: []
 };
-const config = { agent_id: 1, produces: 'Plano', advance: 'auto' as const, model: 'forte' };
+const config = {
+	agent_id: 1,
+	produces: 'Plano',
+	advance: 'auto' as const,
+	provider: 'gemini',
+	model: 'forte'
+};
 
 const writes: [string, () => Promise<unknown>, string, string, unknown?][] = [
 	['create skill', () => skills.saveSkill(skill), 'POST', '/skills', skill],
